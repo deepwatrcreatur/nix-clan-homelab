@@ -1,5 +1,5 @@
 {
-  "418" = {
+  "418doorbell" = {
     kind = "appliance";
     addresses.ip = "10.10.10.59";
     description = "418 entrance doorbell camera";
@@ -7,7 +7,7 @@
     dhcpReservation = { macAddress = "ec:71:db:c6:f4:f3"; scope = "LAN"; };
   };
 
-  "420" = {
+  "420doorbell" = {
     kind = "appliance";
     addresses.ip = "10.10.10.60";
     description = "420 entrance doorbell camera";
