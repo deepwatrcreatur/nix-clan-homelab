@@ -61,8 +61,9 @@ repository-only kiosk comparison is tracked in `nch-sny.18.1`.
 
 ### Lattitude kiosk comparison
 
-Lattitude opens `http://10.10.10.60` in a new Firefox window when its Sway
-session starts.
+Lattitude opens the 420 entrance doorbell at `http://420.deepwatercreature.com`
+in a new Firefox window when its Sway session starts. The URL uses the
+doorbell's inventory DNS name.
 
 The `lattitude-kiosk` flake check evaluates a den fixture with Lattitude's
 disk, hardware and Ethernet modules copied from unified

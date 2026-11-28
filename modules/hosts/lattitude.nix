@@ -1,6 +1,6 @@
 { config, den, inputs, lib, ... }:
 let
-  startupUrl = "http://10.10.10.60";
+  startupUrl = "http://${config.homelab.hosts."420".fqdn}";
 in
 {
   den.aspects.lattitude = {
