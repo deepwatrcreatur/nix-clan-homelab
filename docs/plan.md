@@ -61,6 +61,9 @@ repository-only kiosk comparison is tracked in `nch-sny.18.1`.
 
 ### Lattitude kiosk comparison
 
+Lattitude opens `http://10.10.10.60` in a new Firefox window when its Sway
+session starts.
+
 The `lattitude-kiosk` flake check evaluates a den fixture with Lattitude's
 disk, hardware and Ethernet modules copied from unified
 `5e70e2a069dbb2116e03adf6f2c44a4b2a219848`. The comparison matched the
