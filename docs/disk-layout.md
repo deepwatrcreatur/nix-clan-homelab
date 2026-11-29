@@ -89,6 +89,25 @@ diskoLayout {
 }
 ```
 
+## Multi-disk ESP redundancy
+
+Nodes with mirrored OS disks (such as dual-drive routers or Proxmox
+hypervisors) can include the `esp-boot-redundancy` aspect
+(`modules/aspects/esp-boot-redundancy.nix`).
+
+- **Automatic discovery:** inspects `disko.devices.disk` for all GPT `EF00`
+  partitions. The partition mounted at `boot.loader.efi.efiSysMountPoint` is
+  treated as the primary ESP (falling back to the first discovered `EF00`
+  partition), and all remaining `EF00` partitions become mirror targets.
+- **No-op on single-disk / BIOS hosts:** if fewer than two `EF00` partitions
+  are declared, `system.build.installBootLoader` is left untouched.
+- **Bootloader sync:** wraps `system.build.installBootLoader` so every NixOS
+  activation installs to the primary ESP first, transiently mounts each
+  secondary ESP under `/run/esp-mirror-<n>` with `fmask=0077,dmask=0077`,
+  mirrors contents via `rclone sync --modify-window 2s`, flushes and unmounts
+  (including on failure via an `EXIT` trap), and refreshes `efibootmgr` NVRAM
+  entries and `BootOrder` when `boot.loader.efi.canTouchEfiVariables` is true.
+
 ## Migration
 
 Existing hosts adopt this layout when reinstalled during migration (bead `nch-sny.24`).
