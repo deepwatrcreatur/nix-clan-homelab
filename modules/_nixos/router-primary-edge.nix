@@ -199,24 +199,9 @@ in
       '';
     };
 
-    # Static host records (lib/hosts.nix) next to Kea's DDNS names.
-    services.router.dnsZones =
-      let
-        zones = (import (inputs.unified + "/hosts/nixos/router/dns-zone.nix")).zones;
-      in
-      lib.mapAttrs (_: zone: {
-        nameserverIP = gateway;
-        allowDynamicUpdates = true;
-        aliases = zone.aliases or { };
-        staticHosts = lib.mapAttrs (_: host: {
-          ipAddress = host.ipv4;
-          aliases = host.aliases or [ ];
-        }) zone.hosts;
-        reverseZone = {
-          enable = true;
-          networks = [ lanCidr ];
-        };
-      }) zones;
+    # Static host records synthesized from homelab.hosts (modules/dns-zones.nix)
+    # next to Kea's DDNS names.
+    services.router.dnsZones = fleet.dns.zones;
 
     services.router-dns-service = {
       dnssec.enableValidation = true;
