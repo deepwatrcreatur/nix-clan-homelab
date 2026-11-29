@@ -26,6 +26,7 @@
       inference-strata
       btrfs-snapper
       hardware-printer-phoenix-m477
+      ci-buildbot-nix
     ];
 
     nixos =
