@@ -24,6 +24,8 @@
       attic-observatory
       inference-ollama
       inference-strata
+      btrfs-snapper
+      hardware-printer-phoenix-m477
     ];
 
     nixos =
@@ -43,6 +45,7 @@
 
         services.omarchy-screen-mirroring.enable = true;
         services.omarchy-iphone-mirror.enable = true;
+        services.tailscale.enable = true;
 
         environment.systemPackages = with pkgs; [
           google-chrome
