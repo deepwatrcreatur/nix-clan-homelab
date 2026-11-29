@@ -89,6 +89,7 @@
         assert home.programs.beads.enable;
         assert home.programs.worktrunk.enable;
         assert home.programs.jj.enable;
+        assert lib.hasInfix "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" home.home.file.".ssh/known_hosts_managed".text;
         assert spike.clan.core.vars.generators ? workstation-user-secrets;
         builtins.seq spike.system.build.toplevel.drvPath (
           pkgs.runCommand "clan-spike-home-port" { } "touch $out"

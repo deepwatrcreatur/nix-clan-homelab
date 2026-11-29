@@ -13,7 +13,13 @@ let
       // lib.optionalAttrs host.migrated { HostKeyAlias = host.sshHostKeyAlias; }
     )
   ) sshHosts;
-  knownHosts = lib.concatStrings (
+  # WHY: pin GitHub's official ED25519 host key so fresh workstations with
+  # StrictHostKeyChecking=yes can authenticate and probe git@github.com without
+  # manual TOFU (nch-sny.37.7).
+  githubKnownHost = "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n";
+  knownHosts =
+    githubKnownHost
+    + lib.concatStrings (
     lib.mapAttrsToList (
       name: host:
       let
