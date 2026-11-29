@@ -125,6 +125,17 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
+    tesla-inference-flake = {
+      url = "github:deepwatrcreatur/tesla-inference-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    nix-strata = {
+      url = "github:deepwatrcreatur/nix-strata-inference";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-utils.follows = "flake-utils";
+    };
+
     home-manager.url = "github:nix-community/home-manager/release-26.05";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
