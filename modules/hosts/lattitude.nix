@@ -1,4 +1,7 @@
 { config, den, inputs, lib, ... }:
+let
+  startupUrl = "http://${config.homelab.hosts."420doorbell".fqdn}";
+in
 {
   den.aspects.lattitude = {
     includes = with den.aspects; [
@@ -43,6 +46,10 @@
         ];
 
         programs.strata.defaultFileManager = true;
+
+        home-manager.users.deepwatrcreatur.wayland.windowManager.sway.config.startup = [
+          { command = "${lib.getExe pkgs.firefox} --new-window ${startupUrl}"; }
+        ];
 
         # Preserve the active remote-access path on Lattitude.
         services.tailscale.enable = true;
@@ -97,6 +104,11 @@
         assert candidate.programs.strata.defaultFileManager;
         assert hasShare "cloud" && hasShare "storage";
         assert candidate.services.greetd.settings.initial_session.user == "deepwatrcreatur";
+        assert lib.any (
+          entry:
+            lib.hasSuffix "/bin/firefox --new-window http://420doorbell.deepwatercreature.com" entry.command
+            && !entry.always
+        ) candidate.home-manager.users.deepwatrcreatur.wayland.windowManager.sway.config.startup;
         assert candidate.home-manager.users.deepwatrcreatur.programs.worktrunk.enable;
         assert candidate.home-manager.users.deepwatrcreatur.programs.bitwarden-cli.enable;
         assert candidate.home-manager.users.root.home.homeDirectory == "/root";

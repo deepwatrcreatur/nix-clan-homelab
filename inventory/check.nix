@@ -8,7 +8,14 @@
 }:
 let
   legacyInventory = import (unified + "/lib/hosts.nix");
-  legacyNetwork = legacyInventory.hosts;
+  # WHY: the pinned Unified inventory predates the Kea doorbell DNS rename.
+  doorbellNames = {
+    "418" = "418doorbell";
+    "420" = "420doorbell";
+  };
+  legacyNetwork = lib.mapAttrs' (
+    name: host: lib.nameValuePair (doorbellNames.${name} or name) host
+  ) legacyInventory.hosts;
   legacyComposition = lib.filterAttrs (_: host: !(host.archived or false)) (
     (import (unified + "/den/inventory/hosts.nix")) // (import (unified + "/den/inventory/darwin.nix"))
   );
