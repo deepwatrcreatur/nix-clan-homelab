@@ -26,11 +26,15 @@ the legacy overlap while Unified remains authoritative for unmigrated systems.
 | `archived` | `inventory/hosts.nix` | Active inventory and deployment filtering |
 | `clanCandidate`, `migrated` | `inventory/hosts.nix` | Offline candidate checks, Clan composition and deployment gating |
 
-`includeDns` was removed: no DNS renderer consumes it, so the flag only made
-the parity comparison track data with no effect. DNS records are owned by the
-Technitium zone configuration; DHCP reservations use each host's explicit
+| `homelab.dns.zones` | Synthesized from `homelab.hosts`, `homelab.dns.serviceAliases`, and `homelab.dns.externalAliases` (`modules/dns-zones.nix`) | Router Technitium `services.router.dnsZones`, `packages.dns-zone-file`, `checks.dns-zone-synthesis` |
+| `packages.dns-zone-file`, `packages.dns-sshfp-records` | Synthesized from `homelab.hosts` and committed host SSH public keys (`vars/per-machine/*/openssh/`, `keys/`) | RFC 1035 Technitium zone export and RFC 4255/6594 `SSHFP` records |
+
+`includeDns` was removed: every non-archived host with `addresses.ip` is
+synthesized directly into `homelab.dns.zones` (`modules/dns-zones.nix`) for
+Technitium DNS, and DHCP reservations use each host's explicit
 `dhcpReservation` plus `addresses.ip`.
 
-The router aspect now reads DHCP reservation, Cloudflare DDNS labels, and
-subnet facts from NCH inventory. `inventory-matches-unified` checks the
-overlapping reservation and DDNS values until their migration bead is closed.
+The router aspect now reads DHCP reservations, Technitium static DNS zones,
+Cloudflare DDNS labels, and subnet facts from NCH inventory.
+`inventory-matches-unified` checks the overlapping reservation and DDNS values
+until their migration bead is closed.
