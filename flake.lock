@@ -744,11 +744,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795831174,
-        "narHash": "sha256-6vnZeEvabBX35VYykZg0YNOUkzRvobgqNVJR/fbZXKM=",
+        "lastModified": 1795982365,
+        "narHash": "sha256-qcduskejuk0L/CYas9zTEhWF82HUnoKvWNoWyZ1kIpA=",
         "owner": "deepwatrcreatur",
         "repo": "fnox-flake",
-        "rev": "2dc0f3ce49601d1bd0e3e959a185750aea77e9f6",
+        "rev": "35be9371812c13a8e3f32e511eb74a4e81d0544d",
         "type": "github"
       },
       "original": {
