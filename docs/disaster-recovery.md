@@ -1,0 +1,100 @@
+# Disaster recovery & backups
+
+Fleet backups use `clan-core`'s built-in `borgbackup` clanService (`modules/clan.nix`)
+with per-service `clan.core.state` declarations (bead `nch-a9a.1`). No bespoke
+backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-first.md)).
+
+## Architecture
+
+- **Service instance:** `flake.clan.inventory.instances.borgbackup` in `modules/clan.nix`.
+- **Encryption & credentials:** each client machine generates its own
+  `borgbackup` Clan var (`borgbackup.ssh`, `borgbackup.ssh.pub`,
+  `borgbackup.repokey`) encrypted to the `admins` group and that machine.
+  Archives use Borg `repokey` encryption with `auto,zstd` compression and daily
+  scheduled runs (`01:00:00`) with retention `within = 1d`, `daily = 7`,
+  `weekly = 4`.
+- **Destinations:**
+  - **LAN server (`emerald`):** `borg@emerald.deepwatercreature.com:/var/lib/borgbackup/<machine>`.
+    Configured as an explicit destination while `emerald` remains managed by
+    Unified; once `emerald` migrates to Clan, move it into
+    `roles.server.machines.emerald`.
+  - **Offsite destination:** add a second entry under
+    `roles.client.machines.<host>.settings.destinations` (e.g. Hetzner Storage
+    Box or equivalent Borg-capable remote) once provisioned.
+
+## State coverage (`clan.core.state`)
+
+| Host / role | State name | Folders | Hooks / notes | Status |
+| --- | --- | --- | --- | --- |
+| `router-role` (`elitedesk`, `router`) | `technitium` | `/var/lib/technitium-dns-server` | Stops/starts `technitium-dns-server.service` around restore | Configured |
+| `router-role` (`elitedesk`, `router`) | `kea` | `/var/lib/kea` | Stops/starts `kea-dhcp4-server.service` around restore | Configured |
+| `router-role` (`elitedesk`, `router`) | `router-grafana` | `/var/log/router/grafana` | Stops/starts `grafana.service` around restore | Configured |
+| `authentik-host` | `authentik-db` | PostgreSQL dump via Clan's `postgresql` state helper | Wire when `authentik-host` migrates | Planned |
+| `homeserver` / `podman` | Service volumes | Persistent container & app volumes | Wire when `homeserver` / `podman` migrate | Planned |
+
+## Admin & age key escrow (locations only — never commit keys)
+
+Clan vars are encrypted with `sops` to the `admins` group (`sops/groups/admins`)
+and each target machine's host key. Unlocking or regenerating vars after losing
+every workstation requires at least one of the two operator SSH private keys
+whose public keys live in `keys/`:
+
+1. **`deepwatrcreatur-phoenix`** (`keys/deepwatrcreatur-phoenix.pub`):
+   - Primary workstation key at `~/.ssh/id_ed25519` on `phoenix`.
+   - Escrowed in the operator's Bitwarden vault (master password + 2FA recovery
+     code stored offline).
+2. **`deepwatrcreatur-stable`** (`keys/deepwatrcreatur-stable.pub`):
+   - Cross-host operator key shared across workstations (`emerald`, `lattitude`).
+   - Escrowed in the operator's Bitwarden vault and offline cloud backup
+     alongside the GPG recovery key (see [`docs/secrets.md`](secrets.md)).
+
+`clan-admin` (from `nix develop`) converts the active SSH key to an age identity
+in memory via `ssh-to-age -private-key`; no plaintext age key file is written to
+disk.
+
+## Routine backup operations
+
+Run from the repo root inside `nix develop`:
+
+```sh
+# Generate borgbackup SSH + repokey vars for newly added clients
+nix develop -c clan-admin vars generate <machine>
+
+# Trigger an immediate backup
+nix develop -c clan-admin backups create <machine>
+
+# List available archives
+nix develop -c clan-admin backups list <machine>
+
+# Restore a specific archive (runs preRestoreScript -> borg extract -> postRestoreScript)
+nix develop -c clan-admin backups restore <machine> borgbackup "<archive-name>"
+```
+
+## Rebuilding a host from nothing
+
+1. **Recover operator key (if needed):** retrieve `deepwatrcreatur-phoenix` or
+   `deepwatrcreatur-stable` from Bitwarden to `~/.ssh/id_ed25519` (`chmod 600`).
+2. **Clone this repository** and verify `clan-admin` can decrypt vars:
+   ```sh
+   nix develop -c clan-admin vars list <machine>
+   ```
+3. **Boot the target host** from the custom installer ISO
+   (`nix build .#installer-<machine>` or generic NixOS ISO with operator SSH
+   key authorized).
+4. **Install NixOS with Clan** (formats disks via Disko, installs system, and
+   pushes encrypted Clan vars including the machine's `borgbackup` SSH key and
+   `repokey`):
+   ```sh
+   nix develop -c clan-admin machines install <machine> --target-host root@<installer-ip>
+   ```
+5. **Restore stateful service data** from `emerald` (or offsite):
+   ```sh
+   nix develop -c clan-admin backups list <machine>
+   nix develop -c clan-admin backups restore <machine> borgbackup "<archive-name>"
+   ```
+6. **Verify health:**
+   ```sh
+   nix develop -c fleet-status <machine>
+   ```
+   Confirm no failed systemd units and verify service-specific health
+   (e.g. DNS queries on routers, DHCP leases, Grafana dashboards).

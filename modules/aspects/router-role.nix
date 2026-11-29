@@ -734,6 +734,38 @@ in
           "d /run/router-ha 0755 root root -"
           "f+ /run/router-ha/role 0644 root root - ${if promoted then "master" else "backup"}"
         ];
+
+        # WHY: declare stateful router services via clan.core.state so clan-core's
+        # borgbackup service backs up and restores them cleanly (nch-a9a.1).
+        clan.core.state = {
+          technitium = {
+            folders = [ "/var/lib/technitium-dns-server" ];
+            preRestoreScript = ''
+              systemctl stop technitium-dns-server.service || true
+            '';
+            postRestoreScript = ''
+              systemctl start technitium-dns-server.service
+            '';
+          };
+          kea = {
+            folders = [ "/var/lib/kea" ];
+            preRestoreScript = ''
+              systemctl stop kea-dhcp4-server.service || true
+            '';
+            postRestoreScript = ''
+              systemctl start kea-dhcp4-server.service
+            '';
+          };
+          router-grafana = {
+            folders = [ config.services.grafana.dataDir ];
+            preRestoreScript = ''
+              systemctl stop grafana.service || true
+            '';
+            postRestoreScript = ''
+              systemctl start grafana.service
+            '';
+          };
+        };
       };
   };
 
