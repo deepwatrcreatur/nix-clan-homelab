@@ -211,6 +211,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: still imported by transitional unified-pve (proxmox-root-home.nix)
+    # until Proxmox root Home Manager profiles stop importing unified-pve.
+    ssh-keys-manager = {
+      url = "github:deepwatrcreatur/nix-ssh-keys-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-markit = {
       url = "github:deepwatrcreatur/nix-markit";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -1907,6 +1907,7 @@
         "openlogi": "openlogi",
         "plasma-manager": "plasma-manager",
         "qmd": "qmd",
+        "ssh-keys-manager": "ssh-keys-manager",
         "strata": "strata",
         "tesla-inference-flake": "tesla-inference-flake",
         "unified": "unified",
@@ -1993,6 +1994,26 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "ssh-keys-manager": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794987490,
+        "narHash": "sha256-/Wvl7TpxQpxUEp0Er+mHrYmRIVKYzxM6d1LTyQ4Me4g=",
+        "owner": "deepwatrcreatur",
+        "repo": "nix-ssh-keys-manager",
+        "rev": "fd13378ff26f74fd85b3c21fa0d226f8afccf91d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deepwatrcreatur",
+        "repo": "nix-ssh-keys-manager",
         "type": "github"
       }
     },
