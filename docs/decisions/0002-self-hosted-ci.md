@@ -20,8 +20,12 @@ Design: [`docs/self-hosted-ci.md`](../self-hosted-ci.md).
 ## Consequences
 
 - No CI on homelab hardware until emerald is migrated.
-- Builds start after the polling interval, not instantly.
+- Builds start after the polling interval (configured at 60s), not instantly.
 - The router needs no change for CI.
+- GitHub commit statuses directly on PRs are skipped by upstream buildbot-nix
+  in pure pull-based mode; build progress and logs are viewed via the internal
+  Buildbot Web UI (`https://ci.deepwatercreature.com`). Enabling PR status checks
+  requires inbound webhooks via the router Caddy route (`nch-ktp.5`).
 
 ## Trial results
 

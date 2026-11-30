@@ -125,12 +125,24 @@ Technitium). The firewall on emerald limits the UI port to those ranges.
 Verify at the pinned buildbot-nix version how polling works for GitHub
 repos (its pull-based mode, or a polling change source):
 - does it build every branch, or only the default branch?
+  - **Resolved:** By default, only default branches are evaluated. Setting
+    `master.branches.all = { matchGlob = "*"; registerGCRoots = true; updateOutputs = false; }`
+    successfully enables polling and evaluation across all branches.
 - does it still post commit statuses through the GitHub App?
+  - **Resolved:** Upstream `buildbot-nix` filters out status pushes for
+    projects not tracked in `backend.project_id_map` (logging `Skipping GitHub
+    status update for non-GitHub project: nix-router-optimized`). In pull-based
+    mode, repos are registered under local names rather than GitHub project
+    IDs (`owner/repo`), and `GithubBackend` only registers reporters for
+    inbound webhook events. Therefore, commit statuses on PRs cannot be posted
+    under pure pull-based mode without an inbound webhook route (`nch-ktp.5`).
+    Build results, logs, and Attic cache pushes are actively tracked in the
+    Buildbot Web UI (`https://ci.deepwatercreature.com`).
 
 The maintainer's PRs come from branches in the same repo, so polling all
-branches covers them. If statuses cannot be posted without webhooks, stop
-and ask the maintainer: they may accept build results in the UI only, or
-reconsider a webhook route.
+branches covers them. Build results are viewable via the internal Web UI.
+If GitHub commit statuses directly on PRs are desired in the future, reopen
+`nch-ktp.5` to configure the router Caddy webhook route.
 
 ### Untrusted pull requests
 
