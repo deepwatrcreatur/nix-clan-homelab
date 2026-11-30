@@ -1,6 +1,7 @@
 # WHY: Self-hosted Nix CI with buildbot-nix on emerald (docs/self-hosted-ci.md).
-# Clan vars generators for CI secrets: GitHub App, Authentik OIDC, worker auth, Attic CI token.
-{ ... }:
+# Master + worker on emerald via host nix-daemon with desktop protections,
+# Authentik OIDC authentication, Attic cache push, and GitHub polling.
+{ inputs, ... }:
 {
   den.aspects.ci-buildbot-nix.nixos =
     {
@@ -9,7 +10,38 @@
       pkgs,
       ...
     }:
+    let
+      # Post-build step script that pushes successful build outputs to Attic cache-local
+      atticPushScript = pkgs.writeShellScript "buildbot-attic-push" ''
+        set -euo pipefail
+        TOKEN_PATH="${config.clan.core.vars.generators.ci-buildbot-nix.files.attic-ci-token.path}"
+        if [ ! -s "$TOKEN_PATH" ]; then
+          echo "Attic CI token not found or empty at $TOKEN_PATH" >&2
+          exit 1
+        fi
+
+        export ATTIC_CONFIG="$HOME/.config/attic/config.toml"
+        mkdir -p "$HOME/.config/attic"
+
+        # INVARIANT: Ensure local cache endpoint is configured with the dedicated CI token
+        ${pkgs.attic-client}/bin/attic login local http://127.0.0.1:5001 "$(< "$TOKEN_PATH")" --set-default 2>/dev/null || true
+
+        ATTR_OUT="$1"
+        if [ -e "$ATTR_OUT" ]; then
+          echo "Pushing $ATTR_OUT to Attic cache-local..."
+          ${pkgs.attic-client}/bin/attic push cache-local "$ATTR_OUT"
+        else
+          echo "Output $ATTR_OUT does not exist, skipping push"
+        fi
+      '';
+    in
     {
+      imports = [
+        inputs.buildbot-nix.nixosModules.buildbot-master
+        inputs.buildbot-nix.nixosModules.buildbot-worker
+      ];
+
+      # --- Clan Vars Generator ---
       clan.core.vars.generators.ci-buildbot-nix = {
         files.github-app-id = {
           secret = false;
@@ -19,7 +51,10 @@
         files.worker-password = { };
         files.workers-json = { };
         files.webhook-secret = { };
-        files.attic-ci-token = { };
+        files.attic-ci-token = {
+          group = "buildbot-worker";
+          mode = "0440";
+        };
 
         prompts.github-app-id = {
           description = "GitHub App ID for CI (numeric)";
@@ -61,5 +96,115 @@ EOF
           printf '%s' "$webhook_sec" > "$out/webhook-secret"
         '';
       };
+
+      # --- Buildbot Master ---
+      services.buildbot-nix.master = {
+        enable = true;
+        domain = "ci.deepwatercreature.com";
+        enableNginx = true;
+        # WHY: Reverse proxied behind split DNS / LAN Caddy; forms https:// URLs for OIDC redirects.
+        useHTTPS = true;
+
+        workersFile = config.clan.core.vars.generators.ci-buildbot-nix.files.workers-json.path;
+
+        # WHY: Authentik OIDC authentication (docs/self-hosted-ci.md#design).
+        authBackend = "oidc";
+        admins = [ "deepwatrcreatur" ];
+        oidc = {
+          name = "Authentik";
+          discoveryUrl = "https://authentik.deepwatercreature.com/application/o/buildbot/.well-known/openid-configuration";
+          clientId = "buildbot";
+          clientSecretFile = config.clan.core.vars.generators.ci-buildbot-nix.files.authentik-oidc-secret.path;
+          scope = [
+            "openid"
+            "email"
+            "profile"
+          ];
+          mapping = {
+            email = "email";
+            username = "preferred_username";
+            full_name = "name";
+            groups = null;
+          };
+        };
+
+        # INVARIANT: GitHub App enabled for commit status reporting and repository polling.
+        github = {
+          enable = true;
+          appId = builtins.fromJSON config.clan.core.vars.generators.ci-buildbot-nix.files.github-app-id.value;
+          appSecretKeyFile = config.clan.core.vars.generators.ci-buildbot-nix.files.github-app-private-key.path;
+          webhookSecretFile = config.clan.core.vars.generators.ci-buildbot-nix.files.webhook-secret.path;
+
+          # SECURITY: nix-router-optimized is public, and a fork's pull request would run
+          # its own Nix code on emerald (VM tests get KVM). Polling only the maintainer's own
+          # repos and branches never fetches fork PRs. Keep it that way (docs/self-hosted-ci.md#untrusted-pull-requests).
+          userAllowlist = [ "deepwatrcreatur" ];
+          topic = null;
+        };
+
+        # WHY: Polling-based change source; no inbound webhook or router route needed (ADR 0002).
+        pullBased = {
+          pollInterval = 60;
+          repositories = {
+            "nix-router-optimized" = {
+              url = "https://github.com/deepwatrcreatur/nix-router-optimized.git";
+              defaultBranch = "main";
+              pollInterval = 60;
+            };
+          };
+        };
+
+        postBuildSteps = [
+          {
+            name = "push-to-attic";
+            command = [
+              "${atticPushScript}"
+              "result-%(prop:attr)s"
+            ];
+            warnOnly = true;
+          }
+        ];
+      };
+
+      # Allow accessing Buildbot UI via either ci.* or buildbot.* hostname
+      services.nginx.virtualHosts."ci.deepwatercreature.com".serverAliases = [
+        "buildbot.deepwatercreature.com"
+      ];
+
+      # --- Buildbot Worker ---
+      services.buildbot-nix.worker = {
+        enable = true;
+        name = "emerald";
+        workerPasswordFile = config.clan.core.vars.generators.ci-buildbot-nix.files.worker-password.path;
+        masterUrl = "tcp:host=127.0.0.1:port=9989";
+        workers = 0; # 0 == number of CPU cores
+      };
+
+      # --- Protecting the Desktop (docs/self-hosted-ci.md#protecting-the-desktop) ---
+      # INVARIANT: Cap max-jobs and cores so CI runs do not exhaust host capacity for interactive desktop.
+      nix.settings = {
+        max-jobs = lib.mkDefault 6;
+        cores = lib.mkDefault 4;
+        # GC policy: maintain disk headroom on 4TB NVMe shared with Attic store
+        min-free = 10 * 1024 * 1024 * 1024; # 10 GB
+        max-free = 50 * 1024 * 1024 * 1024; # 50 GB
+        trusted-users = [ "buildbot-worker" ];
+      };
+
+      # Lower scheduling priority and memory ceiling to prevent desktop swap thrashing
+      systemd.services.nix-daemon.serviceConfig = {
+        CPUWeight = lib.mkDefault 20;
+        IOWeight = lib.mkDefault 20;
+        MemoryHigh = lib.mkDefault "64G";
+      };
+
+      systemd.services.buildbot-worker.serviceConfig = {
+        CPUWeight = lib.mkDefault 20;
+        IOWeight = lib.mkDefault 20;
+        MemoryHigh = lib.mkDefault "64G";
+      };
+
+      # WHY: Web UI is accessible on LAN and Tailscale (docs/self-hosted-ci.md#polling-no-inbound-access).
+      networking.firewall.allowedTCPPorts = [ 80 ];
     };
 }

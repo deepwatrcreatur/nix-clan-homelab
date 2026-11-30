@@ -23,6 +23,12 @@
       flake = false;
     };
 
+    # WHY: self-hosted Nix CI on emerald (ADR 0002, nch-ktp).
+    buildbot-nix = {
+      url = "github:nix-community/buildbot-nix/12bdcf45ae7d0366dda54bf3eed6378edf8d919a";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-router-optimized = {
       url = "github:deepwatrcreatur/nix-router-optimized/c25e04054ed786888ffd29756e94d81bfdf0f7bc";
       inputs.nixpkgs.follows = "nixpkgs";
