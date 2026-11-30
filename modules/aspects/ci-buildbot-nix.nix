@@ -168,7 +168,10 @@ EOF
             name = "push-to-attic";
             command = [
               "${atticPushScript}"
-              "result-%(prop:attr)s"
+              {
+                _type = "interpolate";
+                value = "result-%(prop:attr)s";
+              }
             ];
             warnOnly = true;
           }
