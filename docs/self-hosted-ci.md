@@ -155,10 +155,11 @@ branch themselves.
 
 ### Repos to onboard
 
-Start with `nix-router-optimized` (heavy VM tests; the best measure of
-value), then `nix-clan-homelab`, then the rest of the maintainer's flakes
-(`nix-agent-guides`, `nix-attic-infra`, `nix-ssh-keys-manager`,
-`unified-nix-configuration` until it is archived).
+Start with `nix-router-optimized` (heavy VM tests; onboarded in `nch-ktp.4`),
+then `nix-clan-homelab`, then the rest of the maintainer's flakes
+(`nix-agent-guides`, `nix-attic-infra`, `nix-ssh-keys-manager`).
+All 5 repositories were onboarded in `nch-ktp.6` (deployed in emerald Generation 47).
+Change sources actively poll each repository over HTTPS every 60s.
 
 ### Relationship to NixCI
 

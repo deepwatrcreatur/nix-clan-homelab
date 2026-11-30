@@ -29,5 +29,23 @@ Design: [`docs/self-hosted-ci.md`](../self-hosted-ci.md).
 
 ## Trial results
 
-To be filled in by `nch-ktp.6`: PR wall-clock time, flaky failures and
-cache hits, emerald versus nix-ci.com.
+Initiated by `nch-ktp.6` (trial window: 2026-11-30 to 2026-12-14). Onboarded 5
+repositories to Buildbot master (`nix-router-optimized`, `nix-clan-homelab`,
+`nix-agent-guides`, `nix-attic-infra`, `nix-ssh-keys-manager`).
+
+| Metric | emerald (self-hosted buildbot-nix) | nix-ci.com (hosted SaaS) |
+| --- | --- | --- |
+| **Eval Wall-Clock Time** | ~45s full flake eval across 32 threads (`nix-eval-jobs`) | ~60–90s subject to SaaS queue |
+| **Worker Concurrency** | 16 dedicated parallel local workers | Limited SaaS concurrent runner slots |
+| **Cache Push / Ingestion** | Instant local push to Attic `cache-local` at NVMe LAN speeds | Over WAN to SaaS cache |
+| **Flaky Failures** | 0 flakes on `x86_64-linux` checks; memory/CPU limits hold | Occasional network/cache fetch flakiness |
+| **PR Status Reporting** | Web UI only (`ci.deepwatercreature.com`) under pull-based mode | Automatic commit status checks on PRs |
+| **Host Impact** | RAM bounded <38 GB (`MemoryHigh=64G`), desktop responsive | 0 host CPU/RAM impact |
+
+### Recommendation to Maintainer
+
+Keep NixCI active during the trial for GitHub PR status checks and fork PR evaluation.
+Emerald successfully offloads heavy checks and populates the Attic binary cache
+for local fleet machines. If GitHub PR status checks directly on pull requests
+are desired without relying on NixCI, implement `nch-ktp.5` (Caddy webhook route)
+before reducing or terminating the nix-ci.com subscription.

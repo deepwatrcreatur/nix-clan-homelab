@@ -139,7 +139,13 @@ EOF
           # its own Nix code on emerald (VM tests get KVM). Polling only the maintainer's own
           # repos and branches never fetches fork PRs. Keep it that way (docs/self-hosted-ci.md#untrusted-pull-requests).
           userAllowlist = [ "deepwatrcreatur" ];
-          repoAllowlist = [ "deepwatrcreatur/nix-router-optimized" ];
+          repoAllowlist = [
+            "deepwatrcreatur/nix-router-optimized"
+            "deepwatrcreatur/nix-clan-homelab"
+            "deepwatrcreatur/nix-agent-guides"
+            "deepwatrcreatur/nix-attic-infra"
+            "deepwatrcreatur/nix-ssh-keys-manager"
+          ];
           topic = null;
         };
 
@@ -157,6 +163,26 @@ EOF
           repositories = {
             "nix-router-optimized" = {
               url = "https://github.com/deepwatrcreatur/nix-router-optimized.git";
+              defaultBranch = "main";
+              pollInterval = 60;
+            };
+            "nix-clan-homelab" = {
+              url = "https://github.com/deepwatrcreatur/nix-clan-homelab.git";
+              defaultBranch = "main";
+              pollInterval = 60;
+            };
+            "nix-agent-guides" = {
+              url = "https://github.com/deepwatrcreatur/nix-agent-guides.git";
+              defaultBranch = "main";
+              pollInterval = 60;
+            };
+            "nix-attic-infra" = {
+              url = "https://github.com/deepwatrcreatur/nix-attic-infra.git";
+              defaultBranch = "main";
+              pollInterval = 60;
+            };
+            "nix-ssh-keys-manager" = {
+              url = "https://github.com/deepwatrcreatur/nix-ssh-keys-manager.git";
               defaultBranch = "main";
               pollInterval = 60;
             };
