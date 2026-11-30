@@ -139,7 +139,16 @@ EOF
           # its own Nix code on emerald (VM tests get KVM). Polling only the maintainer's own
           # repos and branches never fetches fork PRs. Keep it that way (docs/self-hosted-ci.md#untrusted-pull-requests).
           userAllowlist = [ "deepwatrcreatur" ];
+          repoAllowlist = [ "deepwatrcreatur/nix-router-optimized" ];
           topic = null;
+        };
+
+        branches = {
+          all = {
+            matchGlob = "*";
+            registerGCRoots = true;
+            updateOutputs = false;
+          };
         };
 
         # WHY: Polling-based change source; no inbound webhook or router route needed (ADR 0002).
@@ -177,7 +186,7 @@ EOF
         name = "emerald";
         workerPasswordFile = config.clan.core.vars.generators.ci-buildbot-nix.files.worker-password.path;
         masterUrl = "tcp:host=127.0.0.1:port=9989";
-        workers = 0; # 0 == number of CPU cores
+        workers = 16; # Must match cores in workers-json
       };
 
       # --- Protecting the Desktop (docs/self-hosted-ci.md#protecting-the-desktop) ---
