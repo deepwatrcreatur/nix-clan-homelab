@@ -1,3 +1,6 @@
 result
 result-*
 .direnv/
+# WHY: global gitignore files often ignore `env/` (Python venvs), which collides
+# with Clan var directories like `vars/per-machine/<host>/<gen>/env/`.
+!vars/**

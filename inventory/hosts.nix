@@ -62,7 +62,7 @@
     addresses.ip = "10.10.11.70";
     sshUser = "deepwatrcreatur";
     description = "Dedicated Authentik identity host";
-    clanCandidate = true;
+    migrated = true;
     dhcpReservation = { macAddress = "BC:24:11:A4:01:6F"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
@@ -165,7 +165,7 @@
     sshUser = "deepwatrcreatur";
     aliases = [ "semaphore" ];
     description = "Home automation, Semaphore Ansible UI";
-    clanCandidate = true;
+    migrated = true;
     dhcpReservation = { macAddress = "BC:24:11:A9:BB:ED"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
@@ -234,7 +234,7 @@
     sshUser = "deepwatrcreatur";
     aliases = [ "plex" ];
     description = "Podman container host (Plex)";
-    clanCandidate = true;
+    migrated = true;
     dhcpReservation = { macAddress = "BC:24:11:51:F9:5B"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
