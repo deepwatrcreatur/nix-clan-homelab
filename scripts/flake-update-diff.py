@@ -1,0 +1,273 @@
+"""Build migrated NixOS hosts across two git refs and render per-host closure diffs.
+
+Usage:
+  flake-update-diff.py [--base REF] [--head REF] [--hosts H1,H2] [--out PATH] [--update-pr NUM]
+
+Compares every migrated NixOS host from inventory/hosts.nix (no SSH) using
+scripts/closure-diff.py and emits a Markdown summary suitable for a PR body.
+"""
+
+import argparse
+import dataclasses
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+MARKER_START = "<!-- flake-update-diff-start -->"
+MARKER_END = "<!-- flake-update-diff-end -->"
+MAX_DETAIL_LINES = 150
+
+
+def load_closure_diff(script_path=None):
+    path = Path(script_path) if script_path else Path(__file__).with_name("closure-diff.py")
+    spec = importlib.util.spec_from_file_location("closure_diff", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@dataclasses.dataclass
+class HostBuild:
+    toplevel: str
+    kernel: str
+    closure: set[str]
+    initrd: str = ""
+
+
+@dataclasses.dataclass
+class HostDiff:
+    host: str
+    status: str  # "unchanged", "changed", "build failed"
+    store_paths: str
+    reboot: str  # "yes", "no", "—"
+    lines: list[str]
+
+
+def diff_host(host, old_build, new_build, closure_diff, max_lines=MAX_DETAIL_LINES):
+    lines = closure_diff.report(old_build.closure, new_build.closure)
+    reboot_lines = list(closure_diff.reboot_notice(old_build.kernel, new_build.kernel))
+    if old_build.initrd != new_build.initrd:
+        reboot_lines.append("Initrd differs from the base build: a reboot is needed to run it.")
+    lines = lines + reboot_lines
+    unchanged = (
+        old_build.closure == new_build.closure
+        and old_build.kernel == new_build.kernel
+        and old_build.initrd == new_build.initrd
+    )
+    status = "unchanged" if unchanged else "changed"
+    reboot = "yes" if reboot_lines else "no"
+    store_paths = f"{len(old_build.closure)} -> {len(new_build.closure)}"
+    if len(lines) > max_lines:
+        omitted = len(lines) - max_lines
+        lines = lines[:max_lines] + [f"... ({omitted} more lines omitted)"]
+    return HostDiff(
+        host=host,
+        status=status,
+        store_paths=store_paths,
+        reboot=reboot,
+        lines=lines,
+    )
+
+
+def failed_host(host, stage, stderr_text, max_lines=40):
+    tail = [line for line in (stderr_text or "").splitlines() if line.strip()][-max_lines:]
+    lines = [f"Build failed on {stage}:"] + (tail or ["(no stderr output)"])
+    return HostDiff(
+        host=host,
+        status="build failed",
+        store_paths="—",
+        reboot="—",
+        lines=lines,
+    )
+
+
+def render_markdown(host_diffs, base_ref, head_ref):
+    out = [
+        MARKER_START,
+        "## Per-host closure diffs",
+        "",
+        f"Compared `{base_ref}` -> `{head_ref}` across migrated NixOS hosts (no SSH; routers stay manual deploys).",
+        "",
+        "| Host | Status | Store paths | Reboot needed |",
+        "| --- | --- | --- | --- |",
+    ]
+    for item in host_diffs:
+        out.append(f"| `{item.host}` | {item.status} | {item.store_paths} | {item.reboot} |")
+    out.append("")
+    for item in host_diffs:
+        summary = f"<code>{item.host}</code> — {item.status}"
+        if item.reboot == "yes":
+            summary += " (reboot needed)"
+        out.extend(
+            [
+                "<details>",
+                f"<summary>{summary}</summary>",
+                "",
+                "```text",
+                *item.lines,
+                "```",
+                "",
+                "</details>",
+                "",
+            ]
+        )
+    out.append(MARKER_END)
+    return "\n".join(out)
+
+
+def merge_pr_body(existing_body, section):
+    body = existing_body or ""
+    pattern = re.compile(
+        re.escape(MARKER_START) + r".*?" + re.escape(MARKER_END),
+        re.DOTALL,
+    )
+    if pattern.search(body):
+        return pattern.sub(lambda _m: section, body, count=1)
+    if body.strip():
+        return body.rstrip() + "\n\n" + section + "\n"
+    return section + "\n"
+
+
+def discover_migrated_hosts(repo_dir):
+    expr = (
+        'hosts: builtins.sort (a: b: a < b) '
+        '(builtins.filter (n: (hosts.${n}.migrated or false) && (hosts.${n}.kind or "") == "nixos") '
+        '(builtins.attrNames hosts))'
+    )
+    proc = subprocess.run(
+        [
+            "nix",
+            "eval",
+            "--json",
+            "--file",
+            str(Path(repo_dir) / "inventory" / "hosts.nix"),
+            "--apply",
+            expr,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return json.loads(proc.stdout)
+
+
+def build_host(flake_dir, host):
+    target = f"{flake_dir}#nixosConfigurations.{host}.config.system.build.toplevel"
+    proc = subprocess.run(
+        ["nix", "build", "--no-link", "--print-out-paths", target],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr or proc.stdout)
+    toplevel = proc.stdout.strip().splitlines()[-1]
+    kernel = os.path.realpath(os.path.join(toplevel, "kernel"))
+    initrd = os.path.realpath(os.path.join(toplevel, "initrd"))
+    q = subprocess.run(
+        ["nix-store", "-qR", toplevel],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    closure = {line.strip() for line in q.stdout.splitlines() if line.strip()}
+    return HostBuild(toplevel=toplevel, kernel=kernel, closure=closure, initrd=initrd)
+
+
+def checkout_worktree(repo_dir, ref, dest_dir):
+    subprocess.run(
+        ["git", "-C", str(repo_dir), "worktree", "add", "--detach", str(dest_dir), ref],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+def remove_worktree(repo_dir, dest_dir):
+    subprocess.run(
+        ["git", "-C", str(repo_dir), "worktree", "remove", "--force", str(dest_dir)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def update_pr_body(pr_number, section):
+    view = subprocess.run(
+        ["gh", "pr", "view", str(pr_number), "--json", "body", "--jq", ".body"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    merged = merge_pr_body(view.stdout, section)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+        handle.write(merged)
+        body_file = handle.name
+    try:
+        subprocess.run(
+            ["gh", "pr", "edit", str(pr_number), "--body-file", body_file],
+            check=True,
+        )
+    finally:
+        os.unlink(body_file)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", default=".", help="Path to git repository")
+    parser.add_argument("--base", default="origin/main", help="Base git ref")
+    parser.add_argument("--head", default="HEAD", help="Head git ref")
+    parser.add_argument("--hosts", default="", help="Comma-separated host override")
+    parser.add_argument("--out", default="", help="Write Markdown report to file")
+    parser.add_argument("--update-pr", default="", help="Update PR body via gh pr edit")
+    args = parser.parse_args(argv)
+
+    repo_dir = Path(args.repo).resolve()
+    closure_diff = load_closure_diff()
+    hosts = [h.strip() for h in args.hosts.split(",") if h.strip()] or discover_migrated_hosts(repo_dir)
+
+    host_diffs = []
+    any_failed = False
+
+    with tempfile.TemporaryDirectory(prefix="flake-update-diff-") as tmp:
+        base_dir = Path(tmp) / "base"
+        head_dir = Path(tmp) / "head"
+        checkout_worktree(repo_dir, args.base, base_dir)
+        checkout_worktree(repo_dir, args.head, head_dir)
+        try:
+            for host in hosts:
+                try:
+                    old_build = build_host(base_dir, host)
+                except RuntimeError as exc:
+                    any_failed = True
+                    host_diffs.append(failed_host(host, args.base, str(exc)))
+                    continue
+                try:
+                    new_build = build_host(head_dir, host)
+                except RuntimeError as exc:
+                    any_failed = True
+                    host_diffs.append(failed_host(host, args.head, str(exc)))
+                    continue
+                host_diffs.append(diff_host(host, old_build, new_build, closure_diff))
+        finally:
+            remove_worktree(repo_dir, base_dir)
+            remove_worktree(repo_dir, head_dir)
+
+    markdown = render_markdown(host_diffs, args.base, args.head)
+    if args.out:
+        Path(args.out).write_text(markdown + "\n", encoding="utf-8")
+    else:
+        print(markdown)
+
+    if args.update_pr:
+        update_pr_body(args.update_pr, markdown)
+
+    return 1 if any_failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

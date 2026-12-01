@@ -184,6 +184,13 @@ in
         touch $out
       '';
 
+      checks.flake-update-diff =
+        pkgs.runCommand "flake-update-diff" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python3 ${../checks/flake-update-diff.py} ${../scripts/flake-update-diff.py} \
+            ${../scripts/closure-diff.py}
+          touch $out
+        '';
+
       checks.deploy-dispatch =
         assert routerBackend == "deploy-rs";
         assert workstationBackend == "clan";
