@@ -1,0 +1,155 @@
+# WHY: Central homelab landing page and dashboard (Homepage) wired to Clan's
+# homelab inventory for homeserver (nch-sny.16).
+{ config, ... }:
+let
+  domain = config.homelab.domain;
+  hosts = config.homelab.hosts;
+  homeserverIp = hosts.homeserver.addresses.ip;
+in
+{
+  den.aspects.service-homepage.nixos = {
+    services.homepage-dashboard = {
+      enable = true;
+      listenPort = 8082;
+      openFirewall = true;
+      allowedHosts = "homelab.${domain},${homeserverIp}:8082,127.0.0.1:8082,localhost:8082";
+
+      settings = {
+        title = "Deepwater Homelab";
+        header = "Deepwater Creature Homelab";
+        theme = "dark";
+        color = "slate";
+        layout = {
+          "Status & Infrastructure" = {
+            style = "row";
+            columns = 4;
+          };
+          "Core Applications" = {
+            style = "row";
+            columns = 4;
+          };
+          "Hypervisors & Storage" = {
+            style = "row";
+            columns = 3;
+          };
+        };
+      };
+
+      widgets = [
+        {
+          resources = {
+            cpu = true;
+            memory = true;
+            disk = "/";
+          };
+        }
+      ];
+
+      services = [
+        {
+          "Status & Infrastructure" = [
+            {
+              "Fleet Status" = {
+                icon = "gatus.png";
+                href = "https://status.${domain}";
+                description = "Automated fleet reachability & uptime monitor";
+                widget = {
+                  type = "gatus";
+                  url = "http://127.0.0.1:8085";
+                };
+              };
+            }
+            {
+              "Router Console" = {
+                icon = "router.png";
+                href = "https://dashboard.${domain}";
+                description = "nix-router-optimized hardware & firewall console";
+                ping = "10.10.10.1";
+              };
+            }
+            {
+              "Technitium DNS" = {
+                icon = "technitium-dns-server.png";
+                href = "https://technitium.${domain}";
+                description = "Core network DNS server";
+                ping = "10.10.10.1";
+              };
+            }
+            {
+              "Grafana" = {
+                icon = "grafana.png";
+                href = "https://grafana.${domain}";
+                description = "Telemetry & time-series dashboards";
+                ping = "10.10.10.1";
+              };
+            }
+          ];
+        }
+        {
+          "Core Applications" = [
+            {
+              "Home Assistant" = {
+                icon = "home-assistant.png";
+                href = "https://home-assistant.${domain}";
+                description = "Home automation controller";
+                ping = hosts.podman.addresses.ip;
+              };
+            }
+            {
+              "Authentik" = {
+                icon = "authentik.png";
+                href = "https://authentik.${domain}";
+                description = "Identity provider & SSO gateway";
+                ping = hosts.authentik-host.addresses.ip;
+              };
+            }
+            {
+              "Scrypted" = {
+                icon = "scrypted.png";
+                href = "https://scrypted.${domain}";
+                description = "Video streaming & NVR integration";
+                ping = hosts.scrypted-lxc.addresses.ip;
+              };
+            }
+            {
+              "Paperless-ngx" = {
+                icon = "paperless-ngx.png";
+                href = "https://paperless.${domain}";
+                description = "Document archiving system";
+                ping = hosts.podman.addresses.ip;
+              };
+            }
+          ];
+        }
+        {
+          "Hypervisors & Storage" = [
+            {
+              "Proxmox (ROG)" = {
+                icon = "proxmox.png";
+                href = "https://${hosts.pve-rog.addresses.ip}:8006";
+                description = "Primary compute & container hypervisor";
+                ping = hosts.pve-rog.addresses.ip;
+              };
+            }
+            {
+              "Proxmox (Strix)" = {
+                icon = "proxmox.png";
+                href = "https://${hosts.pve-strix.addresses.ip}:8006";
+                description = "Secondary virtualization hypervisor";
+                ping = hosts.pve-strix.addresses.ip;
+              };
+            }
+            {
+              "Synology DSM" = {
+                icon = "synology.png";
+                href = "https://synology.${domain}";
+                description = "Storage & backup management";
+                ping = hosts.synology-dsm.addresses.ip;
+              };
+            }
+          ];
+        }
+      ];
+    };
+  };
+}

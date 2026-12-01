@@ -165,6 +165,7 @@
     sshUser = "deepwatrcreatur";
     aliases = [ "semaphore" ];
     description = "Home automation, Semaphore Ansible UI";
+    clanCandidate = true;
     dhcpReservation = { macAddress = "BC:24:11:A9:BB:ED"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
