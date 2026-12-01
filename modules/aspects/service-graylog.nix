@@ -1,0 +1,101 @@
+# WHY: Graylog 6.x + OpenSearch 2.x + MongoDB centralized syslog stack aspect with Clan vars (nch-sny.15).
+{ ... }:
+{
+  den.aspects.service-graylog.nixos =
+    { config, pkgs, ... }:
+    let
+      vars = config.clan.core.vars.generators.graylog-secrets.files;
+    in
+    {
+      clan.core.vars.generators.graylog-secrets = {
+        files.env = {
+          mode = "0440";
+        };
+
+        prompts.env = {
+          description = "Graylog env file (GRAYLOG_PASSWORD_SECRET, GRAYLOG_ROOT_PASSWORD_SHA2)";
+          type = "multiline-hidden";
+        };
+
+        runtimeInputs = [ pkgs.coreutils ];
+        script = ''
+          cp "$prompts/env" "$out/env"
+        '';
+      };
+
+      services.containerStacks.graylog = {
+        network = "graylog";
+
+        secrets = {
+          "graylog-env".path = vars.env.path;
+        };
+
+        containers = {
+          mongodb = {
+            image = "mongo:6.0";
+            volumes = [
+              "/var/lib/graylog/mongodb:/data/db"
+            ];
+          };
+
+          opensearch = {
+            image = "opensearchproject/opensearch:2.15.0";
+            volumes = [
+              "/var/lib/graylog/opensearch:/usr/share/opensearch/data"
+            ];
+            environment = {
+              "discovery.type" = "single-node";
+              "DISABLE_SECURITY_PLUGIN" = "true";
+              "OPENSEARCH_JAVA_OPTS" = "-Xms512m -Xmx512m";
+            };
+            extraOptions = [
+              "--ulimit=nofile=65536:65536"
+            ];
+          };
+
+          graylog = {
+            image = "graylog/graylog:6.1";
+            dependsOn = [
+              "mongodb"
+              "opensearch"
+            ];
+            ports = [
+              "9000:9000"
+              "1514:1514/udp"
+            ];
+            volumes = [
+              "/var/lib/graylog/data:/usr/share/graylog/data/data"
+            ];
+            environment = {
+              GRAYLOG_HTTP_BIND_ADDRESS = "0.0.0.0:9000";
+              GRAYLOG_HTTP_EXTERNAL_URI = "https://graylog.deepwatercreature.com/";
+              GRAYLOG_MONGODB_URI = "mongodb://mongodb:27017/graylog";
+              GRAYLOG_ELASTICSEARCH_HOSTS = "http://opensearch:9200";
+              GRAYLOG_SERVER_JAVA_OPTS = "-Xms1g -Xmx1g";
+            };
+          };
+        };
+
+        directories = [
+          {
+            path = "/var/lib/graylog/mongodb";
+            mode = "0755";
+          }
+          {
+            path = "/var/lib/graylog/opensearch";
+            mode = "0777";
+            user = "1000";
+          }
+          {
+            path = "/var/lib/graylog/data";
+            mode = "0777";
+          }
+        ];
+
+        firewall = {
+          allowedTCPPorts = [ 9000 ];
+          allowedUDPPorts = [ 1514 ];
+        };
+      };
+    };
+}
