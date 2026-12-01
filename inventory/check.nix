@@ -22,11 +22,18 @@ let
   legacyBuilder = import (unified + "/lib/remote-builder.nix") { };
 
   active = lib.filterAttrs (name: host: !(host.archived || name == "clan-spike")) hosts;
-  legacyNames = lib.unique (builtins.attrNames legacyNetwork ++ builtins.attrNames legacyComposition);
+  # WHY: macminim4 was gifted away and archived here ahead of unified's retirement (nch-sny.23).
+  retiredHere = [ "macminim4" ];
+  legacyNames = builtins.filter (n: !(builtins.elem n retiredHere)) (
+    lib.unique (builtins.attrNames legacyNetwork ++ builtins.attrNames legacyComposition)
+  );
   withRole = role: lib.filterAttrs (_: host: builtins.elem role host.roles);
-  # WHY: once unified retires a migrated host's system definition (lattitude,
-  # unified #257), only its network entry is left to compare.
-  composedInUnified = lib.filterAttrs (name: host: !host.migrated || legacyComposition ? ${name});
+  # WHY: once unified retires a migrated NixOS host's system definition (lattitude,
+  # unified #257), only its network entry is left to compare. Non-NixOS hosts
+  # (proxmox nodes) are not in legacyComposition and remain in legacyBuilder.nonNixosHosts.
+  composedInUnified = lib.filterAttrs (
+    name: host: !host.migrated || host.kind != "nixos" || legacyComposition ? ${name}
+  );
   builderClients = composedInUnified (withRole "remoteBuilderClient" hosts);
   cacheServers = withRole "cacheServer" hosts;
   derivedMetadataMatches = lib.concatLists (lib.mapAttrsToList (

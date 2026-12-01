@@ -200,6 +200,8 @@
     system = "aarch64-darwin";
     sshUser = "deepwatrcreatur";
     includeSsh = false;
+    # WHY: gifted away; no longer part of the homelab fleet.
+    archived = true;
     description = "Mac mini M4";
   };
 
@@ -248,6 +250,7 @@
     addresses.ip = "10.10.11.53";
     sshUser = "root";
     description = "Proxmox node - ROG laptop";
+    migrated = true;
     roles = [
       "remoteBuilderClient"
       "proxmoxNode"
@@ -326,6 +329,7 @@
     sshUser = "deepwatrcreatur";
     description = "Minimal bootstrap output for router-class installs";
     includeSsh = false;
+    migrated = true;
   };
 
   ruby = {

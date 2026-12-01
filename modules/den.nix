@@ -9,7 +9,7 @@
 let
   hosts = config.homelab.hosts;
   clanHosts = lib.filterAttrs (
-    _: host: (host.migrated || host.clanCandidate) && !host.archived
+    _: host: host.kind == "nixos" && (host.migrated || host.clanCandidate) && !host.archived
   ) hosts;
   bySystem = lib.groupBy (name: clanHosts.${name}.system) (builtins.attrNames clanHosts);
 in

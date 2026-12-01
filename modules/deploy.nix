@@ -8,7 +8,8 @@ let
   routerBackend = config.homelab.hosts.router.deployBackend;
   workstationBackend = config.homelab.hosts.lattitude.deployBackend;
   deployableHosts = lib.filterAttrs (
-    name: host: host.migrated && !host.archived && builtins.hasAttr name config.flake.clan.machines
+    name: host:
+    host.migrated && !host.archived && host.includeSsh && builtins.hasAttr name config.flake.clan.machines
   ) config.homelab.hosts;
   # The hosts fleet-status reads, with the same SSH target and host key alias.
   statusHosts = builtins.toJSON (
