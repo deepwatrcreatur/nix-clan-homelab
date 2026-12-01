@@ -21,7 +21,9 @@ Design: [`docs/self-hosted-ci.md`](../self-hosted-ci.md).
 
 - No CI on homelab hardware until emerald is migrated.
 - Builds start after the polling interval (configured at 60s), not instantly.
-- The router needs no change for CI.
+- The router provides LAN/Tailscale-only DNS aliases (`ci` and `buildbot`) and
+  a `restricted` Caddy TLS reverse proxy to `emerald:80`; no public ingress or
+  webhook route is opened.
 - GitHub commit statuses directly on PRs are skipped by upstream buildbot-nix
   in pure pull-based mode; build progress and logs are viewed via the internal
   Buildbot Web UI (`https://ci.deepwatercreature.com`). Enabling PR status checks

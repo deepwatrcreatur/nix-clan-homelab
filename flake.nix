@@ -30,7 +30,13 @@
     };
 
     nix-router-optimized = {
-      url = "github:deepwatrcreatur/nix-router-optimized/c25e04054ed786888ffd29756e94d81bfdf0f7bc";
+      url = "github:deepwatrcreatur/nix-router-optimized/91dc916573fb211ba4c4b002aec05cc02bbbaaa1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # WHY: Roundtable discussion orchestrator service on vaglio (nch-sny.14) and homeserver (nch-sny.16).
+    agent-roundtable = {
+      url = "github:deepwatrcreatur/agent-roundtable";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

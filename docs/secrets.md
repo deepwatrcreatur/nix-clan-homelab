@@ -68,12 +68,15 @@ defaults use a separate file so an existing writable config stays in place.
 The fnox store uses the workstation account's `~/.ssh/id_ed25519` key as its
 age identity. Home Manager derives the matching recipient at activation, so
 each workstation has its own decrypting identity. It seeds the nine declared
-API keys from `WORKSTATION_CREDENTIALS_DIRECTORY` first, then falls back to
-the matching Unified file under `~/.local/share/agenix-user-secrets` while a
-host is still awaiting its workstation-secret migration. Changed source files
-refresh the encrypted fnox value on the next activation. `fnox-check` reports
-missing or differing values by secret name only; it never prints a value or
-hash.
+API keys (including `DEEPSEEK_API_KEY` and `OPENAI_API_KEY` from upstream
+`fnox-flake` defaults) from `WORKSTATION_CREDENTIALS_DIRECTORY` first, then
+falls back to the matching Unified file under
+`~/.local/share/agenix-user-secrets` while a host is still awaiting its
+workstation-secret migration. Changed source files refresh the encrypted fnox
+value on the next activation. `fnox-check` reports missing or differing values
+by secret name only; it never prints a value or hash. The generated config is
+exposed as `FNOX_CONFIG`; callers using fnox 1.19.0 must pass it explicitly
+with `fnox -c "$FNOX_CONFIG" ...` (including `fnox exec` launchers).
 
 The workstation developer aspect enables `git-credential-fnox` for GitHub
 HTTPS. Git reads `GITHUB_TOKEN` directly from fnox; the helper is configured
