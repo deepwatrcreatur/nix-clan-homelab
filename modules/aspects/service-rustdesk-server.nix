@@ -25,7 +25,8 @@
           Group = "rustdesk";
           StateDirectory = "rustdesk";
           WorkingDirectory = "/var/lib/rustdesk";
-          ExecStart = "${pkgs.rustdesk-server}/bin/hbbs -r 127.0.0.1:21116";
+          # Advertise the client-reachable hostname and hbbr's default relay port (21117).
+          ExecStart = "${pkgs.rustdesk-server}/bin/hbbs -r homeserver.deepwatercreature.com:21117";
           Restart = "on-failure";
           RestartSec = "5s";
         };

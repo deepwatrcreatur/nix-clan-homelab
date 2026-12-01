@@ -23,8 +23,11 @@ AIO_DEVICE_CLIENTS = Gauge('aruba_instant_on_device_clients', 'Connected clients
 # Client Metrics
 AIO_CLIENT_CONNECTED = Gauge('aruba_instant_on_client_connected', 'Connected wireless client status (1 = connected)', ['site', 'name', 'mac', 'ip', 'ap', 'ssid', 'band'])
 AIO_CLIENT_RSSI = Gauge('aruba_instant_on_client_rssi_dbm', 'Client Wi-Fi signal strength RSSI in dBm', ['site', 'name', 'mac', 'ap', 'ssid'])
+AIO_CLIENT_SNR = Gauge('aruba_instant_on_client_snr_db', 'Client Wi-Fi signal-to-noise ratio in dB', ['site', 'name', 'mac', 'ap', 'ssid'])
 AIO_CLIENT_TX_RATE = Gauge('aruba_instant_on_client_tx_rate_mbps', 'Client PHY TX rate in Mbps', ['site', 'name', 'mac', 'ap'])
 AIO_CLIENT_RX_RATE = Gauge('aruba_instant_on_client_rx_rate_mbps', 'Client PHY RX rate in Mbps', ['site', 'name', 'mac', 'ap'])
+AIO_CLIENT_TX_THROUGHPUT = Gauge('aruba_instant_on_client_tx_throughput_mbps', 'Client measured downstream throughput in Mbps', ['site', 'name', 'mac', 'ap'])
+AIO_CLIENT_RX_THROUGHPUT = Gauge('aruba_instant_on_client_rx_throughput_mbps', 'Client measured upstream throughput in Mbps', ['site', 'name', 'mac', 'ap'])
 AIO_CLIENTS_TOTAL = Gauge('aruba_instant_on_clients_total', 'Total active Wi-Fi clients in site', ['site'])
 
 # Network / SSID Metrics
@@ -154,12 +157,16 @@ def scrape_cycle(client):
         AIO_DEVICE_CLIENTS.clear()
         AIO_CLIENT_CONNECTED.clear()
         AIO_CLIENT_RSSI.clear()
+        AIO_CLIENT_SNR.clear()
         AIO_CLIENT_TX_RATE.clear()
         AIO_CLIENT_RX_RATE.clear()
+        AIO_CLIENT_TX_THROUGHPUT.clear()
+        AIO_CLIENT_RX_THROUGHPUT.clear()
         AIO_CLIENTS_TOTAL.clear()
         AIO_NETWORK_CLIENTS.clear()
         AIO_ALERTS_OPEN.clear()
 
+        scrape_errors = 0
         for site in sites:
             site_id = site.get('id')
             site_name = site.get('name') or site_id or 'default'
@@ -195,8 +202,10 @@ def scrape_cycle(client):
                             AIO_DEVICE_STATUS.labels(site=site_name, name=name, model=model, serial=serial, mac=mac, ip=ip).set(is_up)
                             AIO_DEVICE_CLIENTS.labels(site=site_name, name=name, model=model, mac=mac).set(clients)
                         except Exception as e:
+                            scrape_errors += 1
                             logger.warning(f"Error fetching AP {dev_id} details: {e}")
             except Exception as e:
+                scrape_errors += 1
                 logger.warning(f"Error fetching networksSummary for site {site_name}: {e}")
 
             # 2. Client Summary
@@ -218,7 +227,9 @@ def scrape_cycle(client):
                         ap=ap_name, ssid=ssid, band=band
                     ).set(1)
 
-                    rssi = c.get('snrInDb') or c.get('signalStrength') or c.get('signalQuality')
+                    rssi = c.get('signalStrengthInDbm')
+                    if rssi is None:
+                        rssi = c.get('signalStrength')
                     if rssi is not None:
                         try:
                             AIO_CLIENT_RSSI.labels(
@@ -228,20 +239,45 @@ def scrape_cycle(client):
                         except (ValueError, TypeError):
                             pass
 
-                    tx_rate = c.get('downstreamThroughputInBitsPerSecond') or c.get('txRate')
+                    snr = c.get('snrInDb')
+                    if snr is not None:
+                        try:
+                            AIO_CLIENT_SNR.labels(
+                                site=site_name, name=c_name, mac=c_mac,
+                                ap=ap_name, ssid=ssid
+                            ).set(float(snr))
+                        except (ValueError, TypeError):
+                            pass
+
+                    tx_rate = c.get('txRate')
                     if tx_rate is not None:
                         try:
                             AIO_CLIENT_TX_RATE.labels(site=site_name, name=c_name, mac=c_mac, ap=ap_name).set(float(tx_rate))
                         except (ValueError, TypeError):
                             pass
 
-                    rx_rate = c.get('upstreamThroughputInBitsPerSecond') or c.get('rxRate')
+                    rx_rate = c.get('rxRate')
                     if rx_rate is not None:
                         try:
                             AIO_CLIENT_RX_RATE.labels(site=site_name, name=c_name, mac=c_mac, ap=ap_name).set(float(rx_rate))
                         except (ValueError, TypeError):
                             pass
+
+                    tx_bps = c.get('downstreamThroughputInBitsPerSecond')
+                    if tx_bps is not None:
+                        try:
+                            AIO_CLIENT_TX_THROUGHPUT.labels(site=site_name, name=c_name, mac=c_mac, ap=ap_name).set(float(tx_bps) / 1_000_000.0)
+                        except (ValueError, TypeError):
+                            pass
+
+                    rx_bps = c.get('upstreamThroughputInBitsPerSecond')
+                    if rx_bps is not None:
+                        try:
+                            AIO_CLIENT_RX_THROUGHPUT.labels(site=site_name, name=c_name, mac=c_mac, ap=ap_name).set(float(rx_bps) / 1_000_000.0)
+                        except (ValueError, TypeError):
+                            pass
             except Exception as e:
+                scrape_errors += 1
                 logger.warning(f"Error fetching clientSummary for site {site_name}: {e}")
 
             # 3. Alerts Summary
@@ -252,10 +288,15 @@ def scrape_cycle(client):
                     open_alerts = int(alerts_resp.get('activeMajorAlertsCount', 0)) + int(alerts_resp.get('activeMinorAlertsCount', 0))
                 AIO_ALERTS_OPEN.labels(site=site_name).set(open_alerts)
             except Exception as e:
+                scrape_errors += 1
                 logger.warning(f"Error fetching alertsSummary for site {site_name}: {e}")
 
-        AIO_UP.set(1)
-        logger.info("Scrape cycle completed successfully.")
+        if scrape_errors > 0:
+            AIO_UP.set(0)
+            logger.warning(f"Scrape cycle completed with {scrape_errors} error(s).")
+        else:
+            AIO_UP.set(1)
+            logger.info("Scrape cycle completed successfully.")
     except Exception as e:
         AIO_UP.set(0)
         logger.error(f"Scrape cycle failed: {e}")
