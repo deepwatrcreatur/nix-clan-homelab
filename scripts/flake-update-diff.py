@@ -36,6 +36,7 @@ class HostBuild:
     toplevel: str
     kernel: str
     closure: set[str]
+    initrd: str = ""
 
 
 @dataclasses.dataclass
@@ -49,9 +50,15 @@ class HostDiff:
 
 def diff_host(host, old_build, new_build, closure_diff, max_lines=MAX_DETAIL_LINES):
     lines = closure_diff.report(old_build.closure, new_build.closure)
-    reboot_lines = closure_diff.reboot_notice(old_build.kernel, new_build.kernel)
+    reboot_lines = list(closure_diff.reboot_notice(old_build.kernel, new_build.kernel))
+    if old_build.initrd != new_build.initrd:
+        reboot_lines.append("Initrd differs from the base build: a reboot is needed to run it.")
     lines = lines + reboot_lines
-    unchanged = old_build.closure == new_build.closure and old_build.kernel == new_build.kernel
+    unchanged = (
+        old_build.closure == new_build.closure
+        and old_build.kernel == new_build.kernel
+        and old_build.initrd == new_build.initrd
+    )
     status = "unchanged" if unchanged else "changed"
     reboot = "yes" if reboot_lines else "no"
     store_paths = f"{len(old_build.closure)} -> {len(new_build.closure)}"
@@ -160,6 +167,7 @@ def build_host(flake_dir, host):
         raise RuntimeError(proc.stderr or proc.stdout)
     toplevel = proc.stdout.strip().splitlines()[-1]
     kernel = os.path.realpath(os.path.join(toplevel, "kernel"))
+    initrd = os.path.realpath(os.path.join(toplevel, "initrd"))
     q = subprocess.run(
         ["nix-store", "-qR", toplevel],
         check=True,
@@ -167,7 +175,7 @@ def build_host(flake_dir, host):
         text=True,
     )
     closure = {line.strip() for line in q.stdout.splitlines() if line.strip()}
-    return HostBuild(toplevel=toplevel, kernel=kernel, closure=closure)
+    return HostBuild(toplevel=toplevel, kernel=kernel, closure=closure, initrd=initrd)
 
 
 def checkout_worktree(repo_dir, ref, dest_dir):

@@ -24,13 +24,24 @@ class FlakeUpdateDiffTests(unittest.TestCase):
 
     def test_changed_host_with_reboot(self):
         old_k, new_k = store_path("linux-6.18.16"), store_path("linux-6.18.17", "b")
-        old_b = HostBuild(store_path("sys-1"), old_k, {old_k, store_path("curl-8.10.0")})
-        new_b = HostBuild(store_path("sys-2", "b"), new_k, {new_k, store_path("curl-8.11.0", "b")})
+        initrd = store_path("initrd-linux-6.18.16")
+        old_b = HostBuild(store_path("sys-1"), old_k, {old_k, store_path("curl-8.10.0")}, initrd)
+        new_b = HostBuild(store_path("sys-2", "b"), new_k, {new_k, store_path("curl-8.11.0", "b")}, initrd)
         res = mod["diff_host"]("elitedesk", old_b, new_b, closure_diff)
         self.assertEqual(res.status, "changed")
         self.assertEqual(res.reboot, "yes")
         self.assertIn("  curl: 8.10.0 -> 8.11.0", res.lines)
         self.assertTrue(any("reboot is needed" in line for line in res.lines))
+
+    def test_initrd_only_change_needs_reboot(self):
+        kernel = store_path("linux-6.18.16")
+        old_i, new_i = store_path("initrd-linux-6.18.16"), store_path("initrd-linux-6.18.16", "b")
+        old_b = HostBuild(store_path("sys-1"), kernel, {kernel, old_i}, old_i)
+        new_b = HostBuild(store_path("sys-2", "b"), kernel, {kernel, new_i}, new_i)
+        res = mod["diff_host"]("router", old_b, new_b, closure_diff)
+        self.assertEqual(res.status, "changed")
+        self.assertEqual(res.reboot, "yes")
+        self.assertTrue(any("Initrd differs" in line for line in res.lines))
 
     def test_truncates_long_diff(self):
         k = store_path("linux-6.18.16")
