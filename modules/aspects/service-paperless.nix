@@ -1,0 +1,126 @@
+# WHY: Paperless-NGX document management container stack aspect with Clan vars
+# and host-side socat proxy on TCP 18000 (nch-sny.15).
+{ ... }:
+{
+  den.aspects.service-paperless.nixos =
+    { config, pkgs, ... }:
+    let
+      hostProxy = import ../_nixos/container-host-proxy.nix { inherit pkgs; };
+      vars = config.clan.core.vars.generators.paperless-secrets.files;
+    in
+    {
+      clan.core.vars.generators.paperless-secrets = {
+        files.db-password = {
+          mode = "0440";
+        };
+        files.secret-key = {
+          mode = "0400";
+        };
+        files.authentik-oidc = {
+          mode = "0440";
+        };
+
+        prompts.db-password = {
+          description = "Paperless DB password env file (POSTGRES_PASSWORD / PAPERLESS_DBPASS)";
+          type = "multiline-hidden";
+        };
+        prompts.secret-key = {
+          description = "Paperless secret key env file (PAPERLESS_SECRET_KEY=...)";
+          type = "hidden";
+        };
+        prompts.authentik-oidc = {
+          description = "Paperless Authentik OIDC env file (PAPERLESS_SOCIALACCOUNT_PROVIDERS=...)";
+          type = "multiline-hidden";
+        };
+
+        runtimeInputs = [ pkgs.coreutils ];
+        script = ''
+          cp "$prompts/db-password" "$out/db-password"
+          cp "$prompts/secret-key" "$out/secret-key"
+          cp "$prompts/authentik-oidc" "$out/authentik-oidc"
+        '';
+      };
+
+      services.containerStacks.paperless = {
+        network = "paperless";
+
+        secrets = {
+          "db-password".path = vars.db-password.path;
+          "authentik-oidc".path = vars.authentik-oidc.path;
+        };
+
+        containers = {
+          paperless-ngx = {
+            image = "ghcr.io/paperless-ngx/paperless-ngx:latest";
+            # SECURITY: Set on paperless-ngx only so the Django secret key is not mounted into DB/Redis.
+            environmentFiles = [ vars.secret-key.path ];
+            volumes = [
+              "/var/lib/paperless/data:/usr/src/paperless/data"
+              "/var/lib/paperless/consume:/usr/src/paperless/consume"
+              "/var/lib/paperless/media:/usr/src/paperless/media"
+              "/var/lib/paperless/export:/usr/src/paperless/export"
+            ];
+            environment = {
+              PAPERLESS_BIND_ADDR = "0.0.0.0";
+              PAPERLESS_REDIS = "redis://paperless-redis:6379";
+              PAPERLESS_DBENGINE = "postgresql";
+              PAPERLESS_DBHOST = "paperless-db";
+              PAPERLESS_DBNAME = "paperless_user";
+              PAPERLESS_DBUSER = "paperless_user";
+              PAPERLESS_TRUSTED_PROXIES = "10.10.10.1";
+              PAPERLESS_URL = "https://paperless.deepwatercreature.com";
+            };
+            dependsOn = [
+              "paperless-db"
+              "paperless-redis"
+            ];
+          };
+
+          paperless-db = {
+            image = "postgres:15";
+            volumes = [ "/var/lib/paperless/pgdata:/var/lib/postgresql/data" ];
+            environment = {
+              POSTGRES_DB = "paperless_user";
+              POSTGRES_USER = "paperless_user";
+            };
+          };
+
+          paperless-redis = {
+            image = "redis:latest";
+          };
+        };
+
+        directories = [
+          {
+            path = "/var/lib/paperless/consume";
+            mode = "0777";
+          }
+          {
+            path = "/var/lib/paperless/data";
+            mode = "0777";
+          }
+          {
+            path = "/var/lib/paperless/media";
+            mode = "0777";
+          }
+          {
+            path = "/var/lib/paperless/export";
+            mode = "0777";
+          }
+          {
+            path = "/var/lib/paperless/pgdata";
+            mode = "0777";
+          }
+        ];
+
+        firewall.allowedTCPPorts = [ 18000 ];
+      };
+
+      systemd.services.paperless-host-proxy = hostProxy.mkService {
+        description = "Host-side Paperless proxy";
+        containerName = "paperless-ngx";
+        hostPort = 18000;
+        containerPort = 8000;
+      };
+    };
+}

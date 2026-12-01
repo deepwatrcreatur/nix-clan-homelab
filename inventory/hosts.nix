@@ -233,6 +233,7 @@
     sshUser = "deepwatrcreatur";
     aliases = [ "plex" ];
     description = "Podman container host (Plex)";
+    clanCandidate = true;
     dhcpReservation = { macAddress = "BC:24:11:51:F9:5B"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
