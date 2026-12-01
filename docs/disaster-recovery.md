@@ -14,10 +14,8 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
   scheduled runs (`01:00:00`) with retention `within = 1d`, `daily = 7`,
   `weekly = 4`.
 - **Destinations:**
-  - **LAN server (`emerald`):** `borg@emerald.deepwatercreature.com:/var/lib/borgbackup/<machine>`.
-    Configured as an explicit destination while `emerald` remains managed by
-    Unified; once `emerald` migrates to Clan, move it into
-    `roles.server.machines.emerald`.
+  - **LAN server (`emerald`):** `borg@emerald.deepwatercreature.com:/var/lib/borgbackup/<machine>`,
+    configured via `roles.server.machines.emerald` in `modules/clan.nix`.
   - **Offsite destination:** add a second entry under
     `roles.client.machines.<host>.settings.destinations` (e.g. Hetzner Storage
     Box or equivalent Borg-capable remote) once provisioned.

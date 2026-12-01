@@ -49,9 +49,9 @@ in
     };
 
     # Automated encrypted backups via clan-core's borgbackup clanService (nch-a9a.1).
-    # WHY: emerald is still managed by Unified, so clients target it as an
-    # explicit destination until emerald migrates and joins roles.server.
-    # Add an offsite destination per client once its storage target is provisioned.
+    # WHY: emerald hosts the LAN Borg repos via roles.server so clan-core wires
+    # the borg user, /var/lib/borgbackup/<client>, and restricted authorized_keys
+    # automatically for every client machine.
     inventory.instances.borgbackup =
       let
         backupClients = lib.filterAttrs (
@@ -63,12 +63,10 @@ in
           name = "borgbackup";
           input = "clan-core";
         };
-        roles.client.machines = lib.mapAttrs (name: _: {
-          settings.destinations.emerald = {
-            repo = "borg@emerald.${config.homelab.domain}:/var/lib/borgbackup/${name}";
-          };
-        }) backupClients;
-        roles.server.machines = { };
+        roles.client.machines = lib.mapAttrs (_: _: { }) backupClients;
+        roles.server.machines.emerald = {
+          settings.address = "emerald.${config.homelab.domain}";
+        };
       };
 
     # INVARIANT: fleet hosts reserve nixosConfigurations for Clan by setting
