@@ -28,6 +28,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: Roundtable discussion orchestrator service on vaglio (nch-sny.14) and homeserver (nch-sny.16).
+    agent-roundtable = {
+      url = "github:deepwatrcreatur/agent-roundtable";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Phoenix's existing desktop style and phone mirroring modules are
     # retained for the build-only candidate until those modules are ported.
     nix-whitesur-config = {
