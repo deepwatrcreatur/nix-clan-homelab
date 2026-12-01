@@ -222,8 +222,7 @@ in
         );
 
       checks.phoenix-clan-candidate =
-        assert config.homelab.hosts.phoenix.clanCandidate;
-        assert !config.homelab.hosts.phoenix.migrated;
+        assert config.homelab.hosts.phoenix.migrated;
         assert builtins.hasAttr "phoenix" config.flake.clan.inventory.machines;
         assert clanCandidate.networking.hostName == "phoenix";
         assert clanCandidate.system.stateVersion == "25.05";

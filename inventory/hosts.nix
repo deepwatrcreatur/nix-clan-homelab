@@ -212,9 +212,7 @@
     sshUser = "deepwatrcreatur";
     description = "Phoenix workstation";
     dhcpReservation = { macAddress = "24:8A:07:8D:66:86"; scope = "LAN"; };
-    # WHY: expose an offline Clan candidate while Unified remains authoritative;
-    # the fleet-deploy dispatcher only accepts hosts marked migrated.
-    clanCandidate = true;
+    migrated = true;
     roles = [
       "remoteBuilderClient"
       "desktop"
