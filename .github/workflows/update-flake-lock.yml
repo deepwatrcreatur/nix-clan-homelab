@@ -1,7 +1,7 @@
 # Weekly flake.lock update PR with per-host closure diffs (nch-a9a.4).
 # Uses DeterminateSystems/update-flake-lock for the update PR, then builds every
-# migrated NixOS host on main vs. the update branch (no SSH) and writes package
-# and kernel diffs into the PR body. Routers stay manual deploys (AGENTS.md).
+# migrated NixOS host in parallel (one runner per host, no SSH) and writes
+# package, kernel, and initrd diffs into the PR body. Routers stay manual deploys.
 name: Update flake.lock
 
 on:
@@ -19,11 +19,66 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update-flake-lock:
-    name: Update flake.lock and diff migrated hosts
+  update:
+    name: Update flake.lock and open PR
     runs-on: ubuntu-latest
+    outputs:
+      pr_number: ${{ steps.discover.outputs.pr_number }}
+      hosts: ${{ steps.discover.outputs.hosts }}
     steps:
-      - name: Free disk space for NixOS host builds
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+        with:
+          extra-conf: |
+            access-tokens = github.com=${{ secrets.FLAKE_UPDATE_TOKEN || github.token }}
+
+      - name: Update flake.lock and open/update PR
+        uses: DeterminateSystems/update-flake-lock@main
+        with:
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: update_flake_lock_action
+          pr-title: "chore(flake): weekly flake.lock update"
+          pr-labels: dependencies
+          pr-body: |
+            Automated weekly `flake.lock` update (`nch-a9a.4`).
+
+            Routers stay manual deploys (`AGENTS.md`).
+
+            Bead: none (scheduled weekly flake.lock update)
+
+      - name: Discover open PR and migrated NixOS hosts
+        id: discover
+        env:
+          GH_TOKEN: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          pr_number="$(gh pr list \
+            --head update_flake_lock_action \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')"
+          hosts="$(python3 scripts/flake-update-diff.py --list-hosts)"
+          echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+          echo "hosts=$hosts" >> "$GITHUB_OUTPUT"
+
+  diff:
+    name: Diff ${{ matrix.host }}
+    needs: update
+    if: needs.update.outputs.pr_number != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJson(needs.update.outputs.hosts) }}
+    steps:
+      - name: Free disk space for NixOS host build
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/share/swift
 
@@ -44,36 +99,56 @@ jobs:
       - name: Enable Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
-      - name: Update flake.lock and open/update PR
-        uses: DeterminateSystems/update-flake-lock@main
-        with:
-          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
-          branch: update_flake_lock_action
-          pr-title: "chore(flake): weekly flake.lock update"
-          pr-labels: dependencies
-          pr-body: |
-            Automated weekly `flake.lock` update (`nch-a9a.4`).
-
-            Routers stay manual deploys (`AGENTS.md`).
-
-            Bead: none (scheduled weekly flake.lock update)
-
-      - name: Compute per-host closure diffs and update PR body
+      - name: Build and diff host closure
         env:
-          GH_TOKEN: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          TARGET_HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
-          git fetch origin main update_flake_lock_action || true
-          pr_number="$(gh pr list \
-            --head update_flake_lock_action \
-            --state open \
-            --json number \
-            --jq '.[0].number // empty')"
-          if [ -z "$pr_number" ]; then
-            echo "No open flake update PR found; skipping per-host closure diff."
-            exit 0
-          fi
+          git fetch origin main update_flake_lock_action
           python3 scripts/flake-update-diff.py \
             --base origin/main \
             --head origin/update_flake_lock_action \
-            --update-pr "$pr_number"
+            --hosts "$TARGET_HOST" \
+            --json-out "diff-${TARGET_HOST}.json" \
+            --allow-build-failure
+
+      - name: Upload host diff artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: diff-${{ matrix.host }}
+          path: diff-${{ matrix.host }}.json
+          retention-days: 7
+
+  report:
+    name: Update PR body with per-host diffs
+    needs: [update, diff]
+    if: always() && needs.update.outputs.pr_number != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Download host diff artifacts
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: diff-*
+          merge-multiple: true
+          path: diffs
+
+      - name: Combine per-host diffs and update PR body
+        env:
+          GH_TOKEN: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ needs.update.outputs.pr_number }}
+          EXPECTED_HOSTS: ${{ needs.update.outputs.hosts }}
+        run: |
+          set -euo pipefail
+          mkdir -p diffs
+          python3 scripts/flake-update-diff.py \
+            --combine diffs \
+            --expected-hosts "$EXPECTED_HOSTS" \
+            --base origin/main \
+            --head origin/update_flake_lock_action \
+            --update-pr "$PR_NUMBER"

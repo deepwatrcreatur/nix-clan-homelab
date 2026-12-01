@@ -1,7 +1,9 @@
 """Build migrated NixOS hosts across two git refs and render per-host closure diffs.
 
 Usage:
-  flake-update-diff.py [--base REF] [--head REF] [--hosts H1,H2] [--out PATH] [--update-pr NUM]
+  flake-update-diff.py [--base REF] [--head REF] [--hosts H1,H2] [--out PATH] [--json-out PATH] [--update-pr NUM]
+  flake-update-diff.py --list-hosts
+  flake-update-diff.py --combine DIR [--expected-hosts JSON] [--base REF] [--head REF] [--update-pr NUM]
 
 Compares every migrated NixOS host from inventory/hosts.nix (no SSH) using
 scripts/closure-diff.py and emits a Markdown summary suitable for a PR body.
@@ -84,6 +86,33 @@ def failed_host(host, stage, stderr_text, max_lines=40):
         reboot="—",
         lines=lines,
     )
+
+
+def load_combined_diffs(combine_dir, expected_hosts=None):
+    by_host = {}
+    root = Path(combine_dir)
+    if root.exists():
+        for path in sorted(root.rglob("*.json")):
+            entries = json.loads(path.read_text(encoding="utf-8"))
+            for item in entries:
+                diff = HostDiff(
+                    host=item["host"],
+                    status=item["status"],
+                    store_paths=item["store_paths"],
+                    reboot=item["reboot"],
+                    lines=list(item["lines"]),
+                )
+                by_host[diff.host] = diff
+    for host in expected_hosts or []:
+        if host not in by_host:
+            by_host[host] = HostDiff(
+                host=host,
+                status="build failed",
+                store_paths="—",
+                reboot="—",
+                lines=["Matrix job timed out or failed before producing a diff artifact."],
+            )
+    return [by_host[name] for name in sorted(by_host)]
 
 
 def render_markdown(host_diffs, base_ref, head_ref):
@@ -222,51 +251,83 @@ def main(argv=None):
     parser.add_argument("--base", default="origin/main", help="Base git ref")
     parser.add_argument("--head", default="HEAD", help="Head git ref")
     parser.add_argument("--hosts", default="", help="Comma-separated host override")
+    parser.add_argument("--list-hosts", action="store_true", help="Print migrated NixOS hosts as JSON and exit")
+    parser.add_argument("--combine", default="", help="Combine per-host JSON files from directory")
+    parser.add_argument("--expected-hosts", default="", help="JSON array of expected hosts when using --combine")
     parser.add_argument("--out", default="", help="Write Markdown report to file")
+    parser.add_argument("--json-out", default="", help="Write per-host diff results as JSON")
     parser.add_argument("--update-pr", default="", help="Update PR body via gh pr edit")
+    parser.add_argument("--allow-build-failure", action="store_true", help="Exit 0 even when a host build fails")
     args = parser.parse_args(argv)
 
     repo_dir = Path(args.repo).resolve()
-    closure_diff = load_closure_diff()
-    hosts = [h.strip() for h in args.hosts.split(",") if h.strip()] or discover_migrated_hosts(repo_dir)
 
-    host_diffs = []
-    any_failed = False
+    if args.list_hosts:
+        print(json.dumps(discover_migrated_hosts(repo_dir)))
+        return 0
 
-    with tempfile.TemporaryDirectory(prefix="flake-update-diff-") as tmp:
-        base_dir = Path(tmp) / "base"
-        head_dir = Path(tmp) / "head"
-        checkout_worktree(repo_dir, args.base, base_dir)
-        checkout_worktree(repo_dir, args.head, head_dir)
-        try:
-            for host in hosts:
-                try:
-                    old_build = build_host(base_dir, host)
-                except RuntimeError as exc:
-                    any_failed = True
-                    host_diffs.append(failed_host(host, args.base, str(exc)))
-                    continue
-                try:
-                    new_build = build_host(head_dir, host)
-                except RuntimeError as exc:
-                    any_failed = True
-                    host_diffs.append(failed_host(host, args.head, str(exc)))
-                    continue
-                host_diffs.append(diff_host(host, old_build, new_build, closure_diff))
-        finally:
-            remove_worktree(repo_dir, base_dir)
-            remove_worktree(repo_dir, head_dir)
+    if args.combine:
+        expected = json.loads(args.expected_hosts) if args.expected_hosts else []
+        host_diffs = load_combined_diffs(args.combine, expected_hosts=expected)
+        any_failed = any(d.status == "build failed" for d in host_diffs)
+    else:
+        closure_diff = load_closure_diff()
+        hosts = [h.strip() for h in args.hosts.split(",") if h.strip()] or discover_migrated_hosts(repo_dir)
+        host_diffs = []
+        any_failed = False
+
+        with tempfile.TemporaryDirectory(prefix="flake-update-diff-") as tmp:
+            base_dir = Path(tmp) / "base"
+            head_dir = Path(tmp) / "head"
+            checkout_worktree(repo_dir, args.base, base_dir)
+            checkout_worktree(repo_dir, args.head, head_dir)
+            try:
+                for host in hosts:
+                    print(f"[{host}] Building {args.base}...", file=sys.stderr, flush=True)
+                    try:
+                        old_build = build_host(base_dir, host)
+                    except RuntimeError as exc:
+                        any_failed = True
+                        host_diffs.append(failed_host(host, args.base, str(exc)))
+                        print(f"[{host}] Build failed on {args.base}", file=sys.stderr, flush=True)
+                        continue
+                    print(f"[{host}] Building {args.head}...", file=sys.stderr, flush=True)
+                    try:
+                        new_build = build_host(head_dir, host)
+                    except RuntimeError as exc:
+                        any_failed = True
+                        host_diffs.append(failed_host(host, args.head, str(exc)))
+                        print(f"[{host}] Build failed on {args.head}", file=sys.stderr, flush=True)
+                        continue
+                    diff = diff_host(host, old_build, new_build, closure_diff)
+                    host_diffs.append(diff)
+                    print(
+                        f"[{host}] {diff.status} ({diff.store_paths}, reboot={diff.reboot})",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+            finally:
+                remove_worktree(repo_dir, base_dir)
+                remove_worktree(repo_dir, head_dir)
+
+    if args.json_out:
+        Path(args.json_out).write_text(
+            json.dumps([dataclasses.asdict(d) for d in host_diffs], indent=2) + "\n",
+            encoding="utf-8",
+        )
 
     markdown = render_markdown(host_diffs, args.base, args.head)
     if args.out:
         Path(args.out).write_text(markdown + "\n", encoding="utf-8")
-    else:
+    elif not args.json_out:
         print(markdown)
 
     if args.update_pr:
         update_pr_body(args.update_pr, markdown)
 
-    return 1 if any_failed else 0
+    if any_failed and not args.allow_build_failure:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
