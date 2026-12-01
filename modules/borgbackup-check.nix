@@ -11,6 +11,7 @@
     let
       elitedesk = config.flake.nixosConfigurations.elitedesk.config;
       router = config.flake.nixosConfigurations.router.config;
+      emerald = config.flake.nixosConfigurations.emerald.config;
       hasBackupWiring =
         cfg:
         cfg.clan.core.state ? technitium
@@ -26,8 +27,10 @@
       checks.borgbackup-restore =
         assert lib.assertMsg (hasBackupWiring elitedesk) "elitedesk: borgbackup job or clan.core.state wiring missing";
         assert lib.assertMsg (hasBackupWiring router) "router: borgbackup job or clan.core.state wiring missing";
-        assert lib.hasSuffix ":/var/lib/borgbackup/elitedesk" elitedesk.services.borgbackup.jobs.emerald.repo;
-        assert lib.hasSuffix ":/var/lib/borgbackup/router" router.services.borgbackup.jobs.emerald.repo;
+        assert elitedesk.services.borgbackup.jobs.emerald.repo == "borg@emerald.${config.homelab.domain}:.";
+        assert router.services.borgbackup.jobs.emerald.repo == "borg@emerald.${config.homelab.domain}:.";
+        assert emerald.services.borgbackup.repos.elitedesk.path == "/var/lib/borgbackup/elitedesk";
+        assert emerald.services.borgbackup.repos.router.path == "/var/lib/borgbackup/router";
         pkgs.runCommand "borgbackup-restore-drill" {
           nativeBuildInputs = [
             pkgs.borgbackup
