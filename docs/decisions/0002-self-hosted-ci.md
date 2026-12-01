@@ -21,7 +21,9 @@ Design: [`docs/self-hosted-ci.md`](../self-hosted-ci.md).
 
 - No CI on homelab hardware until emerald is migrated.
 - Builds start after the polling interval, not instantly.
-- The router needs no change for CI.
+- The router provides LAN/Tailscale-only DNS aliases (`ci` and `buildbot`) and
+  a `restricted` Caddy TLS reverse proxy to `emerald:80`; no public ingress or
+  webhook route is opened.
 
 ## Trial results
 
