@@ -208,6 +208,38 @@ Each live step needs the operator at both consoles and an agreed window
    cabling before a drill. The loose cable also raised elitedesk's WAN
    carrier once while it was BACKUP.
 
+   DHCP DDNS across failover (nch-sny.30.1), 2026-12-01 00:39-00:54, with
+   elitedesk MASTER. Test clients ran in network namespaces on emerald
+   (busybox `udhcpc`, sending a hostname and FQDN). Their leases came from
+   elitedesk's Kea throughout, since Kea HA serves independently of VRRP.
+   - `ddns-test-1201` got 10.10.200.114. Its A and PTR records were on the
+     VIP at once and on router (zone Secondary) within 15 s, at serial 7464.
+   - `systemctl stop keepalived` on elitedesk: router became MASTER, with a
+     3.9 s gap for IPv4 and 6.2 s for IPv6, and kept the same public
+     address. The record resolved on the new MASTER.
+   - `ddns-test-1201b` (10.10.200.116), registered while router was
+     MASTER: D2 sent its update to the VIP and router, now zone Primary,
+     accepted it.
+   - `systemctl start keepalived` on elitedesk: it preempted after 304 s,
+     with gaps of 0.4 s for IPv4 and 1.7 s for IPv6. Both names, forward
+     and reverse, resolved on the VIP, 10.10.10.4 and 10.10.10.2, all at
+     serial 7592.
+   - Removing the records failed. busybox's RELEASE never reached Kea, and
+     `lease4-del` with `update-ddns` removed the A records only. Technitium
+     rejected D2's second removal step, so the PTR and DHCID records stay
+     (nix-router-optimized bead `router-l9d`). Every release or expiry
+     takes this path.
+   - Rebooting router (BACKUP) at 00:51 cost the LAN nothing: the longest
+     ping gap was 0.2 s, the probe interval. It booted the waiting
+     generation, started as BACKUP and resynced 4301 conntrack entries.
+   - Rebooting elitedesk (MASTER) at 00:58: router took over with gaps of
+     7.1 s for IPv4 and 6.4 s for IPv6, and the same public address.
+     elitedesk was reachable again after 61 s, started as BACKUP and
+     preempted at +357 s, with gaps of 0.4 s for IPv4 and 3.3 s for IPv6.
+     Both nodes now run their booted generation with no failed units. The
+     IPv4 gap was longer than with `systemctl stop keepalived` (3.9 s) or
+     the power cut (5.7 s).
+
 ## Abort
 
 At any step: fence router (`sudo touch /var/lib/router-failover/demoted`),
