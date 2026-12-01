@@ -10,7 +10,12 @@
 let
   fleet = config.homelab;
   ip = address: builtins.head (lib.splitString "/" address);
-  live = lib.filterAttrs (_: host: host.migrated && !host.archived) fleet.hosts;
+  # WHY: only addressable migrated NixOS fleet machines expose exporters and
+  # live in nixosConfigurations; exclude non-NixOS hosts (Proxmox) and
+  # build-only images (includeSsh = false, e.g. router-bootstrap).
+  live = lib.filterAttrs (
+    _: host: host.kind == "nixos" && host.includeSsh && host.migrated && !host.archived
+  ) fleet.hosts;
   routers = lib.filterAttrs (_: host: host.router != null) live;
   fleetHosts = lib.filterAttrs (_: host: host.router == null) live;
   # WHY: a router scrapes from its node address, or from the gateway address
