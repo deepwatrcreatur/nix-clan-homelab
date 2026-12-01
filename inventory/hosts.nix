@@ -62,6 +62,7 @@
     addresses.ip = "10.10.11.70";
     sshUser = "deepwatrcreatur";
     description = "Dedicated Authentik identity host";
+    clanCandidate = true;
     dhcpReservation = { macAddress = "BC:24:11:A4:01:6F"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
