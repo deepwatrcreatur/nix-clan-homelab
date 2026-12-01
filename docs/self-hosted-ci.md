@@ -113,14 +113,18 @@ maintainer chose path 1 (ADR 0002).
 
 None of these go into the Nix store. Follow `docs/secrets.md`.
 
-### Polling, no inbound access (decided)
+### Polling, no public inbound access (decided)
 
-The CI serves only the homelab, so nothing is exposed: no webhook route, no
-tunnel, no router change. emerald polls GitHub for new commits, and the
-GitHub App is used outbound only, to read repos and post commit statuses.
-The web UI is reachable only from the LAN and Tailscale (the maintainer
-reaches `*.deepwatercreature.com` remotely through Tailscale split DNS to
-Technitium). The firewall on emerald limits the UI port to those ranges.
+The CI serves only the homelab, so nothing is exposed publicly: no webhook
+route and no tunnel. emerald polls GitHub for new commits, and the GitHub App
+is used outbound only, to read repos and post commit statuses. The web UI is
+reachable only from the LAN and Tailscale via two router-backed DNS aliases
+(`ci.deepwatercreature.com` and `buildbot.deepwatercreature.com` → `router`),
+with the primary router's Caddy terminating TLS and reverse-proxying
+`restricted` (LAN, Tailscale, loopback only; 403 elsewhere) to `emerald:80`
+(the maintainer reaches `*.deepwatercreature.com` remotely through Tailscale
+split DNS to Technitium). The firewall on emerald also limits the UI port to
+those ranges.
 
 Verify at the pinned buildbot-nix version how polling works for GitHub
 repos (its pull-based mode, or a polling change source):
