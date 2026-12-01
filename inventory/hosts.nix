@@ -411,8 +411,7 @@
     sshUser = "deepwatrcreatur";
     description = "Dedicated Vaglio (Roundtable) discussion orchestrator";
     dhcpReservation = { macAddress = "BC:24:11:A4:02:7A"; scope = "LAN"; };
-    # WHY: build-only Clan candidate for nch-sny.14; fleet-deploy only accepts migrated = true.
-    clanCandidate = true;
+    migrated = true;
     roles = [
       "remoteBuilderClient"
       "lxc"
