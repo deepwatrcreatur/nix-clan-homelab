@@ -319,18 +319,39 @@ class HaRolloutTests(unittest.TestCase):
         self.assertEqual(final["hosts"]["elitedesk"]["generation"], GEN_OLD)
         self.assertEqual(final["hosts"]["elitedesk"]["role"], "master")
 
-    def test_forwarding_probe_failure_cancels_handover_and_leaves_former_master_untouched(self):
-        h = FakePairHarness(make_state(fail_probes=["v6"]))
+    def test_forwarding_probe_failure_restores_known_good_master_even_when_flipped(self):
+        # Flipped roles: router (lower priority) was MASTER, elitedesk (higher priority) was BACKUP.
+        # Cancelling router's hold alone wouldn't preempt elitedesk; ha-rollout must also hand back from elitedesk.
+        h = FakePairHarness(make_state(master="router", backup="elitedesk", fail_probes=["v6"]))
         done = h.run("--readiness-timeout", "2")
         self.assertEqual(done.returncode, 1)
         self.assertIn("IPv6 forwarding probe failed", done.stderr)
-        self.assertIn("Handover hold cancelled on elitedesk", done.stderr)
-        # Only BACKUP deployed; former MASTER was NEVER deployed and its hold was cancelled.
-        self.assertEqual([e for e in h.events() if e.startswith("deploy ")], ["deploy router"])
-        self.assertTrue(any("ssh elitedesk sudo routerctl ha handover --cancel" in e for e in h.events()))
+        self.assertIn("Restored MASTER to known-good node (router)", done.stderr)
+        self.assertEqual([e for e in h.events() if e.startswith("deploy ")], ["deploy elitedesk"])
+        self.assertTrue(any("ssh router sudo routerctl ha handover --cancel" in e for e in h.events()))
+        self.assertTrue(any("ssh elitedesk sudo routerctl ha handover --hold-minutes" in e for e in h.events()))
         final = h.load_state()
-        self.assertEqual(final["hosts"]["elitedesk"]["generation"], GEN_OLD)
-        self.assertFalse(final["hosts"]["elitedesk"]["handover_pinned"])
+        self.assertEqual(final["hosts"]["router"]["generation"], GEN_OLD)
+        self.assertEqual(final["hosts"]["router"]["role"], "master")
+        self.assertEqual(final["hosts"]["elitedesk"]["role"], "backup")
+        self.assertTrue(final["hosts"]["elitedesk"]["handover_pinned"])
+
+    def test_refuses_second_deploy_if_hold_expired_and_former_master_preempted(self):
+        st = make_state(master="elitedesk", backup="router")
+        h = FakePairHarness(st)
+        # Simulate hold having already expired before Step 6 by setting handover_until in the past.
+        # Patch fake ssh to return handover_until = 1 on elitedesk when pinned.
+        with open(os.path.join(h.bin_dir, "ssh"), encoding="utf-8") as f:
+            ssh_code = f.read()
+        ssh_code = ssh_code.replace(
+            '"handover_pinned": h.get("handover_pinned", False),',
+            '"handover_pinned": h.get("handover_pinned", False), "handover_until": 1 if h.get("handover_pinned") else None,',
+        )
+        write_executable(os.path.join(h.bin_dir, "ssh"), ssh_code)
+        done = h.run("--readiness-timeout", "2")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("<60s remaining", done.stderr)
+        self.assertEqual([e for e in h.events() if e.startswith("deploy ")], ["deploy router"])
 
     def test_former_master_deploy_failure_keeps_handover_hold(self):
         h = FakePairHarness(make_state(fail_deploy=["elitedesk"]))

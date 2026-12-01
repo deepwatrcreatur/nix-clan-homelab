@@ -278,18 +278,56 @@ def run_rollout(args, hosts, deploy_bin):
     try:
         verify_forwarding(args.probe_v4, args.probe_v6, check_v6=not args.no_v6_probe)
     except RuntimeError as exc:
-        print(f"ABORT: Forwarding check failed ({exc}). Cancelling handover hold on {master['name']}...", file=sys.stderr)
+        print(
+            f"ABORT: Forwarding check failed ({exc}). Restoring known-good node ({master['name']})...",
+            file=sys.stderr,
+        )
         try:
             cancel_handover(master)
-            print(f"  Handover hold cancelled on {master['name']}; former MASTER was NOT deployed.", file=sys.stderr)
+            # WHY: if the newly deployed node has higher VRRP priority than the
+            # former MASTER (e.g. elitedesk > router), cancelling the hold alone
+            # will not preempt it; explicitly hand service back to the known-good node.
+            revert_cmd = (
+                f"sudo routerctl ha handover --hold-minutes {args.hold_minutes:g} "
+                f"--timeout {args.handover_timeout} --json"
+            )
+            rc_rev, rev = ssh_json(
+                backup,
+                revert_cmd,
+                timeout=max(SSH_TIMEOUT, args.handover_timeout + 15),
+                allow_nonzero=True,
+            )
+            if rc_rev != 0 or not rev.get("ok"):
+                raise RuntimeError(rev.get("message") or f"exit {rc_rev}")
+            print(
+                f"  Restored MASTER to known-good node ({master['name']}); "
+                f"former MASTER was NOT deployed.",
+                file=sys.stderr,
+            )
         except RuntimeError as cancel_exc:
-            print(f"  WARNING: Could not cancel handover hold automatically: {cancel_exc}", file=sys.stderr)
+            print(
+                f"  WARNING: Could not automatically restore MASTER to {master['name']}: {cancel_exc}",
+                file=sys.stderr,
+            )
         return 1
     print("  Forwarding OK.")
 
-    # Step 6: Deploy former MASTER (now BACKUP).
+    # Step 6: Re-verify roles and hold margin before deploying former MASTER.
     print(f"\nStep 6/6: Deploying former MASTER ({master['name']}, now BACKUP)...")
     try:
+        _, m_now = ssh_json(master, "sudo routerctl ha --json")
+        m_vrrp = m_now.get("vrrp") or {}
+        if m_vrrp.get("role") != "backup":
+            raise RuntimeError(
+                f"{master['name']} is no longer BACKUP (role={m_vrrp.get('role')}); "
+                "refusing to deploy active MASTER"
+            )
+        hold_until = m_vrrp.get("handover_until")
+        if hold_until is not None and (hold_until - time.time()) < 60:
+            raise RuntimeError(
+                f"handover hold on {master['name']} has <60s remaining; "
+                "re-run with a larger --hold-minutes to keep it BACKUP through activation"
+            )
         deploy_node(deploy_bin, master["name"])
     except RuntimeError as exc:
         print(
