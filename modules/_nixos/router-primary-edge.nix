@@ -91,6 +91,9 @@ let
     "${fqdn "prometheus"}".extraConfig = restricted "reverse_proxy 127.0.0.1:9090";
     "${fqdn "evebox"}".extraConfig = restricted "reverse_proxy 127.0.0.1:5636";
     "${fqdn "synology"}".extraConfig = restricted (insecureHttps "${hosts.synology-dsm.addresses.ip}:5001");
+    # WHY: Buildbot UI on emerald handles its own Authentik OIDC; keep LAN/Tailscale-only (ADR 0002).
+    "${fqdn "ci"}".extraConfig = restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80";
+    "${fqdn "buildbot"}".extraConfig = restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80";
   };
 
   # WHY: ACME DNS-01 needs Technitium (local resolver) and the Cloudflare API

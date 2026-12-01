@@ -59,6 +59,8 @@ in
       type = types.listOf types.str;
       default = [
         "www"
+        "buildbot"
+        "ci"
         "dashboard"
         "grafana"
         "homelab"
@@ -248,6 +250,8 @@ EOF
             grep -qE '^418doorbell	IN	A	10\.10\.10\.59$' "$zone"
             grep -qE '^420doorbell	IN	A	10\.10\.10\.60$' "$zone"
             grep -qE '^technitium	IN	CNAME	router\.${domain}\.$' "$zone"
+            grep -qE '^ci	IN	CNAME	router\.${domain}\.$' "$zone"
+            grep -qE '^buildbot	IN	CNAME	router\.${domain}\.$' "$zone"
             grep -qE '^nix-router	IN	CNAME	deepwatrcreatur\.github\.io\.$' "$zone"
 
             # 3. Verify RFC 4255 (SHA-1) and RFC 6594 (SHA-256) SSHFP records for
