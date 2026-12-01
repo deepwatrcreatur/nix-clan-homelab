@@ -232,6 +232,13 @@ Each live step needs the operator at both consoles and an agreed window
    - Rebooting router (BACKUP) at 00:51 cost the LAN nothing: the longest
      ping gap was 0.2 s, the probe interval. It booted the waiting
      generation, started as BACKUP and resynced 4301 conntrack entries.
+   - Rebooting elitedesk (MASTER) at 00:58: router took over with gaps of
+     7.1 s for IPv4 and 6.4 s for IPv6, and the same public address.
+     elitedesk was reachable again after 61 s, started as BACKUP and
+     preempted at +357 s, with gaps of 0.4 s for IPv4 and 3.3 s for IPv6.
+     Both nodes now run their booted generation with no failed units. The
+     IPv4 gap was longer than with `systemctl stop keepalived` (3.9 s) or
+     the power cut (5.7 s).
 
 ## Abort
 
