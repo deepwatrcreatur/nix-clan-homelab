@@ -98,18 +98,32 @@ in
             ' > "$workdir/remote"
             booted_kernel=$(head -n 1 "$workdir/remote")
             tail -n +2 "$workdir/remote" > "$workdir/old"
-            toplevel=$(nix build --no-link --print-out-paths \
-              ".#nixosConfigurations.$host.config.system.build.toplevel")
+            flake_ref=".#nixosConfigurations.$host.config.system.build.toplevel"
+            # WHY: emerald's NixCI safe worker lives in the isolated ./nix-ci-worker
+            # sub-flake so root flake checks stay free of the private NorfairKing/nix-ci input.
+            if [[ "$host" == "emerald" && -f ./nix-ci-worker/flake.nix ]]; then
+              flake_ref="./nix-ci-worker#nixosConfigurations.emerald.config.system.build.toplevel"
+            fi
+            toplevel=$(nix build --no-link --print-out-paths "$flake_ref")
             nix-store --query --requisites "$toplevel" > "$workdir/new"
             closure-diff "$workdir/old" "$workdir/new" \
               "$booted_kernel" "$(readlink -f "$toplevel/kernel")"
             exit 0
           fi
 
-          case "$backend" in
-            deploy-rs) command=(${lib.getExe' inputs'.deploy-rs.packages.deploy-rs "deploy"} ".#$host") ;;
-            clan) command=(clan-admin machines update "$host") ;;
-          esac
+          if [[ "$host" == "emerald" && -f ./nix-ci-worker/flake.nix ]]; then
+            # WHY: preserve the isolated NixCI safe worker VM when deploying emerald.
+            command=(
+              env "NIX_SSHOPTS=-o HostKeyAlias=$host_key_alias"
+              nixos-rebuild switch --flake ./nix-ci-worker#emerald
+              --target-host "$target" --sudo
+            )
+          else
+            case "$backend" in
+              deploy-rs) command=(${lib.getExe' inputs'.deploy-rs.packages.deploy-rs "deploy"} ".#$host") ;;
+              clan) command=(clan-admin machines update "$host") ;;
+            esac
+          fi
 
           if "$dry_run"; then
             printf '%q' "''${command[0]}"

@@ -393,11 +393,14 @@ Observations:
 - emerald trusts the CA through one line in `~/.ssh/known_hosts_dynamic`
   until it is a clan machine (client role).
 - Certificates are issued "valid forever"; revocation would need
-  `@revoked` lines. Non-clan hosts (Proxmox nodes) can be signed by hand:
+  `@revoked` lines. Non-clan hosts (Proxmox nodes) can be signed by hand or
+  via `scripts/sign-host-certificate.sh`:
   `clan-admin vars get` the CA key into memory, `ssh-keygen -s <ca> -h -I
-  <host> -n <host>.deepwatercreature.com <host-key.pub>`, then
-  `HostCertificate` in their sshd_config.
+  <host> -n <host>.deepwatercreature.com,<host> <host-key.pub>`, then
+  `HostCertificate` in their `sshd_config.d/99-ca-host-cert.conf`.
 - Certificates cover names, not IPs: connect by DNS name (or HostKeyAlias).
+  `pve-rog` and `pve-strix` were signed and verified via `nch-sny.12`.
+  `ssh-keys-manager` input retired and removed from `flake.nix`.
 
 ### nch-sny.5: deploy and rollback (done)
 

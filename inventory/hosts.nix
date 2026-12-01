@@ -140,6 +140,9 @@
     cacheAliases = [ "attic-cache" ];
     description = "Nix binary cache server on baremetal (MSI Tomahawk)";
     dhcpReservation = { macAddress = "34:5a:60:01:5e:f8"; scope = "LAN"; };
+    # WHY: expose an offline Clan candidate while Unified remains authoritative;
+    # the fleet-deploy dispatcher only accepts hosts marked migrated.
+    clanCandidate = true;
     roles = [
       "cacheServer"
       "desktop"

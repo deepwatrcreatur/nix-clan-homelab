@@ -10,7 +10,7 @@ let
         User = host.sshUser;
       }
       # WHY: Clan host certificates name the canonical DNS name even when the endpoint is an IP.
-      // lib.optionalAttrs host.migrated { HostKeyAlias = host.sshHostKeyAlias; }
+      // lib.optionalAttrs (host.migrated || host.kind == "proxmox") { HostKeyAlias = host.sshHostKeyAlias; }
     )
   ) sshHosts;
   # WHY: pin GitHub's official ED25519 host key so fresh workstations with
@@ -34,7 +34,7 @@ let
         clanKey = ../../../vars/per-machine + "/${name}/openssh/ssh.id_ed25519.pub/value";
         key = if host.migrated then clanKey else legacyKey;
         names =
-          if host.migrated then [ host.fqdn ] else lib.unique ([ host.sshTarget name ] ++ host.aliases);
+          if (host.migrated || host.kind == "proxmox") then [ host.fqdn ] else lib.unique ([ host.sshTarget name ] ++ host.aliases);
       in
       lib.optionalString (builtins.pathExists key)
         "${lib.concatStringsSep "," names} ${lib.concatStringsSep " " (lib.take 2 (lib.splitString " " (lib.removeSuffix "\n" (builtins.readFile key))))}\n"

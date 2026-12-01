@@ -23,6 +23,12 @@
       flake = false;
     };
 
+    # WHY: self-hosted Nix CI on emerald (ADR 0002, nch-ktp).
+    buildbot-nix = {
+      url = "github:nix-community/buildbot-nix/12bdcf45ae7d0366dda54bf3eed6378edf8d919a";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-router-optimized = {
       url = "github:deepwatrcreatur/nix-router-optimized/91dc916573fb211ba4c4b002aec05cc02bbbaaa1";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -131,6 +137,17 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
+    tesla-inference-flake = {
+      url = "github:deepwatrcreatur/tesla-inference-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    nix-strata = {
+      url = "github:deepwatrcreatur/nix-strata-inference";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-utils.follows = "flake-utils";
+    };
+
     home-manager.url = "github:nix-community/home-manager/release-26.05";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -200,6 +217,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: still imported by transitional unified-pve (proxmox-root-home.nix)
+    # until Proxmox root Home Manager profiles stop importing unified-pve.
     ssh-keys-manager = {
       url = "github:deepwatrcreatur/nix-ssh-keys-manager";
       inputs.nixpkgs.follows = "nixpkgs";

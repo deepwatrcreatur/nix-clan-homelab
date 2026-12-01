@@ -8,7 +8,6 @@
 {
   imports = [
     inputs.nix-snapd.nixosModules.default
-    inputs.nix-linuxbrew.nixosModules.default
     inputs.openlogi.nixosModules.default
     ./snap.nix
     ./keyboard-glitches.nix
