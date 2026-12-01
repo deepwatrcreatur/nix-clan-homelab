@@ -74,5 +74,23 @@ class FlakeUpdateDiffTests(unittest.TestCase):
         self.assertIn("second", merged2)
         self.assertEqual(merged2.count(mod["MARKER_START"]), 1)
 
+    def test_load_combined_diffs_and_missing_expected_host(self):
+        import dataclasses, json, tempfile
+        from pathlib import Path
+
+        k = store_path("linux-6.18.16")
+        b = HostBuild(store_path("sys"), k, {k}, store_path("initrd"))
+        router_diff = mod["diff_host"]("router", b, b, closure_diff)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "diff-router.json").write_text(
+                json.dumps([dataclasses.asdict(router_diff)]),
+                encoding="utf-8",
+            )
+            combined = mod["load_combined_diffs"](tmp, expected_hosts=["elitedesk", "router"])
+            self.assertEqual([d.host for d in combined], ["elitedesk", "router"])
+            self.assertEqual(combined[0].status, "build failed")
+            self.assertIn("timed out", combined[0].lines[0])
+            self.assertEqual(combined[1].status, "unchanged")
+
 
 unittest.main()
