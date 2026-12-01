@@ -24,7 +24,7 @@
       "inputs": {
         "darwin": "darwin",
         "home-manager": "home-manager_2",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_6",
         "systems": "systems_11"
       },
       "locked": {
@@ -68,7 +68,7 @@
         "flake-compat": "flake-compat_2",
         "flake-parts": "flake-parts_6",
         "nix-github-actions": "nix-github-actions",
-        "nixpkgs": "nixpkgs_6",
+        "nixpkgs": "nixpkgs_7",
         "nixpkgs-stable": "nixpkgs-stable_2"
       },
       "locked": {
@@ -313,6 +313,25 @@
       "original": {
         "type": "tarball",
         "url": "https://git.clan.lol/clan/data-mesher/archive/main.tar.gz"
+      }
+    },
+    "declarative-runtime": {
+      "inputs": {
+        "nix-tf-schema": "nix-tf-schema",
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1795189506,
+        "narHash": "sha256-lvK2bYhaxB36sNK9WzO02gVw3H59tBbLwkxFsbK4a20=",
+        "owner": "applicative-systems",
+        "repo": "declarative-runtime",
+        "rev": "9968c0a18dab2d7bb6dd0895798399b1f8b3d9b7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "applicative-systems",
+        "repo": "declarative-runtime",
+        "type": "github"
       }
     },
     "den": {
@@ -860,7 +879,7 @@
     },
     "herdr": {
       "inputs": {
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "rust-overlay": "rust-overlay"
       },
       "locked": {
@@ -1061,7 +1080,7 @@
       "inputs": {
         "bun2nix": "bun2nix_2",
         "flake-parts": "flake-parts_4",
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_4",
         "systems": "systems_9",
         "treefmt-nix": "treefmt-nix_4"
       },
@@ -1083,7 +1102,7 @@
       "inputs": {
         "bun2nix": "bun2nix_3",
         "flake-parts": "flake-parts_5",
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_5",
         "systems": "systems_10",
         "treefmt-nix": "treefmt-nix_5"
       },
@@ -1568,6 +1587,26 @@
         "url": "https://git.clan.lol/clan/nix-select/archive/main.tar.gz"
       }
     },
+    "nix-semaphore": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794847601,
+        "narHash": "sha256-z+MpASPNL4v2xuYsKtM6WqiZWWRS8OrIZ+8QZVKQ8lg=",
+        "owner": "deepwatrcreatur",
+        "repo": "nix-semaphore",
+        "rev": "7d58f7f253ab6d261360c73f919a79aca29ee8ed",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deepwatrcreatur",
+        "repo": "nix-semaphore",
+        "type": "github"
+      }
+    },
     "nix-snapd": {
       "inputs": {
         "flake-compat": "flake-compat_3",
@@ -1611,6 +1650,22 @@
         "owner": "deepwatrcreatur",
         "repo": "nix-strata-inference",
         "type": "github"
+      }
+    },
+    "nix-tf-schema": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1787497246,
+        "narHash": "sha256-P5DkQx3WCxrRjI/CeLpsB8PY+pYmmmjFlsCIyiYF55Y=",
+        "ref": "refs/heads/main",
+        "rev": "3c0765d6db47e0ea6a9738d3221de8e26cbde093",
+        "revCount": 21,
+        "type": "git",
+        "url": "https://git.fediversity.eu/fediversity/nix-tf-schema"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://git.fediversity.eu/fediversity/nix-tf-schema"
       }
     },
     "nix-whitesur-config": {
@@ -1734,6 +1789,22 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1793706278,
+        "narHash": "sha256-CE1GD35mj//AKYuLNbQJZDelQYWzef5GBpQno9uyNP0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "ea9e3ef341e11c193537f674f821a99f9f436729",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1779911860,
         "narHash": "sha256-ubcLAcKBDCZjhxw/kH5DL5GdBZQdzLqpkTe7HonvJVs=",
         "owner": "NixOS",
@@ -1748,7 +1819,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1786410043,
         "narHash": "sha256-JTbODJPDcd3d8U7lO4MVUU3Yo0jz2KQSAHXka+IWBEo=",
@@ -1764,7 +1835,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_4": {
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1793826729,
         "narHash": "sha256-D5H7H+qMoTGI/jJtxKP4u7BdjkFnUyhOovTrf3pTOr0=",
@@ -1780,7 +1851,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_5": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1754028485,
         "narHash": "sha256-IiiXB3BDTi6UqzAZcf2S797hWEPCRZOwyNThJIYhUfk=",
@@ -1796,7 +1867,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_6": {
+    "nixpkgs_7": {
       "locked": {
         "lastModified": 1751949589,
         "narHash": "sha256-mgFxAPLWw0Kq+C8P3dRrZrOYEQXOtKuYVlo9xvPntt8=",
@@ -1812,7 +1883,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_7": {
+    "nixpkgs_8": {
       "locked": {
         "lastModified": 1774610258,
         "narHash": "sha256-HaThtroVD9wRdx7KQk0B75JmFcXlMUoEdDFNOMOlsOs=",
@@ -1924,6 +1995,7 @@
         "agent-roundtable": "agent-roundtable",
         "buildbot-nix": "buildbot-nix",
         "clan-core": "clan-core",
+        "declarative-runtime": "declarative-runtime",
         "den": "den",
         "deploy-rs": "deploy-rs",
         "dmux-flake": "dmux-flake",
@@ -1956,6 +2028,7 @@
         "nix-omarchy-screen-mirroring": "nix-omarchy-screen-mirroring",
         "nix-router-optimized": "nix-router-optimized",
         "nix-rtk": "nix-rtk",
+        "nix-semaphore": "nix-semaphore",
         "nix-snapd": "nix-snapd",
         "nix-strata": "nix-strata",
         "nix-whitesur-config": "nix-whitesur-config",
@@ -2042,7 +2115,7 @@
     },
     "sops-nix_2": {
       "inputs": {
-        "nixpkgs": "nixpkgs_7"
+        "nixpkgs": "nixpkgs_8"
       },
       "locked": {
         "lastModified": 1775188331,

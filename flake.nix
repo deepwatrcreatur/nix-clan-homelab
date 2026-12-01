@@ -46,6 +46,17 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: Semaphore Ansible UI module for homeserver (nch-sny.16).
+    nix-semaphore = {
+      url = "github:deepwatrcreatur/nix-semaphore";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # WHY: Declarative NixOS service runtime via OpenTofu providers for homeserver (nch-sny.16).
+    declarative-runtime = {
+      url = "github:applicative-systems/declarative-runtime";
+    };
+
     # Phoenix's existing desktop style and phone mirroring modules are
     # retained for the build-only candidate until those modules are ported.
     nix-whitesur-config = {
