@@ -1,6 +1,6 @@
 # `podman` LXC migration (`nch-sny.15`)
 
-Status: **Build-only Clan candidate** (`clanCandidate = true` in `inventory/hosts.nix`, not yet deployed).
+Status: **Migrated** (`migrated = true` in `inventory/hosts.nix`; cut over and verified 2026-12-01).
 
 `podman` (`10.10.11.84`, alias `plex`) is a Proxmox LXC guest running 8 declarative Podman container stacks via `modules/_nixos/container-stack.nix` and `modules/aspects/podman-base.nix`.
 

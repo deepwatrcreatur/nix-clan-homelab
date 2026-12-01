@@ -1,6 +1,6 @@
 # `homeserver` LXC migration (`nch-sny.16`)
 
-Status: **Build-only Clan candidate** (`clanCandidate = true` in `inventory/hosts.nix`, not yet deployed).
+Status: **Migrated** (`migrated = true` in `inventory/hosts.nix`; cut over and verified 2026-12-01).
 
 `homeserver` (`10.10.11.69`, alias `semaphore`) is a Proxmox LXC guest running home automation, fleet dashboards, Ansible UI, and infrastructure services.
 
