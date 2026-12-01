@@ -30,8 +30,10 @@ in
         tags = host.roles;
         # WHY: host certificates name <machine>.<domain>; the alias checks them
         # even when the deploy target is an address (a router's LAN IP has no
-        # DNS record).
-        deploy.targetHost = "${host.sshUser}@${host.deployTarget}?HostKeyAlias=${host.sshHostKeyAlias}";
+        # DNS record). Omit targetHost for bootstrap outputs without a deploy target.
+        deploy = lib.optionalAttrs (host.deployTarget != null) {
+          targetHost = "${host.sshUser}@${host.deployTarget}?HostKeyAlias=${host.sshHostKeyAlias}";
+        };
       }
     ) denHosts;
 

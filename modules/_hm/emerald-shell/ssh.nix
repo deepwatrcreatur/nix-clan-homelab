@@ -32,7 +32,7 @@ let
         # under the HostKeyAlias clan connects with, so that deploy (and the
         # age-key upload before it) can verify the host.
         clanKey = ../../../vars/per-machine + "/${name}/openssh/ssh.id_ed25519.pub/value";
-        key = if host.migrated then clanKey else legacyKey;
+        key = if host.migrated && host.kind == "nixos" then clanKey else legacyKey;
         names =
           if (host.migrated || host.kind == "proxmox") then [ host.fqdn ] else lib.unique ([ host.sshTarget name ] ++ host.aliases);
       in
