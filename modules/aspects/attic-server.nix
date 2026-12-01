@@ -9,6 +9,17 @@
       pkgs,
       ...
     }:
+    let
+      # INVARIANT: Reference the runtime Clan var via token-file so the admin token
+      # never appears in process argv (/proc/<pid>/cmdline) or a world-readable config file.
+      atticInitConfigDir = pkgs.writeTextDir "attic/config.toml" ''
+        default-server = "local"
+
+        [servers.local]
+        endpoint = "http://attic-cache:5001"
+        token-file = "${config.clan.core.vars.generators.attic-server.files.server-token.path}"
+      '';
+    in
     {
       clan.core.vars.generators.attic-server = {
         files.jwt-secret = { };
@@ -95,23 +106,20 @@
             sleep 1
           done
 
-          export ATTIC_CONFIG="/etc/attic/config.toml"
           TOKEN_PATH="${config.clan.core.vars.generators.attic-server.files.server-token.path}"
           if ! ${pkgs.coreutils}/bin/test -s "$TOKEN_PATH"; then
-            echo "Error: attic-server/server-token not found or empty at $TOKEN_PATH"
+            echo "Error: attic-server/server-token not found or empty at $TOKEN_PATH" >&2
             exit 1
           fi
 
-          ATTIC_TOKEN=$(${pkgs.coreutils}/bin/cat "$TOKEN_PATH")
+          export XDG_CONFIG_HOME="${atticInitConfigDir}"
 
-          if ${pkgs.attic-client}/bin/attic login local http://attic-cache:5001 "$ATTIC_TOKEN" --set-default; then
-            if ! ${pkgs.attic-client}/bin/attic cache info cache-local 2>/dev/null; then
-              ${pkgs.attic-client}/bin/attic cache create cache-local
-            fi
-            ${pkgs.attic-client}/bin/attic cache configure cache-local \
-              --public \
-              --upstream-cache-key-name cache.nixos.org-1 || true
+          if ! ${pkgs.attic-client}/bin/attic cache info cache-local 2>/dev/null; then
+            ${pkgs.attic-client}/bin/attic cache create cache-local
           fi
+          ${pkgs.attic-client}/bin/attic cache configure cache-local \
+            --public \
+            --upstream-cache-key-name cache.nixos.org-1 || true
         '';
       };
 

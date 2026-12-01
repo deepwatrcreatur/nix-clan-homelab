@@ -11,6 +11,16 @@
       ...
     }:
     let
+      # INVARIANT: Reference the runtime Clan var via token-file so the Attic CI token
+      # never appears in process argv (/proc/<pid>/cmdline) or a world-readable config file.
+      atticConfigDir = pkgs.writeTextDir "attic/config.toml" ''
+        default-server = "local"
+
+        [servers.local]
+        endpoint = "http://127.0.0.1:5001"
+        token-file = "${config.clan.core.vars.generators.ci-buildbot-nix.files.attic-ci-token.path}"
+      '';
+
       # Post-build step script that pushes successful build outputs to Attic cache-local
       atticPushScript = pkgs.writeShellScript "buildbot-attic-push" ''
         set -euo pipefail
@@ -20,11 +30,7 @@
           exit 1
         fi
 
-        export ATTIC_CONFIG="$HOME/.config/attic/config.toml"
-        mkdir -p "$HOME/.config/attic"
-
-        # INVARIANT: Ensure local cache endpoint is configured with the dedicated CI token
-        ${pkgs.attic-client}/bin/attic login local http://127.0.0.1:5001 "$(< "$TOKEN_PATH")" --set-default 2>/dev/null || true
+        export XDG_CONFIG_HOME="${atticConfigDir}"
 
         ATTR_OUT="$1"
         if [ -e "$ATTR_OUT" ]; then
@@ -220,14 +226,22 @@ EOF
 
       # --- Protecting the Desktop (docs/self-hosted-ci.md#protecting-the-desktop) ---
       # INVARIANT: Cap max-jobs and cores so CI runs do not exhaust host capacity for interactive desktop.
+      # mkForce overrides nixos-base.nix's normal-priority max-jobs = "auto" and cores = 0.
       nix.settings = {
-        max-jobs = lib.mkDefault 6;
-        cores = lib.mkDefault 4;
+        max-jobs = lib.mkForce 6;
+        cores = lib.mkForce 4;
         # GC policy: maintain disk headroom on 4TB NVMe shared with Attic store
         min-free = 10 * 1024 * 1024 * 1024; # 10 GB
         max-free = 50 * 1024 * 1024 * 1024; # 50 GB
         trusted-users = [ "buildbot-worker" ];
       };
+
+      assertions = [
+        {
+          assertion = config.nix.settings.max-jobs == 6 && config.nix.settings.cores == 4;
+          message = "ci-buildbot-nix requires nix.settings.max-jobs = 6 and nix.settings.cores = 4 to protect interactive desktop capacity";
+        }
+      ];
 
       # Lower scheduling priority and memory ceiling to prevent desktop swap thrashing
       systemd.services.nix-daemon.serviceConfig = {
