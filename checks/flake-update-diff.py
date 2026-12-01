@@ -1,0 +1,67 @@
+import runpy
+import sys
+import unittest
+
+script = sys.argv.pop(1)
+closure_diff_script = sys.argv.pop(1)
+mod = runpy.run_path(script)
+closure_diff = mod["load_closure_diff"](closure_diff_script)
+HostBuild = mod["HostBuild"]
+
+
+def store_path(name, digest="a"):
+    return f"/nix/store/{digest * 32}-{name}"
+
+
+class FlakeUpdateDiffTests(unittest.TestCase):
+    def test_unchanged_host(self):
+        kernel = store_path("linux-6.18.16")
+        build = HostBuild(toplevel=store_path("sys"), kernel=kernel, closure={kernel, store_path("hello-1.0")})
+        res = mod["diff_host"]("router", build, build, closure_diff)
+        self.assertEqual(res.status, "unchanged")
+        self.assertEqual(res.reboot, "no")
+        self.assertEqual(res.store_paths, "2 -> 2")
+
+    def test_changed_host_with_reboot(self):
+        old_k, new_k = store_path("linux-6.18.16"), store_path("linux-6.18.17", "b")
+        old_b = HostBuild(store_path("sys-1"), old_k, {old_k, store_path("curl-8.10.0")})
+        new_b = HostBuild(store_path("sys-2", "b"), new_k, {new_k, store_path("curl-8.11.0", "b")})
+        res = mod["diff_host"]("elitedesk", old_b, new_b, closure_diff)
+        self.assertEqual(res.status, "changed")
+        self.assertEqual(res.reboot, "yes")
+        self.assertIn("  curl: 8.10.0 -> 8.11.0", res.lines)
+        self.assertTrue(any("reboot is needed" in line for line in res.lines))
+
+    def test_truncates_long_diff(self):
+        k = store_path("linux-6.18.16")
+        old_c = {k} | {store_path(f"pkg{i:03d}-1.0") for i in range(30)}
+        new_c = {k} | {store_path(f"pkg{i:03d}-2.0", "b") for i in range(30)}
+        res = mod["diff_host"]("lattitude", HostBuild("a", k, old_c), HostBuild("b", k, new_c), closure_diff, max_lines=10)
+        self.assertEqual(len(res.lines), 11)
+        self.assertIn("omitted", res.lines[-1])
+
+    def test_failed_host_and_markdown(self):
+        fail = mod["failed_host"]("clan-spike", "HEAD", "line1\nerror: eval failed\n")
+        self.assertEqual(fail.status, "build failed")
+        self.assertEqual(fail.reboot, "—")
+        md = mod["render_markdown"]([fail], "origin/main", "HEAD")
+        self.assertIn("| `clan-spike` | build failed | — | — |", md)
+        self.assertIn("error: eval failed", md)
+        self.assertIn(mod["MARKER_START"], md)
+        self.assertIn(mod["MARKER_END"], md)
+
+    def test_merge_pr_body_preserves_bead_and_is_idempotent(self):
+        base_body = "Weekly update.\n\nBead: none (scheduled weekly flake.lock update)\n"
+        sec1 = f"{mod['MARKER_START']}\nfirst\n{mod['MARKER_END']}"
+        sec2 = f"{mod['MARKER_START']}\nsecond\n{mod['MARKER_END']}"
+        merged1 = mod["merge_pr_body"](base_body, sec1)
+        self.assertIn("Bead: none (scheduled weekly flake.lock update)", merged1)
+        self.assertIn("first", merged1)
+        merged2 = mod["merge_pr_body"](merged1, sec2)
+        self.assertIn("Bead: none (scheduled weekly flake.lock update)", merged2)
+        self.assertNotIn("first", merged2)
+        self.assertIn("second", merged2)
+        self.assertEqual(merged2.count(mod["MARKER_START"]), 1)
+
+
+unittest.main()

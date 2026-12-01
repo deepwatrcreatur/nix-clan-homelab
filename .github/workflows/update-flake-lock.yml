@@ -1,0 +1,79 @@
+# Weekly flake.lock update PR with per-host closure diffs (nch-a9a.4).
+# Uses DeterminateSystems/update-flake-lock for the update PR, then builds every
+# migrated NixOS host on main vs. the update branch (no SSH) and writes package
+# and kernel diffs into the PR body. Routers stay manual deploys (AGENTS.md).
+name: Update flake.lock
+
+on:
+  schedule:
+    # Weekly on Mondays at 08:00 UTC
+    - cron: "0 8 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update-flake-lock:
+    name: Update flake.lock and diff migrated hosts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space for NixOS host builds
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/share/swift
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+        with:
+          extra-conf: |
+            access-tokens = github.com=${{ secrets.FLAKE_UPDATE_TOKEN || github.token }}
+            extra-substituters = https://cache.numtide.com https://nix-community.cachix.org/ https://hyprland.cachix.org/
+            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc=
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Update flake.lock and open/update PR
+        uses: DeterminateSystems/update-flake-lock@main
+        with:
+          token: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: update_flake_lock_action
+          pr-title: "chore(flake): weekly flake.lock update"
+          pr-labels: dependencies
+          pr-body: |
+            Automated weekly `flake.lock` update (`nch-a9a.4`).
+
+            Routers stay manual deploys (`AGENTS.md`).
+
+            Bead: none (scheduled weekly flake.lock update)
+
+      - name: Compute per-host closure diffs and update PR body
+        env:
+          GH_TOKEN: ${{ secrets.FLAKE_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch origin main update_flake_lock_action || true
+          pr_number="$(gh pr list \
+            --head update_flake_lock_action \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty')"
+          if [ -z "$pr_number" ]; then
+            echo "No open flake update PR found; skipping per-host closure diff."
+            exit 0
+          fi
+          python3 scripts/flake-update-diff.py \
+            --base origin/main \
+            --head origin/update_flake_lock_action \
+            --update-pr "$pr_number"
