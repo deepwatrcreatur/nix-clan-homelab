@@ -40,6 +40,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: Native Authentik identity provider module for authentik-host (nch-sny.17).
+    nix-authentik = {
+      url = "github:deepwatrcreatur/nix-authentik";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Phoenix's existing desktop style and phone mirroring modules are
     # retained for the build-only candidate until those modules are ported.
     nix-whitesur-config = {

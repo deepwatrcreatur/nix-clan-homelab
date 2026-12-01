@@ -1208,6 +1208,26 @@
         "type": "github"
       }
     },
+    "nix-authentik": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794836015,
+        "narHash": "sha256-yUA2LHvdV8qvjEr6k5jrBh1Aenx0eCuD6RBoYHH9GuY=",
+        "owner": "deepwatrcreatur",
+        "repo": "nix-authentik",
+        "rev": "be67ef5fa1b05319f74cddb575c67d85fb8c0935",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deepwatrcreatur",
+        "repo": "nix-authentik",
+        "type": "github"
+      }
+    },
     "nix-cmux-tui": {
       "inputs": {
         "nixpkgs": [
@@ -1922,6 +1942,7 @@
         "nightscout-tui": "nightscout-tui",
         "niri": "niri",
         "nix-attic-infra": "nix-attic-infra",
+        "nix-authentik": "nix-authentik",
         "nix-cmux-tui": "nix-cmux-tui",
         "nix-deepseek-harness": "nix-deepseek-harness",
         "nix-frankenterm": "nix-frankenterm",
