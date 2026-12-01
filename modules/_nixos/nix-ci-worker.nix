@@ -54,6 +54,10 @@ in
     };
   };
 
+  # WHY: earlyoom picks the largest process, which is always this VM; a
+  # killed VM restarts every job it held (docs/self-hosted-ci.md#protecting-the-desktop).
+  systemd.services."nix-ci-production-worker-emerald-worker-1".serviceConfig.OOMScoreAdjust = -500;
+
   assertions = [
     {
       assertion = config.services.nix-ci.production.worker.workers."emerald-worker-1".auto-wipe;
