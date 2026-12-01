@@ -241,6 +241,15 @@ EOF
           assertion = config.nix.settings.max-jobs == 6 && config.nix.settings.cores == 4;
           message = "ci-buildbot-nix requires nix.settings.max-jobs = 6 and nix.settings.cores = 4 to protect interactive desktop capacity";
         }
+        {
+          # WHY: a larger budget lets earlyoom kill the NixCI worker VM
+          # (docs/self-hosted-ci.md#protecting-the-desktop).
+          assertion =
+            config.systemd.services.nix-daemon.serviceConfig.MemoryHigh == "32G"
+            && config.systemd.services.buildbot-worker.serviceConfig.MemoryHigh == "28G"
+            && config.systemd.services.buildbot-worker.serviceConfig.MemoryMax == "36G";
+          message = "ci-buildbot-nix requires nix-daemon MemoryHigh = 32G and buildbot-worker MemoryHigh = 28G, MemoryMax = 36G so the CI budget fits beside the NixCI worker VM";
+        }
       ];
 
       # Lower scheduling priority and memory ceiling to prevent desktop swap thrashing.

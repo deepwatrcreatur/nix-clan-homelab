@@ -86,5 +86,9 @@ in
         == [ "worker-private-key:/secrets/worker-private-key" ];
       message = "The safe worker coordinator must re-load its key from the guest credential mount.";
     }
+    {
+      assertion = config.systemd.services."nix-ci-production-worker-emerald-worker-1".serviceConfig.OOMScoreAdjust == -500;
+      message = "The NixCI worker VM must keep OOMScoreAdjust = -500 so earlyoom does not pick it first.";
+    }
   ];
 }
