@@ -43,6 +43,8 @@
         assert builtins.length containers.graylog.environmentFiles == 1;
         assert host.systemd.services ? paperless-host-proxy;
         assert host.systemd.services ? nightscout-host-proxy;
+        assert builtins.elem "/var/lib/graylog/journal:/usr/share/graylog/data/journal" containers.graylog.volumes;
+        assert containers.graylog.environment.GRAYLOG_MESSAGE_JOURNAL_DIR == "/usr/share/graylog/data/journal";
         assert builtins.elem "podman" host.users.users.deepwatrcreatur.extraGroups;
         pkgs.runCommand "podman-candidate" { } "touch $out";
     };

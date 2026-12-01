@@ -65,8 +65,11 @@
             ];
             volumes = [
               "/var/lib/graylog/data:/usr/share/graylog/data/data"
+              "/var/lib/graylog/journal:/usr/share/graylog/data/journal"
             ];
             environment = {
+              GRAYLOG_DATA_DIR = "/usr/share/graylog/data/data";
+              GRAYLOG_MESSAGE_JOURNAL_DIR = "/usr/share/graylog/data/journal";
               GRAYLOG_HTTP_BIND_ADDRESS = "0.0.0.0:9000";
               GRAYLOG_HTTP_EXTERNAL_URI = "https://graylog.deepwatercreature.com/";
               GRAYLOG_MONGODB_URI = "mongodb://mongodb:27017/graylog";
@@ -88,6 +91,10 @@
           }
           {
             path = "/var/lib/graylog/data";
+            mode = "0777";
+          }
+          {
+            path = "/var/lib/graylog/journal";
             mode = "0777";
           }
         ];

@@ -2,6 +2,31 @@
 # bridge container's current IP, ported from unified's container-host-proxy.nix.
 { pkgs }:
 {
+  /**
+    Build a systemd service definition that forwards a host TCP port to a
+    Podman bridge-network container's current IP via `socat`.
+
+    The service orders itself `after`, `wants`, and `partOf` the backing
+    `containerService` unit so restarts of the container trigger a fresh IP
+    lookup via `podman inspect` before re-establishing the listener.
+
+    # Inputs
+
+    `description`
+    : Human-readable systemd unit description.
+
+    `containerName`
+    : Podman container name inspected for its bridge-network IP address.
+
+    `containerService`
+    : Optional backing systemd unit name (defaults to `"podman-${containerName}.service"`).
+
+    `hostPort`
+    : Host TCP port bound on `0.0.0.0` for LAN/reverse-proxy access.
+
+    `containerPort`
+    : Destination TCP port inside the container network namespace.
+  */
   mkService =
     {
       description,
