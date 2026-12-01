@@ -61,6 +61,15 @@ command that returns the host to the system it ran before, and never runs
 it. It also refuses to deploy a host it cannot read beforehand.
 `--no-check` skips the check.
 
+For the VRRP router pair (`elitedesk` and `router`), run
+`nix develop -c fleet-deploy --pair` (or `--pair --dry-run` to preview). It
+discovers live VRRP roles at runtime, deploys the current `BACKUP` first, gates
+on `routerctl ha --pair --json` readiness, performs a planned handover
+(`routerctl ha handover`, never stopping `keepalived`), verifies IPv4 and IPv6
+forwarding from the LAN host, deploys the former `MASTER`, and lifts the hold
+once synced (or leaves it in place with `--no-handback`). Any failed gate stops
+while the known-good `MASTER` continues serving.
+
 To see which hosts need attention after merges, run
 `nix develop -c fleet-status [host...]`. For every migrated host it shows
 whether the running system matches what this checkout evaluates to
