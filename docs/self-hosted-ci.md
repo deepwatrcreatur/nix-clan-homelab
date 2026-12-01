@@ -66,8 +66,14 @@ reasons (see "Untrusted pull requests"), not for performance.
   `nix.settings.max-jobs` and `cores` so a full CI run leaves headroom; start
   around `max-jobs = 6`, `cores = 4`, then measure.
 - Give `nix-daemon.service` (and the buildbot worker unit) a lower
-  `CPUWeight=` / `IOWeight=` than the user session, plus a `MemoryHigh=`
-  around 64 GB so a runaway build cannot push the desktop into swap.
+  `CPUWeight=` / `IOWeight=` than the user session, plus memory limits that
+  fit beside the NixCI worker VM (48 GB) on emerald's 124 GB:
+  `nix-daemon` `MemoryHigh=32G`, and `buildbot-worker` `MemoryHigh=28G` with
+  `MemoryMax=36G`. The NixCI worker service has `OOMScoreAdjust=-500`.
+  With `MemoryHigh=64G` on both, nix-eval-jobs peaked at 64 GB, and
+  earlyoom, which kills the largest process, SIGTERMed the VM 7 times on
+  2026-12-01. Each kill restarted the VM's jobs, so NixCI checks on PRs sat
+  queued for hours (`nch-sny.56`).
 - Keep the build directory on the 4 TB NVMe and set a GC policy, for
   example `nix.gc` plus `min-free`/`max-free`, so CI cannot fill the disk
   that also holds the Attic store.

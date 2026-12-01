@@ -241,19 +241,34 @@ EOF
           assertion = config.nix.settings.max-jobs == 6 && config.nix.settings.cores == 4;
           message = "ci-buildbot-nix requires nix.settings.max-jobs = 6 and nix.settings.cores = 4 to protect interactive desktop capacity";
         }
+        {
+          # WHY: a larger budget lets earlyoom kill the NixCI worker VM
+          # (docs/self-hosted-ci.md#protecting-the-desktop).
+          assertion =
+            config.systemd.services.nix-daemon.serviceConfig.MemoryHigh == "32G"
+            && config.systemd.services.buildbot-worker.serviceConfig.MemoryHigh == "28G"
+            && config.systemd.services.buildbot-worker.serviceConfig.MemoryMax == "36G";
+          message = "ci-buildbot-nix requires nix-daemon MemoryHigh = 32G and buildbot-worker MemoryHigh = 28G, MemoryMax = 36G so the CI budget fits beside the NixCI worker VM";
+        }
       ];
 
-      # Lower scheduling priority and memory ceiling to prevent desktop swap thrashing
+      # Lower scheduling priority and memory ceiling to prevent desktop swap thrashing.
+      # INVARIANT: the budget must fit 124 GB beside the NixCI worker VM (48 GB)
+      # and the desktop; with 64G each, earlyoom killed the VM 7 times in a day
+      # (docs/self-hosted-ci.md#protecting-the-desktop).
       systemd.services.nix-daemon.serviceConfig = {
         CPUWeight = lib.mkDefault 20;
         IOWeight = lib.mkDefault 20;
-        MemoryHigh = lib.mkDefault "64G";
+        MemoryHigh = lib.mkDefault "32G";
       };
 
+      # WHY: nix-eval-jobs peaked at 64 GB; MemoryMax makes an oversized
+      # evaluation fail inside this unit instead of pushing earlyoom onto the VM.
       systemd.services.buildbot-worker.serviceConfig = {
         CPUWeight = lib.mkDefault 20;
         IOWeight = lib.mkDefault 20;
-        MemoryHigh = lib.mkDefault "64G";
+        MemoryHigh = lib.mkDefault "28G";
+        MemoryMax = lib.mkDefault "36G";
       };
 
       # WHY: Web UI is accessible on LAN and Tailscale (docs/self-hosted-ci.md#polling-no-inbound-access).

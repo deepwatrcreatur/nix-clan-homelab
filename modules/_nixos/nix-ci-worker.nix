@@ -54,6 +54,10 @@ in
     };
   };
 
+  # WHY: earlyoom picks the largest process, which is always this VM; a
+  # killed VM restarts every job it held (docs/self-hosted-ci.md#protecting-the-desktop).
+  systemd.services."nix-ci-production-worker-emerald-worker-1".serviceConfig.OOMScoreAdjust = -500;
+
   assertions = [
     {
       assertion = config.services.nix-ci.production.worker.workers."emerald-worker-1".auto-wipe;
@@ -81,6 +85,10 @@ in
       assertion = config.services.nix-ci.production.worker.innerSystems."emerald-worker-1".config.systemd.services."nix-ci-production-coordinator".serviceConfig.LoadCredential
         == [ "worker-private-key:/secrets/worker-private-key" ];
       message = "The safe worker coordinator must re-load its key from the guest credential mount.";
+    }
+    {
+      assertion = config.systemd.services."nix-ci-production-worker-emerald-worker-1".serviceConfig.OOMScoreAdjust == -500;
+      message = "The NixCI worker VM must keep OOMScoreAdjust = -500 so earlyoom does not pick it first.";
     }
   ];
 }
