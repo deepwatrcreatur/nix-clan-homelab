@@ -88,7 +88,8 @@ which builds it through the `nix-ci-worker` sub-flake so the safe worker VM
 stays in place. That build takes this repo's inputs from
 `nix-ci-worker/flake.lock`, so after changing `flake.lock` run
 `nix flake update homelab --flake ./nix-ci-worker` in the same PR; the
-`nix-ci-worker-lock` check fails until the two agree. The maintainer chose
+`nix-ci-worker-lock` check fails until the two agree. The weekly
+`update-flake-lock` workflow does this on its own branch. The maintainer chose
 path 1 (ADR 0002):
 
 1. **Chosen:** write the CI as a den aspect in this repo
