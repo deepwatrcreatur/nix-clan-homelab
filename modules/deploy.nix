@@ -9,9 +9,21 @@ let
   workstationBackend = config.homelab.hosts.lattitude.deployBackend;
   emeraldDeployFlake = config.homelab.hosts.emerald.deployFlake;
   deployableHosts = lib.filterAttrs (
-    name: host:
-    host.migrated && !host.archived && host.includeSsh && builtins.hasAttr name config.flake.clan.machines
+    name: host: host.isDeployable && builtins.hasAttr name config.flake.clan.machines
   ) config.homelab.hosts;
+  expectedDispatch = builtins.toJSON (
+    lib.mapAttrs (_: host: {
+      backend = backendFor host;
+      target = "${host.sshUser}@${host.deployTarget}";
+      alias = host.sshHostKeyAlias;
+      deployFlake = if host.deployFlake == null then "" else host.deployFlake;
+    }) deployableHosts
+  );
+  nonDeployableNames = builtins.toJSON (
+    builtins.attrNames (
+      lib.filterAttrs (name: _: !(builtins.hasAttr name deployableHosts)) config.homelab.hosts
+    )
+  );
   # The hosts fleet-status reads, with the same SSH target, host key alias,
   # and optional sub-flake path as fleet-deploy.
   statusHosts = builtins.toJSON (
@@ -247,6 +259,47 @@ in
         assert routerBackend == "deploy-rs";
         assert workstationBackend == "clan";
         assert emeraldDeployFlake == "nix-ci-worker";
-        pkgs.runCommand "deploy-dispatch" { } "touch $out";
+        pkgs.runCommand "deploy-dispatch" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python3 - ${lib.getExe config.packages.fleet-deploy} \
+            ${pkgs.writeText "expected-dispatch.json" expectedDispatch} \
+            ${pkgs.writeText "non-deployable.json" nonDeployableNames} <<'EOF'
+          import json
+          import re
+          import sys
+
+          script = open(sys.argv[1], encoding="utf-8").read()
+          expected = json.load(open(sys.argv[2], encoding="utf-8"))
+          non_deployable = json.load(open(sys.argv[3], encoding="utf-8"))
+
+          m = re.search(r'case "\$host" in\n(.*?)\n\s*\*\)', script, re.S)
+          assert m, "could not find host dispatch case table in fleet-deploy"
+          body = m.group(1)
+
+          actual = {}
+          pat = re.compile(
+              r"^\s*'?([a-zA-Z0-9._-]+)'?\)\n"
+              r"\s*backend=([^\n]+)\n"
+              r"\s*target='?([^'\n]+)'?\n"
+              r"(?:\s*#[^\n]*\n)*"
+              r"\s*host_key_alias='?([^'\n]+)'?\n"
+              r"\s*deploy_flake='?([^'\n]*)'?\n"
+              r"\s*;;",
+              re.M,
+          )
+          for name, backend, target, alias, df in pat.findall(body):
+              actual[name] = {
+                  "backend": backend.strip(),
+                  "target": target.strip(),
+                  "alias": alias.strip(),
+                  "deployFlake": df.strip(),
+              }
+
+          assert actual == expected, f"dispatch mismatch:\nactual={actual}\nexpected={expected}"
+          for name in non_deployable:
+              assert name not in actual, f"non-deployable host {name} leaked into fleet-deploy"
+          print(f"deploy-dispatch verified {len(actual)} deployable hosts")
+          EOF
+          touch $out
+        '';
     };
 }

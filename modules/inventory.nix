@@ -256,6 +256,23 @@ let
           default = false;
           description = "Enable host composition and deployment in this flake.";
         };
+        status = mkOption {
+          type = types.enum [
+            "unified"
+            "candidate"
+            "migrated"
+            "archived"
+          ];
+          description = "Derived host lifecycle state (mutually exclusive: unified | candidate | migrated | archived).";
+        };
+        isComposed = mkOption {
+          type = types.bool;
+          description = "True when den should compose a NixOS configuration for this host.";
+        };
+        isDeployable = mkOption {
+          type = types.bool;
+          description = "True when fleet-deploy and fleet-status should target this host.";
+        };
         deployFlake = mkOption {
           type = types.nullOr types.str;
           default = null;
@@ -303,12 +320,35 @@ in
   };
 
   config = {
-    homelab.hosts = lib.mapAttrs (name: host: host // {
-      inventoryName = name;
-      fqdn = "${name}.${config.homelab.domain}";
-      sshHostKeyAlias = "${name}.${config.homelab.domain}";
-      deployBackend = if builtins.elem "router" (host.roles or [ ]) then "deploy-rs" else "clan";
-    }) (
+    homelab.hosts = lib.mapAttrs (
+      name: host:
+      let
+        isArchived = host.archived or false;
+        isMigrated = host.migrated or false;
+        isCandidate = host.clanCandidate or false;
+        includeSsh = host.includeSsh or true;
+        # INVARIANT: host lifecycle flags are mutually exclusive so no consumer
+        # can disagree on whether a host is archived, candidate, or migrated.
+        status =
+          assert lib.assertMsg (!(isArchived && (isMigrated || isCandidate)))
+            "Host ${name}: archived cannot be combined with migrated or clanCandidate.";
+          assert lib.assertMsg (!(isMigrated && isCandidate))
+            "Host ${name}: migrated and clanCandidate are mutually exclusive.";
+          if isArchived then "archived"
+          else if isMigrated then "migrated"
+          else if isCandidate then "candidate"
+          else "unified";
+      in
+      host // {
+        inventoryName = name;
+        fqdn = "${name}.${config.homelab.domain}";
+        sshHostKeyAlias = "${name}.${config.homelab.domain}";
+        deployBackend = if builtins.elem "router" (host.roles or [ ]) then "deploy-rs" else "clan";
+        inherit status;
+        isComposed = (host.kind or "") == "nixos" && (status == "migrated" || status == "candidate");
+        isDeployable = status == "migrated" && includeSsh;
+      }
+    ) (
       import ../inventory/hosts.nix
     );
     perSystem =
