@@ -8,7 +8,10 @@
     let
       host = config.flake.nixosConfigurations.authentik-host.config;
       oidcVars = host.clan.core.vars.generators.authentik-paperless-oidc.files;
+      buildbotOidcVars = host.clan.core.vars.generators.authentik-buildbot-oidc.files;
+      userVars = host.clan.core.vars.generators.authentik-users.files;
       paperless = host.services.authentik.applications.oidc.paperless;
+      buildbot = host.services.authentik.applications.oidc.buildbot;
     in
     {
       checks.authentik-host-candidate =
@@ -17,10 +20,15 @@
         assert host.systemd.network.enable;
         assert host.services.authentik.enable;
         assert host.services.authentik.domain == "authentik.deepwatercreature.com";
+        assert host.services.authentik.bootstrap.passwordFile == userVars.akadmin-password.path;
         assert builtins.elem 9000 host.networking.firewall.allowedTCPPorts;
         assert paperless.clientIdFile == oidcVars.client-id.path;
         assert paperless.clientSecretFile == oidcVars.client-secret.path;
-        assert host.services.authentik.blueprints.files ? "proxy-forward-auth.yaml";
+        assert buildbot.slug == "buildbot";
+        assert buildbot.clientId == "buildbot";
+        assert buildbot.clientSecretFile == buildbotOidcVars.client-secret.path;
+        assert host.services.authentik.blueprints.rendered ? proxy-forward-auth;
+        assert host.services.authentik.blueprints.rendered ? users;
         pkgs.runCommand "authentik-host-candidate" { } "touch $out";
     };
 }
