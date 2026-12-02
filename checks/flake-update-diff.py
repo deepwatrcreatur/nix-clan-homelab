@@ -92,5 +92,73 @@ class FlakeUpdateDiffTests(unittest.TestCase):
             self.assertIn("timed out", combined[0].lines[0])
             self.assertEqual(combined[1].status, "unchanged")
 
+    def test_collect_eval_closure_walks_assembly_drvs_both_schemas(self):
+        sys_drv = store_path("nixos-system-emerald-26.05.drv", "a")
+        sys_out = store_path("nixos-system-emerald-26.05", "1")
+        path_drv = store_path("system-path.drv", "b")
+        path_out = store_path("system-path", "2")
+        bind_drv = store_path("bind-9.20.31.drv", "c")
+        bind_bin = store_path("bind-9.20.31-dnsutils", "3")
+        bind_dev = store_path("bind-9.20.31-dev", "4")
+        gcc_drv = store_path("gcc-14.2.0.drv", "d")
+        gcc_out = store_path("gcc-14.2.0", "5")
+
+        # Newer nix derivation show schema (nested derivations + inputs.drvs + relative names)
+        new_graph = {
+            sys_drv: {
+                "outputs": {"out": {"path": sys_out.removeprefix("/nix/store/")}},
+                "inputs": {"drvs": {path_drv.removeprefix("/nix/store/"): {"outputs": ["out"]}}},
+            },
+            path_drv: {
+                "outputs": {"out": {"path": path_out.removeprefix("/nix/store/")}},
+                "inputs": {"drvs": {bind_drv.removeprefix("/nix/store/"): {"outputs": ["dnsutils"]}}},
+            },
+            # bind_drv's selected output is resolved, but its inputDrvs (gcc_drv) are NOT walked
+            bind_drv: {
+                "outputs": {
+                    "dnsutils": {"path": bind_bin.removeprefix("/nix/store/")},
+                    "dev": {"path": bind_dev.removeprefix("/nix/store/")},
+                },
+                "inputs": {"drvs": {gcc_drv.removeprefix("/nix/store/"): {"outputs": ["out"]}}},
+            },
+            gcc_drv: {
+                "outputs": {"out": {"path": gcc_out.removeprefix("/nix/store/")}},
+                "inputs": {"drvs": {}},
+            },
+        }
+        seen_batches = []
+
+        def show_new(batch):
+            seen_batches.append(list(batch))
+            return {
+                "version": 4,
+                "derivations": {k.removeprefix("/nix/store/"): new_graph[k] for k in batch},
+            }
+
+        res_new = mod["collect_eval_closure"](sys_drv, show_new)
+        self.assertIn(bind_bin, res_new)
+        self.assertNotIn(bind_dev, res_new)
+        self.assertNotIn(bind_drv.removesuffix(".drv"), res_new)
+        self.assertNotIn(gcc_out, res_new)
+        self.assertNotIn(gcc_drv, [d for b in seen_batches for d in b])
+
+        # Legacy nix derivation show schema (top-level map + inputDrvs)
+        old_graph = {
+            sys_drv: {
+                "outputs": {"out": {"path": sys_out}},
+                "inputDrvs": {path_drv: ["out"]},
+            },
+            path_drv: {
+                "outputs": {"out": {"path": path_out}},
+                "inputDrvs": {bind_drv: ["dnsutils"]},
+            },
+            bind_drv: {
+                "outputs": {"dnsutils": {"path": bind_bin}, "dev": {"path": bind_dev}},
+                "inputDrvs": {gcc_drv: ["out"]},
+            },
+        }
+        res_old = mod["collect_eval_closure"](sys_drv, lambda batch: {k: old_graph[k] for k in batch})
+        self.assertEqual(res_old, res_new)
+
 
 unittest.main()

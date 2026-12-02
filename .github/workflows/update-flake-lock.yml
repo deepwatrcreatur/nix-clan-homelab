@@ -72,16 +72,12 @@ jobs:
     needs: update
     if: needs.update.outputs.pr_number != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         host: ${{ fromJson(needs.update.outputs.hosts) }}
     steps:
-      - name: Free disk space for NixOS host build
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/share/swift
-
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -93,19 +89,18 @@ jobs:
         with:
           extra-conf: |
             access-tokens = github.com=${{ secrets.FLAKE_UPDATE_TOKEN || github.token }}
-            extra-substituters = https://cache.numtide.com https://nix-community.cachix.org/ https://hyprland.cachix.org/
-            extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc=
 
-      - name: Enable Magic Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@main
-
-      - name: Build and diff host closure
+      # WHY: eval-only inspects toplevel/kernel/initrd and NixOS assembly
+      # derivations in seconds without compiling workstation closures on
+      # GitHub-hosted runners (NixCI handles full builds on the PR).
+      - name: Evaluate and diff host closure
         env:
           TARGET_HOST: ${{ matrix.host }}
         run: |
           set -euo pipefail
           git fetch origin main update_flake_lock_action
           python3 scripts/flake-update-diff.py \
+            --eval-only \
             --base origin/main \
             --head origin/update_flake_lock_action \
             --hosts "$TARGET_HOST" \
