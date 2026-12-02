@@ -55,7 +55,7 @@ in
     inventory.instances.borgbackup =
       let
         backupClients = lib.filterAttrs (
-          name: _: builtins.elem "router" (config.homelab.hosts.${name}.roles or [ ])
+          name: _: builtins.elem "backup" (config.homelab.hosts.${name}.roles or [ ])
         ) denHosts;
       in
       {

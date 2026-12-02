@@ -124,7 +124,10 @@
       # WHY: preferred primary (docs/router-election.md); router gets 100.
       vrrpPriority = 110;
     };
-    roles = [ "router" ];
+    roles = [
+      "router"
+      "backup"
+    ];
   };
 
   emerald = {
@@ -138,7 +141,6 @@
       "cache"
       "nix-cache"
     ];
-    cacheAliases = [ "attic-cache" ];
     description = "Nix binary cache server on baremetal (MSI Tomahawk)";
     dhcpReservation = { macAddress = "34:5a:60:01:5e:f8"; scope = "LAN"; };
     migrated = true;
@@ -316,7 +318,10 @@
       vrrpPriority = 100;
       ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "roundtable" "status" ];
     };
-    roles = [ "router" ];
+    roles = [
+      "router"
+      "backup"
+    ];
   };
 
   router-bootstrap = {

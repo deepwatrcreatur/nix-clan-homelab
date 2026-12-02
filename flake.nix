@@ -89,10 +89,6 @@
     den.url = "github:denful/den/latest";
     import-tree.url = "github:vic/import-tree";
 
-    # Migration only (nch-sny.3): agenix secrets keep working beside clan vars.
-    agenix.url = "github:ryantm/agenix";
-    agenix.inputs.nixpkgs.follows = "nixpkgs";
-
     # nch-sny.5: magic rollback for deploys that cut off their own access.
     deploy-rs.url = "github:serokell/deploy-rs";
     deploy-rs.inputs.nixpkgs.follows = "nixpkgs";

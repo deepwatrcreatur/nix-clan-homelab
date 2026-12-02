@@ -17,5 +17,5 @@ Tracks every remaining dependency on `inputs.unified` and `inputs.unified-pve` i
 All `inputs.unified` and `inputs.unified-pve` dependencies have been removed from `nix-clan-homelab`:
 1. All 3 runtime dependencies (`iventoy.nix`, `beads-queue.sh`, `proxmox-root-home.nix`) replaced locally.
 2. `inventory/check.nix`, `checks.inventory-matches-unified`, and `modules/flake-inputs.nix`'s `unified` comparison deleted.
-3. `inputs.unified`, `inputs.unified-pve`, `inputs.fnox-pve`, and `inputs.ssh-keys-manager` removed from `flake.nix`, `flake.lock`, and `nix-ci-worker/flake.lock`.
-4. Remaining optional cleanup: drop transitional `inputs.agenix` once `clan-spike`'s `nch-sny.3` coexistence check is retired.
+3. `inputs.unified`, `inputs.unified-pve`, `inputs.fnox-pve`, `inputs.ssh-keys-manager`, `inputs.agenix`, and `cacheAliases` removed from `flake.nix`, `flake.lock`, and `modules/inventory.nix`.
+4. Borg backup clients are selected via explicit `"backup"` role in `inventory/hosts.nix` rather than inferred from `"router"`.

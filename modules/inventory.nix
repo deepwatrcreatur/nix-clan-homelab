@@ -210,11 +210,6 @@ let
           default = [ ];
           description = "Additional names for this host.";
         };
-        cacheAliases = mkOption {
-          type = stringList;
-          default = [ ];
-          description = "Host aliases that unified recognizes as legacy cache server names.";
-        };
         dhcpReservation = mkOption {
           type = reservationType;
           default = null;
