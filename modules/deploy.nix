@@ -16,6 +16,9 @@ let
     lib.mapAttrs (name: host: {
       target = "${host.sshUser}@${host.deployTarget}";
       alias = host.sshHostKeyAlias;
+      # INVARIANT: the flake fleet-deploy builds this host from (below), so
+      # fleet-status compares emerald with its worker-VM system.
+      flake = if name == "emerald" then "./nix-ci-worker" else ".";
     }) deployableHosts
   );
   backendCases = lib.concatStringsSep "\n" (

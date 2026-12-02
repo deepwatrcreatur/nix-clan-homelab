@@ -6,7 +6,9 @@ Read-only. For each host it compares the running system with the one this
 checkout evaluates to (no build), and reads the booted kernel and initrd, the
 time of the last switch and the failed units over one SSH connection.
 FLEET_STATUS_HOSTS (set by the Nix wrapper) is a JSON object
-{host: {"target": "user@addr", "alias": "host key alias"}}.
+{host: {"target": "user@addr", "alias": "host key alias", "flake": "."}};
+"flake" is the flake fleet-deploy builds the host from (emerald's is
+./nix-ci-worker).
 
 Exit status: 0 when every host is current, booted into its current kernel,
 and has no failed units; 1 otherwise; 2 on bad usage.
@@ -64,21 +66,35 @@ def read_host(name, host):
     return facts
 
 
-def expected_toplevels(names):
-    """Evaluate (not build) each host's system in this checkout."""
-    hosts = " ".join(json.dumps(n) for n in names)
-    apply = (
-        "cs: builtins.listToAttrs (map (n: { name = n; "
-        "value = cs.${n}.config.system.build.toplevel.outPath; }) [ " + hosts + " ])"
-    )
-    done = subprocess.run(
-        ["nix", "eval", "--json", ".#nixosConfigurations", "--apply", apply],
-        capture_output=True, text=True,
-    )
-    if done.returncode != 0:
-        sys.stderr.write(done.stderr)
-        raise SystemExit("fleet-status: evaluating this checkout failed")
-    return json.loads(done.stdout)
+def expected_toplevels(names, hosts):
+    """Evaluate (not build) each host's system in this checkout.
+
+    Each host is evaluated from the flake fleet-deploy builds it from, so a
+    host deployed through a sub-flake is not reported behind after a deploy.
+    """
+    by_flake = {}
+    for name in names:
+        flake = hosts[name].get("flake", ".")
+        # WHY: same fallback as fleet-deploy when the sub-flake is absent.
+        if not os.path.isfile(os.path.join(flake, "flake.nix")):
+            flake = "."
+        by_flake.setdefault(flake, []).append(name)
+    expected = {}
+    for flake, group in by_flake.items():
+        listed = " ".join(json.dumps(n) for n in group)
+        apply = (
+            "cs: builtins.listToAttrs (map (n: { name = n; "
+            "value = cs.${n}.config.system.build.toplevel.outPath; }) [ " + listed + " ])"
+        )
+        done = subprocess.run(
+            ["nix", "eval", "--json", f"{flake}#nixosConfigurations", "--apply", apply],
+            capture_output=True, text=True,
+        )
+        if done.returncode != 0:
+            sys.stderr.write(done.stderr)
+            raise SystemExit("fleet-status: evaluating this checkout failed")
+        expected.update(json.loads(done.stdout))
+    return expected
 
 
 def ago(seconds):
@@ -134,7 +150,7 @@ def main(argv):
         return 2
     with ThreadPoolExecutor(max_workers=len(names)) as pool:
         reads = {n: pool.submit(read_host, n, hosts[n]) for n in names}
-        expected = expected_toplevels(names)
+        expected = expected_toplevels(names, hosts)
         facts = {n: f.result() for n, f in reads.items()}
     now = int(time.time())
     rows, attention = [], False
