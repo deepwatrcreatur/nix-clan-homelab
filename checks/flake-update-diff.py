@@ -161,8 +161,56 @@ class FlakeUpdateDiffTests(unittest.TestCase):
         self.assertEqual(res_old, res_new)
 
     def test_container_host_without_kernel_or_initrd(self):
-        old_b = HostBuild(store_path("sys-1"), "", {store_path("curl-8.10.0")}, "")
-        new_b = HostBuild(store_path("sys-2", "b"), "", {store_path("curl-8.11.0", "b")}, "")
+        import json
+        from unittest import mock
+
+        sys_drv = store_path("nixos-system-authentik-host-26.05.drv", "a")
+        sys_out = store_path("nixos-system-authentik-host-26.05", "1")
+        curl_drv = store_path("curl-8.10.0.drv", "b")
+        curl_out = store_path("curl-8.10.0", "2")
+        eval_calls = []
+
+        def fake_run(cmd, **kwargs):
+            if cmd[:2] == ["nix", "eval"]:
+                eval_calls.append(cmd)
+                payload = {
+                    "toplevel": sys_out,
+                    "drvPath": sys_drv,
+                    "kernel": "",
+                    "initrd": "",
+                }
+                return mock.Mock(returncode=0, stdout=json.dumps(payload), stderr="")
+            if cmd[:3] == ["nix", "derivation", "show"]:
+                graph = {
+                    sys_drv: {
+                        "outputs": {"out": {"path": sys_out}},
+                        "inputDrvs": {curl_drv: ["out"]},
+                    },
+                    curl_drv: {
+                        "outputs": {"out": {"path": curl_out}},
+                        "inputDrvs": {},
+                    },
+                }
+                return mock.Mock(
+                    returncode=0,
+                    stdout=json.dumps({k: graph[k] for k in cmd[3:]}),
+                    stderr="",
+                )
+            raise AssertionError(f"Unexpected command: {cmd}")
+
+        with mock.patch.object(mod["subprocess"], "run", side_effect=fake_run):
+            old_b = mod["eval_host"]("/tmp/flake", "authentik-host")
+
+        self.assertEqual(len(eval_calls), 1)
+        apply_expr = eval_calls[0][eval_calls[0].index("--apply") + 1]
+        self.assertIn("b ? kernel", apply_expr)
+        self.assertIn("b ? initialRamdisk", apply_expr)
+        self.assertEqual(old_b.kernel, "")
+        self.assertEqual(old_b.initrd, "")
+        self.assertNotIn("", old_b.closure)
+        self.assertIn(curl_out, old_b.closure)
+
+        new_b = HostBuild(store_path("sys-2", "c"), "", {sys_out, store_path("curl-8.11.0", "3")}, "")
         res = mod["diff_host"]("authentik-host", old_b, new_b, closure_diff)
         self.assertEqual(res.status, "changed")
         self.assertEqual(res.reboot, "no")

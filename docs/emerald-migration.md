@@ -167,8 +167,10 @@ mobile connection is verified on `clan-spike` in `nch-sny.37.7`.
 The developer aspect also adds the Beads release CLI as `beads-rust`,
 Orca IDE, and repo-updater. T3 Code uses Home Manager's program module and
 the existing Clan daemon module for its user service and URL handler.
-Coding-agent packages use the pinned llm-agents overlay with the Clan
-nixpkgs package set. The developer aspect also wires RTK hooks and the
+Coding-agent packages consume `llm-agents.packages.${system}` directly
+(matching `herdr.nix`, preserving `llm-agents`' own package scope, and
+hitting `cache.numtide.com`), while keeping `rtk` on `pkgs.rtk` to match
+the RTK hook module. The developer aspect also wires RTK hooks and the
 command guard into Home Manager activation. Fnox provides the GitHub CLI,
 Bitwarden CLI, Claude, and Gemini wrappers. The generated config declares
 public recipients and secret names. Credential seeding and preservation of
