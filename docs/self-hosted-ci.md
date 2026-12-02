@@ -67,13 +67,10 @@ reasons (see "Untrusted pull requests"), not for performance.
   around `max-jobs = 6`, `cores = 4`, then measure.
 - Give `nix-daemon.service` (and the buildbot worker unit) a lower
   `CPUWeight=` / `IOWeight=` than the user session, plus memory limits that
-  fit beside the NixCI worker VM (48 GB) on emerald's 124 GB:
-  `nix-daemon` `MemoryHigh=32G`, and `buildbot-worker` `MemoryHigh=28G` with
-  `MemoryMax=36G`. The NixCI worker service has `OOMScoreAdjust=-500`.
-  With `MemoryHigh=64G` on both, nix-eval-jobs peaked at 64 GB, and
-  earlyoom, which kills the largest process, SIGTERMed the VM 7 times on
-  2026-12-01. Each kill restarted the VM's jobs, so NixCI checks on PRs sat
-  queued for hours (`nch-sny.56`).
+  leave interactive desktop headroom on emerald's 128 GB RAM:
+  `nix-daemon` `MemoryHigh=48G`, and `buildbot-worker` `MemoryHigh=48G` with
+  `MemoryMax=64G` (raised from `32G` / `28G` / `36G` once the 48 GB NixCI
+  worker VM was retired in `#159`).
 - Keep the build directory on the 4 TB NVMe and set a GC policy, for
   example `nix.gc` plus `min-free`/`max-free`, so CI cannot fill the disk
   that also holds the Attic store.
@@ -83,14 +80,9 @@ reasons (see "Untrusted pull requests"), not for performance.
 ## Where the configuration lives
 
 emerald is a migrated Clan machine (`nch-sny.20`), so this repo is
-authoritative for it. Deploy it with `nix develop -c fleet-deploy emerald`,
-which builds it through the `nix-ci-worker` sub-flake so the safe worker VM
-stays in place. That build takes this repo's inputs from
-`nix-ci-worker/flake.lock`, so after changing `flake.lock` run
-`nix flake update homelab --flake ./nix-ci-worker` in the same PR; the
-`nix-ci-worker-lock` check fails until the two agree. The weekly
-`update-flake-lock` workflow does this on its own branch. The maintainer chose
-path 1 (ADR 0002):
+authoritative for it. Deploy it directly from the root flake with
+`nix develop -c fleet-deploy emerald` (`nix-ci-worker` was retired in `#159`
+so emerald now runs `buildbot-nix` only). The maintainer chose path 1 (ADR 0002):
 
 1. **Chosen:** write the CI as a den aspect in this repo
    (`ci-buildbot-nix`), with secrets as clan vars, and deploy it with or
@@ -125,73 +117,43 @@ path 1 (ADR 0002):
 
 None of these go into the Nix store. Follow `docs/secrets.md`.
 
-### Polling, no public inbound access (decided)
+### Inbound GitHub webhooks with LAN/Tailscale-only UI (updated in `#159`, `#161`)
 
-The CI serves only the homelab, so nothing is exposed publicly: no webhook
-route and no tunnel. emerald polls GitHub for new commits, and the GitHub App
-is used outbound only, to read repos and post commit statuses. The web UI is
-reachable only from the LAN and Tailscale at the canonical URL
-`https://ci.deepwatercreature.com`, with the router's Caddy terminating TLS
-and reverse-proxying (`restricted`: LAN, Tailscale, loopback only; 403
-elsewhere) to `emerald:80`. The legacy alias `https://buildbot.deepwatercreature.com`
-is kept under the same LAN/Tailscale restriction and permanently redirects
-(`redir https://ci.deepwatercreature.com{uri} permanent`) to the canonical URL
-so Buildbot's `buildbotURL` and Authentik OIDC `redirect_uri` always match
-(the maintainer reaches `*.deepwatercreature.com` remotely through Tailscale
-split DNS to Technitium). The firewall on emerald also limits the UI port to
-those ranges.
+The original plan used polling with no inbound route, which prevented
+`buildbot-nix` from posting commit statuses back to GitHub PRs (because
+pull-based mode registers repos under local names rather than GitHub project
+IDs). In `#159` and `#161`, this was updated to a minimal webhook carveout:
 
-Verify at the pinned buildbot-nix version how polling works for GitHub
-repos (its pull-based mode, or a polling change source):
-- does it build every branch, or only the default branch?
-  - **Resolved:** By default, only default branches are evaluated. Setting
-    `master.branches.all = { matchGlob = "*"; registerGCRoots = true; updateOutputs = false; }`
-    successfully enables polling and evaluation across all branches.
-- does it still post commit statuses through the GitHub App?
-  - **Resolved:** Upstream `buildbot-nix` filters out status pushes for
-    projects not tracked in `backend.project_id_map` (logging `Skipping GitHub
-    status update for non-GitHub project: nix-router-optimized`). In pull-based
-    mode, repos are registered under local names rather than GitHub project
-    IDs (`owner/repo`), and `GithubBackend` only registers reporters for
-    inbound webhook events. Therefore, commit statuses on PRs cannot be posted
-    under pure pull-based mode without an inbound webhook route (`nch-ktp.5`).
-    Build results, logs, and Attic cache pushes are actively tracked in the
-    Buildbot Web UI (`https://ci.deepwatercreature.com`).
-
-The maintainer's PRs come from branches in the same repo, so polling all
-branches covers them. Build results are viewable via the internal Web UI.
-If GitHub commit statuses directly on PRs are desired in the future, reopen
-`nch-ktp.5` to configure the router Caddy webhook route.
+- **Webhook endpoint only (`POST /change_hook/github`):** `ci.deepwatercreature.com`
+  has a DNS-only Cloudflare CNAME to `deepwatercreature.com`, and Caddy on
+  `elitedesk` forwards **only** `POST /change_hook/github` to `emerald:80`,
+  where Buildbot verifies GitHub's HMAC-SHA256 `webhook-secret`.
+- **UI and API stay LAN/Tailscale-only:** Every other path and HTTP method on
+  `ci.deepwatercreature.com` (and the `buildbot.deepwatercreature.com`
+  permanent redirect) remains `restricted` (LAN, Tailscale, loopback only;
+  `403` from WAN).
+- **Authentik OIDC login:** `services.authentik.applications.oidc.buildbot`
+  and the `deepwatrcreatur` admin user are declared as runtime blueprints on
+  `authentik-host` (`#161`), matching `emerald`'s `authentik-oidc-secret`.
 
 ### Untrusted pull requests
 
 nix-router-optimized is public, and a fork's pull request would run its own
-Nix code on emerald (VM tests get KVM). Polling only the maintainer's own
-repos and branches never fetches fork PRs. Keep it that way, and note it in
-the aspect with a `# SECURITY:` comment. Fork PRs, if any, stay on hosted
-NixCI while it exists, or are reviewed before a maintainer pushes the
-branch themselves.
+Nix code on emerald (VM tests get KVM). `github.userAllowlist = [ "deepwatrcreatur" ]`
+and `github.repoAllowlist` reject untrusted fork PRs before evaluation. Keep
+that allowlist in place (`# SECURITY:` comment in `ci-buildbot-nix.nix`).
 
 ### Repos to onboard
 
-Start with `nix-router-optimized` (heavy VM tests; onboarded in `nch-ktp.4`),
-then `nix-clan-homelab`, then the rest of the maintainer's flakes
-(`nix-agent-guides`, `nix-attic-infra`, `nix-ssh-keys-manager`).
-All 5 repositories were onboarded in `nch-ktp.6` (deployed in emerald Generation 47).
-Change sources actively poll each repository over HTTPS every 60s.
+All 5 repositories (`nix-router-optimized`, `nix-clan-homelab`,
+`nix-agent-guides`, `nix-attic-infra`, `nix-ssh-keys-manager`) are onboarded
+via the GitHub App (`userAllowlist` + `repoAllowlist`) and triggered
+immediately by GitHub App webhooks.
 
 ### Relationship to NixCI
 
-Run both for two weeks on nix-router-optimized and compare:
-- wall-clock time per PR;
-- flaky failures, especially VM tests;
-- cache hits on later local builds.
-
-Decision (ADR 0002): if emerald meets the acceptance criteria during the
-trial, the maintainer reduces or ends the nix-ci.com plan and relies on
-emerald. Record the measured numbers in ADR 0002 before changing the plan.
-The PR rule from `AGENTS.md` still applies: a PR merges when every
-required check passes and bot findings are answered.
+The `nix-ci` worker VM on emerald was retired in `#159` after disabling the
+worker key with nix-ci.com; emerald now provides `buildbot-nix` exclusively.
 
 ## Acceptance
 
