@@ -24,7 +24,7 @@ def read(path):
 
 def packages(paths):
     """Map package name -> {version: {store path}}."""
-    found = defaultdict(lambda: defaultdict(set))
+    found: defaultdict[str, defaultdict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for path in paths:
         match = STORE_PATH.match(path)
         if not match:
