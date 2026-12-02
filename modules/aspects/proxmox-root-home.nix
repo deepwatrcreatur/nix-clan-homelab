@@ -70,15 +70,15 @@ in
           in
           ''
             if [[ ! -r ${tokenPath} ]]; then
-              echo "Attic token is unavailable for ${name}; retaining the prior backup" >&2
-              exit 1
+              echo "Attic token is unavailable for ${name}; skipping attic config render and keeping prior file" >&2
+              missing_token=1
+            else
+              token="$(${pkgs.coreutils}/bin/cat ${tokenPath})"
+              placeholder=${placeholder}
+              escaped_token=$(printf '%s' "$token" | ${pkgs.gnused}/bin/sed 's/[\\&|]/\\&/g')
+              ${pkgs.gnused}/bin/sed "s|$placeholder|$escaped_token|g" "$temp_file" > "$temp_file.rendered"
+              ${pkgs.coreutils}/bin/mv "$temp_file.rendered" "$temp_file"
             fi
-
-            token="$(${pkgs.coreutils}/bin/cat ${tokenPath})"
-            placeholder=${placeholder}
-            escaped_token=$(printf '%s' "$token" | ${pkgs.gnused}/bin/sed 's/[\\&|]/\\&/g')
-            ${pkgs.gnused}/bin/sed "s|$placeholder|$escaped_token|g" "$temp_file" > "$temp_file.rendered"
-            ${pkgs.coreutils}/bin/mv "$temp_file.rendered" "$temp_file"
           ''
         ) config.programs.attic-client.servers
       );
@@ -105,6 +105,7 @@ in
 
       home.packages = with pkgs; [
         bat
+        helix
         just
         proxmenux
         rsync
@@ -183,29 +184,63 @@ in
       # mode. The upstream compatibility workaround would skip managed links.
       home.activation.ensureDryRunVariable = lib.mkForce (lib.hm.dag.entryBefore [ "attic-config" ] ":");
 
-      # WHY: render the tokenized template only after Home Manager links it,
-      # keeping permissions restricted (0600) and preserving prior config on error.
+      # WHY: materialize Attic token and remote-builder key from system secrets
+      # or repo Clan sops vars (using ~/.config/sops/age/keys.txt) before Attic
+      # and remote-builder activation run.
+      home.activation.userSecretsActivation = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
+        ${pkgs.coreutils}/bin/install -d -m 700 "$HOME/.config/sops" "$HOME/.ssh"
+
+        attic_target="$HOME/.config/sops/attic-client-token"
+        if [[ -r /run/secrets/attic-client-token ]]; then
+          ${pkgs.coreutils}/bin/install -m 600 /run/secrets/attic-client-token "$attic_target"
+        elif [[ -r "$SOPS_AGE_KEY_FILE" ]]; then
+          tmp_attic="$(${pkgs.coreutils}/bin/mktemp)"
+          if ${pkgs.sops}/bin/sops -d --extract '["data"]' ${../../vars/shared/nix-cache-auth/attic-token/secret} > "$tmp_attic" 2>/dev/null && [[ -s "$tmp_attic" ]]; then
+            ${pkgs.coreutils}/bin/install -m 600 "$tmp_attic" "$attic_target"
+          fi
+          ${pkgs.coreutils}/bin/rm -f "$tmp_attic"
+        fi
+
+        builder_target="$HOME/.ssh/nix-remote"
+        if [[ -r "$SOPS_AGE_KEY_FILE" ]]; then
+          tmp_key="$(${pkgs.coreutils}/bin/mktemp)"
+          if ${pkgs.sops}/bin/sops -d --extract '["data"]' ${../../vars/shared/nix-remote-builder/key/secret} > "$tmp_key" 2>/dev/null && [[ -s "$tmp_key" ]]; then
+            ${pkgs.coreutils}/bin/install -m 600 "$tmp_key" "$builder_target"
+          fi
+          ${pkgs.coreutils}/bin/rm -f "$tmp_key"
+        fi
+      '';
+
+      # WHY: render the tokenized template only after Home Manager links it and
+      # userSecretsActivation has materialized the token; keep 0600 permissions
+      # and preserve any prior config if no token is available yet.
       home.activation.attic-config = lib.mkForce (
-        lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        lib.hm.dag.entryAfter [ "linkGeneration" "userSecretsActivation" ] ''
           config_dir=${lib.escapeShellArg "${config.home.homeDirectory}/.config/attic"}
           config_file="$config_dir/config.toml"
           config_template=${lib.escapeShellArg (toString atticTemplate)}
 
           if [[ -f "$config_file" ]]; then
             umask 077
+            missing_token=0
             temp_file="$(${pkgs.coreutils}/bin/mktemp "$config_dir/config.toml.tmp.XXXXXX")"
             trap '${pkgs.coreutils}/bin/rm -f "$temp_file" "$temp_file.rendered"' EXIT
             ${pkgs.coreutils}/bin/cp "$config_template" "$temp_file"
             ${atticTokenSubstitutions}
-            ${pkgs.coreutils}/bin/chmod 600 "$temp_file"
-            ${pkgs.coreutils}/bin/mv "$temp_file" "$config_file"
+            if [[ "$missing_token" -eq 0 ]]; then
+              ${pkgs.coreutils}/bin/chmod 600 "$temp_file"
+              ${pkgs.coreutils}/bin/mv "$temp_file" "$config_file"
+            else
+              ${pkgs.coreutils}/bin/rm -f "$temp_file"
+            fi
             trap - EXIT
           fi
         ''
       );
 
       # Remote building configuration - offload builds to emerald
-      home.activation.setupRemoteBuilder = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      home.activation.setupRemoteBuilder = lib.hm.dag.entryAfter [ "userSecretsActivation" ] ''
         machines_file="/etc/nix/machines"
         machines_content="ssh://deepwatrcreatur@${emeraldIp} x86_64-linux /root/.ssh/nix-remote 8 2 nixos-test,benchmark,big-parallel,kvm - -"
 

@@ -12,17 +12,24 @@
           packageNames = map (p: p.pname or p.name) home.home.packages;
           activationPackage = homeConfig.activationPackage;
           dryRunGuard = home.home.activation.ensureDryRunVariable.data;
+          secretsActivation = home.home.activation.userSecretsActivation;
           atticActivation = home.home.activation.attic-config;
           remoteBuilderActivation = home.home.activation.setupRemoteBuilder;
         in
         assert lib.assertMsg (home.home.username == "root") "${hostName}: username must be root";
         assert lib.assertMsg (home.home.homeDirectory == "/root") "${hostName}: homeDirectory must be /root";
-        assert lib.assertMsg (lib.all (p: lib.elem p packageNames) [ "proxmenux" "rsync" "just" "sops" ])
+        assert lib.assertMsg (lib.all (p: lib.elem p packageNames) [ "helix" "proxmenux" "rsync" "just" "sops" ])
           "${hostName}: missing required Proxmox root packages";
         assert lib.assertMsg home.programs.attic-client.enable "${hostName}: attic-client must be enabled";
         assert lib.assertMsg (dryRunGuard == ":") "${hostName}: ensureDryRunVariable guard changed";
+        assert lib.assertMsg (lib.elem "writeBoundary" secretsActivation.after)
+          "${hostName}: userSecretsActivation must run after writeBoundary";
         assert lib.assertMsg (lib.elem "linkGeneration" atticActivation.after)
           "${hostName}: attic-config must run after linkGeneration";
+        assert lib.assertMsg (lib.elem "userSecretsActivation" atticActivation.after)
+          "${hostName}: attic-config must run after userSecretsActivation";
+        assert lib.assertMsg (lib.elem "userSecretsActivation" remoteBuilderActivation.after)
+          "${hostName}: setupRemoteBuilder must run after userSecretsActivation";
         assert lib.assertMsg (lib.hasInfix "config_template=" atticActivation.data)
           "${hostName}: attic-config must render from config_template";
         assert lib.assertMsg (lib.hasInfix "umask 077" atticActivation.data && lib.hasInfix "chmod 600" atticActivation.data)
