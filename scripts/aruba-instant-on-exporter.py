@@ -42,7 +42,7 @@ class ArubaInstantOnClient:
         self.username = username
         self.password = password
         self.access_token = None
-        self.token_expiry = 0
+        self.token_expiry: float = 0.0
 
     def authenticate(self):
         import requests
@@ -53,8 +53,8 @@ class ArubaInstantOnClient:
         state = base64.urlsafe_b64encode(os.urandom(43)).decode('utf-8')
         state = re.sub(r'[^a-zA-Z0-9]+', '', state)
 
-        code_challenge = hashlib.sha256(code_verifier.encode('utf-8')).digest()
-        code_challenge = base64.urlsafe_b64encode(code_challenge).decode('utf-8').replace('=', '')
+        code_challenge_digest = hashlib.sha256(code_verifier.encode('utf-8')).digest()
+        code_challenge = base64.urlsafe_b64encode(code_challenge_digest).decode('utf-8').replace('=', '')
 
         login_payload = {
             'username': self.username,

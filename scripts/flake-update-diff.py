@@ -32,6 +32,8 @@ DRV_SHOW_BATCH_SIZE = 200
 def load_closure_diff(script_path=None):
     path = Path(script_path) if script_path else Path(__file__).with_name("closure-diff.py")
     spec = importlib.util.spec_from_file_location("closure_diff", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load closure_diff from {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -206,7 +208,7 @@ def collect_eval_closure(toplevel_drv, show_drvs_fn):
     visited = set()
     queue = [_norm_store_path(toplevel_drv)]
     collected = set()
-    leaf_outputs = {}
+    leaf_outputs: dict[str, set[str]] = {}
 
     while queue:
         pending = [d for d in queue if d not in visited]

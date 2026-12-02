@@ -81,7 +81,7 @@ def repo_root():
 
 def expected_toplevels(names, hosts_map=None):
     """Evaluate (not build) each host's system in this checkout (or its deployFlake)."""
-    groups = {}
+    groups: dict[str | None, list[str]] = {}
     for n in names:
         sub = (hosts_map or {}).get(n, {}).get("deployFlake") or None
         groups.setdefault(sub, []).append(n)
