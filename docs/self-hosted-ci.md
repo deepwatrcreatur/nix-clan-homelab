@@ -130,10 +130,13 @@ None of these go into the Nix store. Follow `docs/secrets.md`.
 The CI serves only the homelab, so nothing is exposed publicly: no webhook
 route and no tunnel. emerald polls GitHub for new commits, and the GitHub App
 is used outbound only, to read repos and post commit statuses. The web UI is
-reachable only from the LAN and Tailscale via two router-backed DNS aliases
-(`ci.deepwatercreature.com` and `buildbot.deepwatercreature.com` → `router`),
-with the primary router's Caddy terminating TLS and reverse-proxying
-`restricted` (LAN, Tailscale, loopback only; 403 elsewhere) to `emerald:80`
+reachable only from the LAN and Tailscale at the canonical URL
+`https://ci.deepwatercreature.com`, with the router's Caddy terminating TLS
+and reverse-proxying (`restricted`: LAN, Tailscale, loopback only; 403
+elsewhere) to `emerald:80`. The legacy alias `https://buildbot.deepwatercreature.com`
+is kept under the same LAN/Tailscale restriction and permanently redirects
+(`redir https://ci.deepwatercreature.com{uri} permanent`) to the canonical URL
+so Buildbot's `buildbotURL` and Authentik OIDC `redirect_uri` always match
 (the maintainer reaches `*.deepwatercreature.com` remotely through Tailscale
 split DNS to Technitium). The firewall on emerald also limits the UI port to
 those ranges.
