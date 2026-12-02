@@ -1,6 +1,6 @@
 # WHY: Self-hosted Nix CI with buildbot-nix on emerald (docs/self-hosted-ci.md).
 # Master + worker on emerald via host nix-daemon with desktop protections,
-# Authentik OIDC authentication, Attic cache push, and GitHub polling.
+# Authentik OIDC authentication, Attic cache push, and GitHub App webhooks.
 { inputs, ... }:
 {
   den.aspects.ci-buildbot-nix.nixos =
@@ -134,7 +134,8 @@ EOF
           };
         };
 
-        # INVARIANT: GitHub App enabled for commit status reporting and repository polling.
+        # INVARIANT: GitHub App enabled for inbound webhooks (/change_hook/github)
+        # and PR commit status reporting.
         github = {
           enable = true;
           appId = builtins.fromJSON config.clan.core.vars.generators.ci-buildbot-nix.files.github-app-id.value;
@@ -142,8 +143,8 @@ EOF
           webhookSecretFile = config.clan.core.vars.generators.ci-buildbot-nix.files.webhook-secret.path;
 
           # SECURITY: nix-router-optimized is public, and a fork's pull request would run
-          # its own Nix code on emerald (VM tests get KVM). Polling only the maintainer's own
-          # repos and branches never fetches fork PRs. Keep it that way (docs/self-hosted-ci.md#untrusted-pull-requests).
+          # its own Nix code on emerald (VM tests get KVM). Restricting to the maintainer's
+          # account and repos rejects untrusted fork PRs (docs/self-hosted-ci.md#untrusted-pull-requests).
           userAllowlist = [ "deepwatrcreatur" ];
           repoAllowlist = [
             "deepwatrcreatur/nix-router-optimized"
@@ -160,38 +161,6 @@ EOF
             matchGlob = "*";
             registerGCRoots = true;
             updateOutputs = false;
-          };
-        };
-
-        # WHY: Polling-based change source; no inbound webhook or router route needed (ADR 0002).
-        pullBased = {
-          pollInterval = 60;
-          repositories = {
-            "nix-router-optimized" = {
-              url = "https://github.com/deepwatrcreatur/nix-router-optimized.git";
-              defaultBranch = "main";
-              pollInterval = 60;
-            };
-            "nix-clan-homelab" = {
-              url = "https://github.com/deepwatrcreatur/nix-clan-homelab.git";
-              defaultBranch = "main";
-              pollInterval = 60;
-            };
-            "nix-agent-guides" = {
-              url = "https://github.com/deepwatrcreatur/nix-agent-guides.git";
-              defaultBranch = "main";
-              pollInterval = 60;
-            };
-            "nix-attic-infra" = {
-              url = "https://github.com/deepwatrcreatur/nix-attic-infra.git";
-              defaultBranch = "main";
-              pollInterval = 60;
-            };
-            "nix-ssh-keys-manager" = {
-              url = "https://github.com/deepwatrcreatur/nix-ssh-keys-manager.git";
-              defaultBranch = "main";
-              pollInterval = 60;
-            };
           };
         };
 
@@ -242,33 +211,30 @@ EOF
           message = "ci-buildbot-nix requires nix.settings.max-jobs = 6 and nix.settings.cores = 4 to protect interactive desktop capacity";
         }
         {
-          # WHY: a larger budget lets earlyoom kill the NixCI worker VM
-          # (docs/self-hosted-ci.md#protecting-the-desktop).
+          # WHY: Keep a generous ceiling for nix-eval-jobs while still leaving
+          # headroom on emerald's 128 GB RAM for the interactive desktop and Attic.
           assertion =
-            config.systemd.services.nix-daemon.serviceConfig.MemoryHigh == "32G"
-            && config.systemd.services.buildbot-worker.serviceConfig.MemoryHigh == "28G"
-            && config.systemd.services.buildbot-worker.serviceConfig.MemoryMax == "36G";
-          message = "ci-buildbot-nix requires nix-daemon MemoryHigh = 32G and buildbot-worker MemoryHigh = 28G, MemoryMax = 36G so the CI budget fits beside the NixCI worker VM";
+            config.systemd.services.nix-daemon.serviceConfig.MemoryHigh == "48G"
+            && config.systemd.services.buildbot-worker.serviceConfig.MemoryHigh == "48G"
+            && config.systemd.services.buildbot-worker.serviceConfig.MemoryMax == "64G";
+          message = "ci-buildbot-nix requires nix-daemon MemoryHigh = 48G and buildbot-worker MemoryHigh = 48G, MemoryMax = 64G to protect interactive desktop headroom";
         }
       ];
 
       # Lower scheduling priority and memory ceiling to prevent desktop swap thrashing.
-      # INVARIANT: the budget must fit 124 GB beside the NixCI worker VM (48 GB)
-      # and the desktop; with 64G each, earlyoom killed the VM 7 times in a day
-      # (docs/self-hosted-ci.md#protecting-the-desktop).
       systemd.services.nix-daemon.serviceConfig = {
         CPUWeight = lib.mkDefault 20;
         IOWeight = lib.mkDefault 20;
-        MemoryHigh = lib.mkDefault "32G";
+        MemoryHigh = lib.mkDefault "48G";
       };
 
-      # WHY: nix-eval-jobs peaked at 64 GB; MemoryMax makes an oversized
-      # evaluation fail inside this unit instead of pushing earlyoom onto the VM.
+      # WHY: nix-eval-jobs can peak high on large flakes; MemoryMax caps an
+      # oversized evaluation inside this unit without starving the desktop.
       systemd.services.buildbot-worker.serviceConfig = {
         CPUWeight = lib.mkDefault 20;
         IOWeight = lib.mkDefault 20;
-        MemoryHigh = lib.mkDefault "28G";
-        MemoryMax = lib.mkDefault "36G";
+        MemoryHigh = lib.mkDefault "48G";
+        MemoryMax = lib.mkDefault "64G";
       };
 
       # WHY: Web UI is accessible on LAN and Tailscale (docs/self-hosted-ci.md#polling-no-inbound-access).

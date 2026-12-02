@@ -27,7 +27,6 @@
       btrfs-snapper
       hardware-printer-phoenix-m477
       ci-buildbot-nix
-      nix-ci-worker-secret
     ];
 
     nixos =
