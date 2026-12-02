@@ -193,11 +193,20 @@ def _norm_store_path(path):
     return path if path.startswith("/nix/store/") else f"/nix/store/{path}"
 
 
+def _selected_outputs(dep_value):
+    if isinstance(dep_value, list):
+        return dep_value
+    if isinstance(dep_value, dict):
+        return dep_value.get("outputs") or []
+    return []
+
+
 def collect_eval_closure(toplevel_drv, show_drvs_fn):
-    """Walk NixOS assembly derivations to collect runtime package/service paths without building."""
+    """Walk NixOS assembly derivations and resolve selected leaf outputs without building."""
     visited = set()
     queue = [_norm_store_path(toplevel_drv)]
     collected = set()
+    leaf_outputs = {}
 
     while queue:
         pending = [d for d in queue if d not in visited]
@@ -214,13 +223,27 @@ def collect_eval_closure(toplevel_drv, show_drvs_fn):
                     if out_info.get("path"):
                         collected.add(_norm_store_path(out_info["path"]))
                 dep_map = info.get("inputDrvs") or info.get("inputs", {}).get("drvs", {})
-                for dep in dep_map:
+                for dep, dep_val in dep_map.items():
                     dep_path = _norm_store_path(dep)
                     if ASSEMBLY_DRV_RE.search(dep_path):
                         if dep_path not in visited:
                             queue.append(dep_path)
                     else:
-                        collected.add(dep_path.removesuffix(".drv"))
+                        leaf_outputs.setdefault(dep_path, set()).update(_selected_outputs(dep_val))
+
+    leaf_list = sorted(leaf_outputs)
+    for i in range(0, len(leaf_list), DRV_SHOW_BATCH_SIZE):
+        batch = leaf_list[i : i + DRV_SHOW_BATCH_SIZE]
+        parsed = show_drvs_fn(batch)
+        drvs_map = parsed.get("derivations", parsed)
+        for dep_key, info in drvs_map.items():
+            dep_path = _norm_store_path(dep_key)
+            wanted = leaf_outputs.get(dep_path) or set()
+            outputs = info.get("outputs", {})
+            for out_name in (wanted or outputs.keys()):
+                out_info = outputs.get(out_name)
+                if out_info and out_info.get("path"):
+                    collected.add(_norm_store_path(out_info["path"]))
     return collected
 
 
