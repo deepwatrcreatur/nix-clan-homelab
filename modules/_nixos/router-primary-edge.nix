@@ -120,7 +120,7 @@ let
 in
 {
   imports = [
-    (inputs.unified + "/modules/nixos/services/iventoy.nix")
+    ./iventoy.nix
   ];
 
   options.routerRole.full = lib.mkOption {
