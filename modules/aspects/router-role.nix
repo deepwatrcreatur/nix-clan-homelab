@@ -1020,6 +1020,19 @@ in
               "keepalived fenced by the demoted marker" =
                 (cfg.systemd.services.keepalived.unitConfig.ConditionPathExists or null) == "!/var/lib/router-failover/demoted";
               "VRRP password var declared" = cfg.clan.core.vars.generators ? router-vrrp-password;
+              "buildbot alias permanently redirects to canonical ci with URI and LAN/Tailscale restriction" =
+                let
+                  ciCfg = cfg.services.caddy.virtualHosts."ci.${fleet.domain}".extraConfig or "";
+                  bbCfg = cfg.services.caddy.virtualHosts."buildbot.${fleet.domain}".extraConfig or "";
+                  trustedLine = "@trusted remote_ip ${fleet.networks.lan.cidr} 100.64.0.0/10";
+                in
+                lib.hasInfix "reverse_proxy ${fleet.hosts.emerald.addresses.ip}:80" ciCfg
+                && lib.hasInfix trustedLine ciCfg
+                && lib.hasInfix "403" ciCfg
+                && lib.hasInfix "redir https://ci.${fleet.domain}{uri} permanent" bbCfg
+                && !(lib.hasInfix "reverse_proxy" bbCfg)
+                && lib.hasInfix trustedLine bbCfg
+                && lib.hasInfix "403" bbCfg;
             };
             failed = lib.attrNames (lib.filterAttrs (_: v: !v) checks);
           in

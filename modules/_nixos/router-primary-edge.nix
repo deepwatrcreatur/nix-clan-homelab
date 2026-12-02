@@ -93,7 +93,8 @@ let
     "${fqdn "synology"}".extraConfig = restricted (insecureHttps "${hosts.synology-dsm.addresses.ip}:5001");
     # WHY: Buildbot UI on emerald handles its own Authentik OIDC; keep LAN/Tailscale-only (ADR 0002).
     "${fqdn "ci"}".extraConfig = restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80";
-    "${fqdn "buildbot"}".extraConfig = restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80";
+    # WHY: Redirect buildbot.* to canonical ci.* so Buildbot's buildbotURL and OIDC redirect_uri always match.
+    "${fqdn "buildbot"}".extraConfig = restricted "redir https://${fqdn "ci"}{uri} permanent";
   };
 
   # WHY: ACME DNS-01 needs Technitium (local resolver) and the Cloudflare API
