@@ -7,18 +7,18 @@ let
   backendFor = host: host.deployBackend;
   routerBackend = config.homelab.hosts.router.deployBackend;
   workstationBackend = config.homelab.hosts.lattitude.deployBackend;
+  emeraldDeployFlake = config.homelab.hosts.emerald.deployFlake;
   deployableHosts = lib.filterAttrs (
     name: host:
     host.migrated && !host.archived && host.includeSsh && builtins.hasAttr name config.flake.clan.machines
   ) config.homelab.hosts;
-  # The hosts fleet-status reads, with the same SSH target and host key alias.
+  # The hosts fleet-status reads, with the same SSH target, host key alias,
+  # and optional sub-flake path as fleet-deploy.
   statusHosts = builtins.toJSON (
     lib.mapAttrs (name: host: {
       target = "${host.sshUser}@${host.deployTarget}";
       alias = host.sshHostKeyAlias;
-      # INVARIANT: the flake fleet-deploy builds this host from (below), so
-      # fleet-status compares emerald with its worker-VM system.
-      flake = if name == "emerald" then "./nix-ci-worker" else ".";
+      deployFlake = host.deployFlake;
     }) deployableHosts
   );
   # VRRP router pair members for `fleet-deploy --pair` (nch-sny.54).
@@ -38,6 +38,7 @@ let
         target=${lib.escapeShellArg "${host.sshUser}@${host.deployTarget}"}
         # WHY: same certificate check as clan's targetHost (modules/clan.nix).
         host_key_alias=${lib.escapeShellArg host.sshHostKeyAlias}
+        deploy_flake=${lib.escapeShellArg (if host.deployFlake == null then "" else host.deployFlake)}
         ;;
     '') deployableHosts
   );
@@ -110,6 +111,21 @@ in
             *) printf 'Host %s is not a migrated Clan machine.\n' "$host" >&2; exit 1 ;;
           esac
 
+          # WHY: resolve repo-relative sub-flakes from the git root so invoking
+          # fleet-deploy outside the repo root cannot silently miss a sub-flake.
+          repo_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+          flake_dir=""
+          if [[ -n "$deploy_flake" ]]; then
+            flake_dir="$repo_root/$deploy_flake"
+            # INVARIANT: fail closed if a host's required sub-flake is missing;
+            # never silently fall back to the root flake (e.g. omitting emerald's NixCI worker).
+            if [[ ! -f "$flake_dir/flake.nix" ]]; then
+              printf 'Host %s requires sub-flake %s/flake.nix (refusing to fall back to root flake).\n' \
+                "$host" "$flake_dir" >&2
+              exit 1
+            fi
+          fi
+
           if "$diff"; then
             workdir=$(mktemp -d)
             trap 'rm -rf -- "$workdir"' EXIT
@@ -125,29 +141,32 @@ in
             ' > "$workdir/remote"
             booted_kernel=$(head -n 1 "$workdir/remote")
             tail -n +2 "$workdir/remote" > "$workdir/old"
-            flake_ref=".#nixosConfigurations.$host.config.system.build.toplevel"
-            # WHY: emerald's NixCI safe worker lives in the isolated ./nix-ci-worker
-            # sub-flake so root flake checks stay free of the private NorfairKing/nix-ci input.
-            if [[ "$host" == "emerald" && -f ./nix-ci-worker/flake.nix ]]; then
-              flake_ref="./nix-ci-worker#nixosConfigurations.emerald.config.system.build.toplevel"
+            if [[ -n "$flake_dir" ]]; then
+              toplevel=$(nix build --no-link --print-out-paths \
+                --override-input homelab "path:$repo_root" \
+                "$flake_dir#nixosConfigurations.$host.config.system.build.toplevel")
+            else
+              toplevel=$(nix build --no-link --print-out-paths \
+                "$repo_root#nixosConfigurations.$host.config.system.build.toplevel")
             fi
-            toplevel=$(nix build --no-link --print-out-paths "$flake_ref")
             nix-store --query --requisites "$toplevel" > "$workdir/new"
             closure-diff "$workdir/old" "$workdir/new" \
               "$booted_kernel" "$(readlink -f "$toplevel/kernel")"
             exit 0
           fi
 
-          if [[ "$host" == "emerald" && -f ./nix-ci-worker/flake.nix ]]; then
-            # WHY: preserve the isolated NixCI safe worker VM when deploying emerald.
+          if [[ -n "$flake_dir" ]]; then
+            # WHY: sub-flake hosts (e.g. emerald with ./nix-ci-worker) deploy
+            # through nixos-rebuild with homelab pinned to the current checkout.
             command=(
               env "NIX_SSHOPTS=-o HostKeyAlias=$host_key_alias"
-              nixos-rebuild switch --flake ./nix-ci-worker#emerald
+              nixos-rebuild switch --flake "$flake_dir#$host"
+              --override-input homelab "path:$repo_root"
               --target-host "$target" --sudo
             )
           else
             case "$backend" in
-              deploy-rs) command=(${lib.getExe' inputs'.deploy-rs.packages.deploy-rs "deploy"} ".#$host") ;;
+              deploy-rs) command=(${lib.getExe' inputs'.deploy-rs.packages.deploy-rs "deploy"} "$repo_root#$host") ;;
               clan) command=(clan-admin machines update "$host") ;;
             esac
           fi
@@ -227,6 +246,7 @@ in
       checks.deploy-dispatch =
         assert routerBackend == "deploy-rs";
         assert workstationBackend == "clan";
+        assert emeraldDeployFlake == "nix-ci-worker";
         pkgs.runCommand "deploy-dispatch" { } "touch $out";
     };
 }

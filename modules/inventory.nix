@@ -256,6 +256,16 @@ let
           default = false;
           description = "Enable host composition and deployment in this flake.";
         };
+        deployFlake = mkOption {
+          type = types.nullOr types.str;
+          default = null;
+          description = ''
+            Optional repo-relative sub-flake directory (e.g. "nix-ci-worker")
+            that provides this host's deployable nixosConfiguration instead of
+            the root flake. Resolved relative to the repo root; fails closed if
+            missing rather than silently falling back to the root flake.
+          '';
+        };
       };
     }
   );
