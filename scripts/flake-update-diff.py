@@ -261,9 +261,11 @@ def _nix_derivation_show(drv_paths):
 def eval_host(flake_dir, host):
     """Evaluate a host's toplevel, kernel, initrd, and runtime assembly paths without realizing derivations."""
     target = f"{flake_dir}#nixosConfigurations.{host}.config.system.build"
+    # WHY: LXC container hosts (boot.isContainer = true) do not define kernel or initialRamdisk.
     expr = (
-        "b: { toplevel = b.toplevel.outPath; drvPath = b.toplevel.drvPath; "
-        "kernel = b.kernel.outPath; initrd = b.initialRamdisk.outPath; }"
+        'b: { toplevel = b.toplevel.outPath; drvPath = b.toplevel.drvPath; '
+        'kernel = if b ? kernel then b.kernel.outPath else ""; '
+        'initrd = if b ? initialRamdisk then b.initialRamdisk.outPath else ""; }'
     )
     proc = subprocess.run(
         ["nix", "eval", "--json", target, "--apply", expr],
@@ -274,8 +276,10 @@ def eval_host(flake_dir, host):
         raise RuntimeError(proc.stderr or proc.stdout)
     data = json.loads(proc.stdout)
     closure = collect_eval_closure(data["drvPath"], _nix_derivation_show)
-    closure.add(data["kernel"])
-    closure.add(data["initrd"])
+    if data["kernel"]:
+        closure.add(data["kernel"])
+    if data["initrd"]:
+        closure.add(data["initrd"])
     return HostBuild(
         toplevel=data["toplevel"],
         kernel=data["kernel"],

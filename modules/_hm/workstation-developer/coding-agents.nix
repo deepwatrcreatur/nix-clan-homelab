@@ -11,8 +11,10 @@
 let
   cfg = config.programs.coding-agents;
   system = pkgs.stdenv.hostPlatform.system;
-  # WHY: nix-rtk's hook module installs pkgs.rtk; keep the CLI on that same version to avoid a bin/rtk collision.
-  agentPackages = (pkgs.extend inputs.llm-agents.overlays.shared-nixpkgs).llm-agents // { rtk = pkgs.rtk; };
+  # WHY: consume llm-agents.packages directly (matching herdr.nix) so packages
+  # evaluate with llm-agents' own scope (e.g. installAgentSkills) and hit
+  # cache.numtide.com; keep rtk on pkgs.rtk to avoid a bin/rtk collision with nix-rtk.
+  agentPackages = inputs.llm-agents.packages.${system} // { rtk = pkgs.rtk; };
 in
 {
   imports = [
