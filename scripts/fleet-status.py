@@ -66,35 +66,54 @@ def read_host(name, host):
     return facts
 
 
-def expected_toplevels(names, hosts):
-    """Evaluate (not build) each host's system in this checkout.
-
-    Each host is evaluated from the flake fleet-deploy builds it from, so a
-    host deployed through a sub-flake is not reported behind after a deploy.
-    """
-    by_flake = {}
-    for name in names:
-        flake = hosts[name].get("flake", ".")
-        # WHY: same fallback as fleet-deploy when the sub-flake is absent.
-        if not os.path.isfile(os.path.join(flake, "flake.nix")):
-            flake = "."
-        by_flake.setdefault(flake, []).append(name)
-    expected = {}
-    for flake, group in by_flake.items():
-        listed = " ".join(json.dumps(n) for n in group)
-        apply = (
-            "cs: builtins.listToAttrs (map (n: { name = n; "
-            "value = cs.${n}.config.system.build.toplevel.outPath; }) [ " + listed + " ])"
-        )
+def repo_root():
+    try:
         done = subprocess.run(
-            ["nix", "eval", "--json", f"{flake}#nixosConfigurations", "--apply", apply],
+            ["git", "rev-parse", "--show-toplevel"],
             capture_output=True, text=True,
         )
+        if done.returncode == 0 and done.stdout.strip():
+            return done.stdout.strip()
+    except OSError:
+        pass
+    return os.getcwd()
+
+
+def expected_toplevels(names, hosts_map=None):
+    """Evaluate (not build) each host's system in this checkout (or its deployFlake)."""
+    groups = {}
+    for n in names:
+        sub = (hosts_map or {}).get(n, {}).get("deployFlake") or None
+        groups.setdefault(sub, []).append(n)
+
+    root = repo_root() if any(sub is not None for sub in groups) else "."
+    result = {}
+    for sub, group_names in groups.items():
+        hosts = " ".join(json.dumps(n) for n in group_names)
+        apply = (
+            "cs: builtins.listToAttrs (map (n: { name = n; "
+            "value = cs.${n}.config.system.build.toplevel.outPath; }) [ " + hosts + " ])"
+        )
+        if sub is None:
+            cmd = ["nix", "eval", "--json", ".#nixosConfigurations", "--apply", apply]
+        else:
+            flake_dir = os.path.join(root, sub)
+            if not os.path.isfile(os.path.join(flake_dir, "flake.nix")):
+                raise SystemExit(
+                    f"fleet-status: host(s) {', '.join(group_names)} require sub-flake "
+                    f"{flake_dir}/flake.nix (refusing to fall back to root flake)"
+                )
+            cmd = [
+                "nix", "eval", "--json",
+                "--override-input", "homelab", f"path:{root}",
+                f"{flake_dir}#nixosConfigurations", "--apply", apply,
+            ]
+        done = subprocess.run(cmd, capture_output=True, text=True)
         if done.returncode != 0:
             sys.stderr.write(done.stderr)
             raise SystemExit("fleet-status: evaluating this checkout failed")
-        expected.update(json.loads(done.stdout))
-    return expected
+        result.update(json.loads(done.stdout))
+    return result
 
 
 def ago(seconds):

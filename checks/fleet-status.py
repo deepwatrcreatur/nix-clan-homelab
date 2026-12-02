@@ -105,29 +105,32 @@ class ExpectedToplevelTests(unittest.TestCase):
         calls = []
 
         def fake_run(command, **_):
-            calls.append(command[3])
-            names = [n for n in ("a", "b", "c") if json.dumps(n) in command[5]]
-            out = json.dumps({n: f"{command[3]}:{n}" for n in names})
+            if command[0] == "git":
+                return subprocess.CompletedProcess(command, 0, stdout=workdir + "\n", stderr="")
+            flake_arg = next(a for a in command if a.endswith("#nixosConfigurations"))
+            apply_arg = command[command.index("--apply") + 1]
+            calls.append(flake_arg)
+            names = [n for n in ("a", "b") if json.dumps(n) in apply_arg]
+            out = json.dumps({n: f"{flake_arg}:{n}" for n in names})
             return subprocess.CompletedProcess(command, 0, stdout=out, stderr="")
 
         hosts = {
-            "a": {"flake": "."},
-            "b": {"flake": "./sub"},
-            # A missing sub-flake falls back to the root, like fleet-deploy.
-            "c": {"flake": "./missing"},
+            "a": {"deployFlake": None},
+            "b": {"deployFlake": "sub"},
         }
         real_run, cwd = status["subprocess"].run, os.getcwd()
         status["subprocess"].run = fake_run
         try:
             os.chdir(workdir)
-            expected = status["expected_toplevels"](["a", "b", "c"], hosts)
+            expected = status["expected_toplevels"](["a", "b"], hosts)
         finally:
             status["subprocess"].run = real_run
             os.chdir(cwd)
-        self.assertEqual(sorted(calls), [".#nixosConfigurations", "./sub#nixosConfigurations"])
+        sub_ref = f"{os.path.join(workdir, 'sub')}#nixosConfigurations"
+        self.assertEqual(sorted(calls), sorted([".#nixosConfigurations", sub_ref]))
         self.assertEqual(
             expected,
-            {"a": ".#nixosConfigurations:a", "b": "./sub#nixosConfigurations:b", "c": ".#nixosConfigurations:c"},
+            {"a": ".#nixosConfigurations:a", "b": f"{sub_ref}:b"},
         )
 
 
@@ -201,6 +204,43 @@ echo '{json.dumps({"good": SYSTEM, "stale": SYSTEM, "down": SYSTEM})}'
         # INVARIANT: the remote command only reads.
         for word in ("switch-to-configuration", "nix-env", "rm ", "systemctl start", "systemctl restart"):
             self.assertNotIn(word, status["REMOTE"])
+
+    def test_missing_subflake_fails_closed(self):
+        hosts = {
+            "emerald": {"target": "root@good", "alias": "emerald.example", "deployFlake": "missing-subflake"}
+        }
+        env = {**self.env, "FLEET_STATUS_HOSTS": json.dumps(hosts)}
+        done = subprocess.run(
+            [sys.executable, script, "emerald"], env=env, cwd=self.dir, capture_output=True, text=True
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("refusing to fall back to root flake", done.stderr)
+
+    def test_subflake_host_evaluates_subflake_with_homelab_override(self):
+        sub_dir = os.path.join(self.dir, "nix-ci-worker")
+        os.mkdir(sub_dir)
+        with open(os.path.join(sub_dir, "flake.nix"), "w") as handle:
+            handle.write("{ }\n")
+        nix_log = os.path.join(self.dir, "nix.log")
+        bin_dir = os.path.join(self.dir, "bin")
+        with open(os.path.join(bin_dir, "nix"), "w") as handle:
+            handle.write(f"""#!/bin/sh
+printf '%s\\n' "$*" >> {nix_log}
+printf '{{"emerald":"{SYSTEM}"}}\\n'
+""")
+        os.chmod(os.path.join(bin_dir, "nix"), 0o755)
+        hosts = {
+            "emerald": {"target": "root@good", "alias": "emerald.example", "deployFlake": "nix-ci-worker"}
+        }
+        env = {**self.env, "FLEET_STATUS_HOSTS": json.dumps(hosts)}
+        done = subprocess.run(
+            [sys.executable, script, "emerald"], env=env, cwd=self.dir, capture_output=True, text=True
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        with open(nix_log) as handle:
+            nix_call = handle.read()
+        self.assertIn("--override-input homelab path:", nix_call)
+        self.assertIn("nix-ci-worker#nixosConfigurations", nix_call)
 
 
 unittest.main(argv=["fleet-status"], verbosity=1)
