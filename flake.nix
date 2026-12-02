@@ -16,13 +16,6 @@
       flake = false;
     };
 
-    # WHY: compare PVE-Strix against Unified main without changing other
-    # hosts' shared inventory reference during this standalone-home migration.
-    unified-pve = {
-      url = "github:deepwatrcreatur/unified-nix-configuration/2eccceae94485ecfd2d72cc5fb1c1adabe613e72";
-      flake = false;
-    };
-
     # WHY: self-hosted Nix CI on emerald (ADR 0002, nch-ktp).
     buildbot-nix = {
       url = "github:nix-community/buildbot-nix/12bdcf45ae7d0366dda54bf3eed6378edf8d919a";
@@ -178,13 +171,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # WHY: Unified's Proxmox profile needs the newer SSH identity options;
-    # keep that revision scoped to this transitional home, not other hosts.
-    fnox-pve = {
-      url = "github:deepwatrcreatur/fnox-flake/2ad72d7bd60d7fded65f9b0fc164ece2fd9c7230";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     herdr.url = "github:herdrdev/herdr/v0.9.5";
 
     hunk = {
@@ -231,13 +217,6 @@
     # WHY: the standalone Proxmox root profile imports these Home Manager modules.
     nix-attic-infra = {
       url = "github:deepwatrcreatur/nix-attic-infra";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # WHY: still imported by transitional unified-pve (proxmox-root-home.nix)
-    # until Proxmox root Home Manager profiles stop importing unified-pve.
-    ssh-keys-manager = {
-      url = "github:deepwatrcreatur/nix-ssh-keys-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

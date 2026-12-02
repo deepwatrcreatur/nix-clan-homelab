@@ -8,7 +8,7 @@ Tracks every remaining dependency on `inputs.unified` and `inputs.unified-pve` i
 |---|---|---|---|
 | Runtime module | `modules/_nixos/router-primary-edge.nix` | `modules/_nixos/iventoy.nix` + `modules/_packages/iventoy-free.nix` | **Done** — ported locally from `inputs.unified`. |
 | Runtime script | `modules/aspects/user-workstation-developer.nix` & `modules/beads-check.nix` | `scripts/beads-queue.sh` | **Done** — vendored locally from `inputs.unified`. |
-| Proxmox HM profile | `modules/aspects/proxmox-root-home.nix:22,115-117` | `inputs.unified-pve` (`overlays/packages.nix`, `users/root`, `modules/home-manager`, `profiles/home-manager/proxmox-root.nix`) | Replace with native `nix-clan-homelab` Proxmox root Home Manager aspect, then drop `inputs.unified-pve` and `flake.nix` transitional `agenix` pin (`flake.nix:237`). |
+| Proxmox HM profile | `modules/aspects/proxmox-root-home.nix` | Native `proxmox-root-home.nix` + `modules/_packages/proxmenux.nix` | **Done** — replaced with native Home Manager aspect and dropped `inputs.unified-pve`, `inputs.fnox-pve`, and `inputs.ssh-keys-manager` from `flake.nix`. |
 | Parity check | `modules/inventory.nix:362` → `inventory/check.nix` | `checks.inventory-matches-unified` | **Kill condition:** Delete `inventory/check.nix` and `checks.inventory-matches-unified` once zero active NixOS hosts remain with `status == "unified"` in `inventory/hosts.nix`. Do not add new ad-hoc translation tables (`doorbellNames`, `retiredHere`) beyond existing transitional exceptions. |
 | Parity check | `modules/flake-inputs.nix:37` | `inputs.unified.outPath` input parity check | **Kill condition:** Delete alongside `inventory/check.nix` when `inputs.unified` is removed from `flake.nix`. |
 

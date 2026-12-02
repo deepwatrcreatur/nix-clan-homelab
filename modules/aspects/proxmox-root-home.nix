@@ -1,30 +1,28 @@
+# Standalone Home Manager configuration for Debian/Proxmox nodes (root@pve-rog,
+# root@pve-strix). Replaces the transitional inputs.unified-pve import so
+# Proxmox root homes are owned natively by nix-clan-homelab.
 {
+  config,
   den,
   inputs,
   ...
 }:
 let
   system = "x86_64-linux";
-  # WHY: keep Unified's fnox module revision local to this transitional home.
-  proxmoxInputs = inputs // {
-    fnox = inputs.fnox-pve;
-  };
+  fleet = config.homelab;
+  emeraldIp = fleet.hosts.emerald.addresses.ip;
   proxmoxPkgs = import inputs.nixpkgs {
     inherit system;
     config.allowUnfree = true;
     overlays = [
       (final: prev: {
-        fnox = inputs.fnox-pve.packages.${system}.default;
+        proxmenux = prev.callPackage ../_packages/proxmenux.nix { };
         markit = inputs.nix-markit.packages.${system}.markit;
         leaf = inputs.leaf.packages.${system}.default;
       })
-    ]
-    ++ import (inputs.unified-pve.outPath + "/overlays/packages.nix") {
-      nixpkgsLib = inputs.nixpkgs.lib;
-    };
+    ];
   };
-in
-let
+
   mkProxmoxHome = hostName: {
     pkgs = proxmoxPkgs;
     instantiate =
@@ -32,8 +30,7 @@ let
       inputs.home-manager.lib.homeManagerConfiguration {
         inherit pkgs modules;
         extraSpecialArgs = {
-          inputs = proxmoxInputs;
-          inherit hostName;
+          inherit inputs hostName;
           isDesktop = false;
         };
       };
@@ -56,6 +53,8 @@ in
       ...
     }:
     let
+      atticEndpoint = "http://attic-cache:5001";
+      atticTokenPath = "${config.home.homeDirectory}/.config/sops/attic-client-token";
       atticTemplate = config.home.file.".config/attic/config.toml".source;
       atticTokenPlaceholder =
         name:
@@ -85,16 +84,109 @@ in
       );
     in
     {
-      # WHY: retain the Proxmox root home path while this standalone output
-      # replaces Unified's profile; the system configuration remains in Unified.
+      imports = [
+        inputs.nix-attic-infra.homeManagerModules.attic-client
+        inputs.zellij-vivid-rounded.homeManagerModules.default
+        ../_hm/emerald-shell/starship.nix
+        ../_hm/emerald-shell/atuin.nix
+        ../_hm/emerald-shell/tool-aliases.nix
+        ../_hm/emerald-shell/git.nix
+      ];
+
+      home.username = "root";
       home.homeDirectory = lib.mkForce "/root";
+      home.stateVersion = "25.11";
+
+      nix.package = pkgs.nix;
+
+      home.sessionVariables = {
+        NH_FLAKE = "/root/flakes/nix-clan-homelab";
+      };
+
+      home.packages = with pkgs; [
+        bat
+        just
+        proxmenux
+        rsync
+        sops
+      ];
+
+      home.file.".justfile".text = ''
+        # Proxmox (Debian) - use home-manager or nh for home-only config
+        update:
+          home-manager switch --flake $NH_FLAKE#root@$(hostname)
+
+        nh-update:
+          nh home switch $NH_FLAKE#root@$(hostname)
+      '';
+
+      programs.home-manager.enable = true;
+      programs.bash.enable = true;
+      programs.fish.enable = true;
+      programs.bat.enable = true;
+      programs.zellij-vivid-rounded.enable = true;
+
+      programs.nh = {
+        enable = true;
+        flake = "/root/flakes/nix-clan-homelab";
+      };
+
+      programs.git = {
+        enable = true;
+        settings = {
+          user = {
+            name = lib.mkForce "Anwer Khan";
+            email = lib.mkForce "deepwatrcreatur@gmail.com";
+          };
+          signing.signByDefault = lib.mkForce true;
+          gpg.format = lib.mkForce "ssh";
+          user.signingkey = lib.mkForce "~/.ssh/id_ed25519.pub";
+        };
+      };
+
+      programs.bash.initExtra = lib.mkAfter ''
+        # Nix integration for Bash shell (Proxmox only)
+        if [ -e /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]; then
+          . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+        fi
+
+        # Source home-manager session variables to ensure PATH is set correctly
+        if [ -e /root/.nix-profile/etc/profile.d/hm-session-vars.sh ]; then
+          . /root/.nix-profile/etc/profile.d/hm-session-vars.sh
+        fi
+      '';
+
+      programs.fish.shellInit = lib.mkAfter ''
+        # Nix integration for Fish shell (Proxmox only)
+        if test -e /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.fish
+          source /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.fish
+        end
+      '';
+
+      programs.attic-client = {
+        enable = true;
+        servers = {
+          attic-cache = {
+            endpoint = atticEndpoint;
+            tokenPath = atticTokenPath;
+            aliases = [ "cache" ];
+          };
+          attic-cache-local = {
+            endpoint = atticEndpoint;
+            tokenPath = atticTokenPath;
+            aliases = [ "local" ];
+          };
+        };
+      };
+
       # WHY: Home Manager treats even an empty DRY_RUN variable as dry-run
       # mode. The upstream compatibility workaround would skip managed links.
       home.activation.ensureDryRunVariable = lib.mkForce (lib.hm.dag.entryBefore [ "attic-config" ] ":");
-      # WHY: render the tokenized template only after Home Manager links it;
-      # after secrets are materialized, or it reads an outdated token.
+
+      # WHY: render the tokenized template only after Home Manager links it,
+      # keeping permissions restricted (0600) and preserving prior config on error.
       home.activation.attic-config = lib.mkForce (
-        lib.hm.dag.entryAfter [ "linkGeneration" "userSecretsActivation" ] ''
+        lib.hm.dag.entryAfter [ "linkGeneration" ] ''
           config_dir=${lib.escapeShellArg "${config.home.homeDirectory}/.config/attic"}
           config_file="$config_dir/config.toml"
           config_template=${lib.escapeShellArg (toString atticTemplate)}
@@ -111,10 +203,21 @@ in
           fi
         ''
       );
-      imports = [
-        (inputs.unified-pve.outPath + "/users/root")
-        (inputs.unified-pve.outPath + "/modules/home-manager")
-        (inputs.unified-pve.outPath + "/profiles/home-manager/proxmox-root.nix")
-      ];
+
+      # Remote building configuration - offload builds to emerald
+      home.activation.setupRemoteBuilder = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        machines_file="/etc/nix/machines"
+        machines_content="ssh://deepwatrcreatur@${emeraldIp} x86_64-linux /root/.ssh/nix-remote 8 2 nixos-test,benchmark,big-parallel,kvm - -"
+
+        if [[ ! -f "$machines_file" ]] || ! ${pkgs.gnugrep}/bin/grep -qF "${emeraldIp}" "$machines_file" 2>/dev/null; then
+          printf '%s\n' "$machines_content" > "$machines_file"
+          ${pkgs.coreutils}/bin/chmod 644 "$machines_file"
+          echo "Configured remote builder in $machines_file"
+        fi
+
+        if [[ -f "$HOME/.ssh/nix-remote" ]]; then
+          ${pkgs.coreutils}/bin/chmod 600 "$HOME/.ssh/nix-remote"
+        fi
+      '';
     };
 }
