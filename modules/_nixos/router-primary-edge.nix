@@ -91,6 +91,9 @@ let
     "${fqdn "prometheus"}".extraConfig = restricted "reverse_proxy 127.0.0.1:9090";
     "${fqdn "evebox"}".extraConfig = restricted "reverse_proxy 127.0.0.1:5636";
     "${fqdn "synology"}".extraConfig = restricted (insecureHttps "${hosts.synology-dsm.addresses.ip}:5001");
+    # WHY: Keep pve-strix.* pointing at 10.10.11.57 for direct SSH/host access;
+    # expose the Proxmox web UI over HTTPS via Caddy (LAN/Tailscale-only).
+    "${fqdn "pve-strix-ui"}".extraConfig = restricted (insecureHttps "${hosts.pve-strix.addresses.ip}:8006");
     # WHY: Buildbot UI on emerald handles its own Authentik OIDC; keep LAN/Tailscale-only (ADR 0002).
     "${fqdn "ci"}".extraConfig = restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80";
     # WHY: Redirect buildbot.* to canonical ci.* so Buildbot's buildbotURL and OIDC redirect_uri always match.
