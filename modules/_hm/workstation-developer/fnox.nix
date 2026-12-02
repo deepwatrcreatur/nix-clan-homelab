@@ -7,7 +7,7 @@
 }:
 let
   fnoxLib = import (fnox + "/lib/default.nix") { inherit lib pkgs; };
-  agentPackages = (pkgs.extend llm-agents.overlays.shared-nixpkgs).llm-agents;
+  agentPackages = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
   wrappedCommands = fnoxLib.defaultWrappedCommandSpecs {
     pkgs = pkgs // {
       inherit (agentPackages) claude-code gemini-cli;

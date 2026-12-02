@@ -160,5 +160,13 @@ class FlakeUpdateDiffTests(unittest.TestCase):
         res_old = mod["collect_eval_closure"](sys_drv, lambda batch: {k: old_graph[k] for k in batch})
         self.assertEqual(res_old, res_new)
 
+    def test_container_host_without_kernel_or_initrd(self):
+        old_b = HostBuild(store_path("sys-1"), "", {store_path("curl-8.10.0")}, "")
+        new_b = HostBuild(store_path("sys-2", "b"), "", {store_path("curl-8.11.0", "b")}, "")
+        res = mod["diff_host"]("authentik-host", old_b, new_b, closure_diff)
+        self.assertEqual(res.status, "changed")
+        self.assertEqual(res.reboot, "no")
+        self.assertIn("  curl: 8.10.0 -> 8.11.0", res.lines)
+
 
 unittest.main()
