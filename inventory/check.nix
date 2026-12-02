@@ -1,3 +1,7 @@
+# WHY: keeps nix-clan-homelab's inventory aligned with unified during migration.
+# INVARIANT: transitional guardrail only — delete this file and
+# checks.inventory-matches-unified once zero active hosts have status == "unified"
+# (see docs/unified-retirement.md for full burn-down and retirement criteria).
 {
   lib,
   pkgs,
