@@ -82,9 +82,15 @@ reasons (see "Untrusted pull requests"), not for performance.
 
 ## Where the configuration lives
 
-emerald is not migrated yet (`nch-sny.20`). Until a host migrates, unified
-stays authoritative for operating it (`docs/plan.md#inventory`). The
-maintainer chose path 1 (ADR 0002).
+emerald is a migrated Clan machine (`nch-sny.20`), so this repo is
+authoritative for it. Deploy it with `nix develop -c fleet-deploy emerald`,
+which builds it through the `nix-ci-worker` sub-flake so the safe worker VM
+stays in place. That build takes this repo's inputs from
+`nix-ci-worker/flake.lock`, so after changing `flake.lock` run
+`nix flake update homelab --flake ./nix-ci-worker` in the same PR; the
+`nix-ci-worker-lock` check fails until the two agree. The weekly
+`update-flake-lock` workflow does this on its own branch. The maintainer chose
+path 1 (ADR 0002):
 
 1. **Chosen:** write the CI as a den aspect in this repo
    (`ci-buildbot-nix`), with secrets as clan vars, and deploy it with or

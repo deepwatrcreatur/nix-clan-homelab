@@ -95,6 +95,42 @@ class AssessTests(unittest.TestCase):
         self.assertEqual(status["assess"](facts(switched=""), SYSTEM, NOW)[0][2], "?")
 
 
+class ExpectedToplevelTests(unittest.TestCase):
+    """Each host is evaluated from the flake fleet-deploy builds it from."""
+
+    def test_sub_flake_host(self):
+        workdir = tempfile.mkdtemp()
+        os.mkdir(os.path.join(workdir, "sub"))
+        open(os.path.join(workdir, "sub", "flake.nix"), "w").close()
+        calls = []
+
+        def fake_run(command, **_):
+            calls.append(command[3])
+            names = [n for n in ("a", "b", "c") if json.dumps(n) in command[5]]
+            out = json.dumps({n: f"{command[3]}:{n}" for n in names})
+            return subprocess.CompletedProcess(command, 0, stdout=out, stderr="")
+
+        hosts = {
+            "a": {"flake": "."},
+            "b": {"flake": "./sub"},
+            # A missing sub-flake falls back to the root, like fleet-deploy.
+            "c": {"flake": "./missing"},
+        }
+        real_run, cwd = status["subprocess"].run, os.getcwd()
+        status["subprocess"].run = fake_run
+        try:
+            os.chdir(workdir)
+            expected = status["expected_toplevels"](["a", "b", "c"], hosts)
+        finally:
+            status["subprocess"].run = real_run
+            os.chdir(cwd)
+        self.assertEqual(sorted(calls), [".#nixosConfigurations", "./sub#nixosConfigurations"])
+        self.assertEqual(
+            expected,
+            {"a": ".#nixosConfigurations:a", "b": "./sub#nixosConfigurations:b", "c": ".#nixosConfigurations:c"},
+        )
+
+
 class EndToEndTests(unittest.TestCase):
     """Runs the script with ssh and nix replaced by stubs on PATH."""
 

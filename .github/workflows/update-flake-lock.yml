@@ -52,6 +52,27 @@ jobs:
 
             Bead: none (scheduled weekly flake.lock update)
 
+      # WHY: fleet-deploy builds emerald from nix-ci-worker/flake.lock, and the
+      # nix-ci-worker-lock check fails until it matches flake.lock. Updating
+      # only `homelab` never fetches the private nix-ci input, so no SSH key.
+      - name: Sync nix-ci-worker/flake.lock with flake.lock
+        run: |
+          set -euo pipefail
+          if ! git fetch origin update_flake_lock_action; then
+            echo "No update branch; nothing to sync."
+            exit 0
+          fi
+          git checkout -B update_flake_lock_action FETCH_HEAD
+          nix flake update homelab --flake ./nix-ci-worker
+          if git diff --quiet -- nix-ci-worker/flake.lock; then
+            echo "nix-ci-worker/flake.lock already matches."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(nix-ci-worker): sync flake.lock with the root lock" -- nix-ci-worker/flake.lock
+          git push origin update_flake_lock_action
+
       - name: Discover open PR and migrated NixOS hosts
         id: discover
         env:
