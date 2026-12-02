@@ -23,6 +23,10 @@ from pathlib import Path
 MARKER_START = "<!-- flake-update-diff-start -->"
 MARKER_END = "<!-- flake-update-diff-end -->"
 MAX_DETAIL_LINES = 150
+ASSEMBLY_DRV_RE = re.compile(
+    r"-(nixos-system-|system-path|etc|system-units|user-units|unit-|home-manager-generation|home-manager-path|home-manager-files|user-environment|activate|X-Restart-Triggers)"
+)
+DRV_SHOW_BATCH_SIZE = 200
 
 
 def load_closure_diff(script_path=None):
@@ -185,6 +189,78 @@ def discover_migrated_hosts(repo_dir):
     return json.loads(proc.stdout)
 
 
+def _norm_store_path(path):
+    return path if path.startswith("/nix/store/") else f"/nix/store/{path}"
+
+
+def collect_eval_closure(toplevel_drv, show_drvs_fn):
+    """Walk NixOS assembly derivations to collect runtime package/service paths without building."""
+    visited = set()
+    queue = [_norm_store_path(toplevel_drv)]
+    collected = set()
+
+    while queue:
+        pending = [d for d in queue if d not in visited]
+        queue = []
+        if not pending:
+            break
+        for i in range(0, len(pending), DRV_SHOW_BATCH_SIZE):
+            batch = pending[i : i + DRV_SHOW_BATCH_SIZE]
+            visited.update(batch)
+            parsed = show_drvs_fn(batch)
+            drvs_map = parsed.get("derivations", parsed)
+            for info in drvs_map.values():
+                for out_info in info.get("outputs", {}).values():
+                    if out_info.get("path"):
+                        collected.add(_norm_store_path(out_info["path"]))
+                dep_map = info.get("inputDrvs") or info.get("inputs", {}).get("drvs", {})
+                for dep in dep_map:
+                    dep_path = _norm_store_path(dep)
+                    if ASSEMBLY_DRV_RE.search(dep_path):
+                        if dep_path not in visited:
+                            queue.append(dep_path)
+                    else:
+                        collected.add(dep_path.removesuffix(".drv"))
+    return collected
+
+
+def _nix_derivation_show(drv_paths):
+    proc = subprocess.run(
+        ["nix", "derivation", "show", *drv_paths],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr or proc.stdout)
+    return json.loads(proc.stdout)
+
+
+def eval_host(flake_dir, host):
+    """Evaluate a host's toplevel, kernel, initrd, and runtime assembly paths without realizing derivations."""
+    target = f"{flake_dir}#nixosConfigurations.{host}.config.system.build"
+    expr = (
+        "b: { toplevel = b.toplevel.outPath; drvPath = b.toplevel.drvPath; "
+        "kernel = b.kernel.outPath; initrd = b.initialRamdisk.outPath; }"
+    )
+    proc = subprocess.run(
+        ["nix", "eval", "--json", target, "--apply", expr],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr or proc.stdout)
+    data = json.loads(proc.stdout)
+    closure = collect_eval_closure(data["drvPath"], _nix_derivation_show)
+    closure.add(data["kernel"])
+    closure.add(data["initrd"])
+    return HostBuild(
+        toplevel=data["toplevel"],
+        kernel=data["kernel"],
+        closure=closure,
+        initrd=data["initrd"],
+    )
+
+
 def build_host(flake_dir, host):
     target = f"{flake_dir}#nixosConfigurations.{host}.config.system.build.toplevel"
     proc = subprocess.run(
@@ -258,6 +334,11 @@ def main(argv=None):
     parser.add_argument("--json-out", default="", help="Write per-host diff results as JSON")
     parser.add_argument("--update-pr", default="", help="Update PR body via gh pr edit")
     parser.add_argument("--allow-build-failure", action="store_true", help="Exit 0 even when a host build fails")
+    parser.add_argument(
+        "--eval-only",
+        action="store_true",
+        help="Evaluate derivations and assembly inputs instead of realizing full closures",
+    )
     args = parser.parse_args(argv)
 
     repo_dir = Path(args.repo).resolve()
@@ -282,22 +363,24 @@ def main(argv=None):
             checkout_worktree(repo_dir, args.base, base_dir)
             checkout_worktree(repo_dir, args.head, head_dir)
             try:
+                inspect_host = eval_host if args.eval_only else build_host
+                verb = "Evaluating" if args.eval_only else "Building"
                 for host in hosts:
-                    print(f"[{host}] Building {args.base}...", file=sys.stderr, flush=True)
+                    print(f"[{host}] {verb} {args.base}...", file=sys.stderr, flush=True)
                     try:
-                        old_build = build_host(base_dir, host)
+                        old_build = inspect_host(base_dir, host)
                     except RuntimeError as exc:
                         any_failed = True
                         host_diffs.append(failed_host(host, args.base, str(exc)))
-                        print(f"[{host}] Build failed on {args.base}", file=sys.stderr, flush=True)
+                        print(f"[{host}] {verb} failed on {args.base}", file=sys.stderr, flush=True)
                         continue
-                    print(f"[{host}] Building {args.head}...", file=sys.stderr, flush=True)
+                    print(f"[{host}] {verb} {args.head}...", file=sys.stderr, flush=True)
                     try:
-                        new_build = build_host(head_dir, host)
+                        new_build = inspect_host(head_dir, host)
                     except RuntimeError as exc:
                         any_failed = True
                         host_diffs.append(failed_host(host, args.head, str(exc)))
-                        print(f"[{host}] Build failed on {args.head}", file=sys.stderr, flush=True)
+                        print(f"[{host}] {verb} failed on {args.head}", file=sys.stderr, flush=True)
                         continue
                     diff = diff_host(host, old_build, new_build, closure_diff)
                     host_diffs.append(diff)

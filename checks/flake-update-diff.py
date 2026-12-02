@@ -92,5 +92,52 @@ class FlakeUpdateDiffTests(unittest.TestCase):
             self.assertIn("timed out", combined[0].lines[0])
             self.assertEqual(combined[1].status, "unchanged")
 
+    def test_collect_eval_closure_walks_assembly_drvs_both_schemas(self):
+        sys_drv = store_path("nixos-system-emerald-26.05.drv", "a")
+        path_drv = store_path("system-path.drv", "b")
+        curl_drv = store_path("curl-8.11.0.drv", "c")
+        gcc_drv = store_path("gcc-14.2.0.drv", "d")
+
+        # Newer nix derivation show schema (nested derivations + inputs.drvs + relative names)
+        new_graph = {
+            sys_drv: {
+                "outputs": {"out": {"path": sys_drv.removeprefix("/nix/store/").removesuffix(".drv")}},
+                "inputs": {"drvs": {path_drv.removeprefix("/nix/store/"): {"outputs": ["out"]}}},
+            },
+            path_drv: {
+                "outputs": {"out": {"path": path_drv.removeprefix("/nix/store/").removesuffix(".drv")}},
+                "inputs": {"drvs": {curl_drv.removeprefix("/nix/store/"): {"outputs": ["out"]}}},
+            },
+            # curl_drv should NOT be walked into gcc_drv
+            curl_drv: {
+                "outputs": {"out": {"path": curl_drv.removeprefix("/nix/store/").removesuffix(".drv")}},
+                "inputs": {"drvs": {gcc_drv.removeprefix("/nix/store/"): {"outputs": ["out"]}}},
+            },
+        }
+        seen_batches = []
+
+        def show_new(batch):
+            seen_batches.append(list(batch))
+            return {"version": 4, "derivations": {k: new_graph[k] for k in batch}}
+
+        res_new = mod["collect_eval_closure"](sys_drv, show_new)
+        self.assertIn(store_path("curl-8.11.0", "c"), res_new)
+        self.assertNotIn(store_path("gcc-14.2.0", "d"), res_new)
+        self.assertNotIn(curl_drv, [d for b in seen_batches for d in b])
+
+        # Legacy nix derivation show schema (top-level map + inputDrvs)
+        old_graph = {
+            sys_drv: {
+                "outputs": {"out": {"path": sys_drv.removesuffix(".drv")}},
+                "inputDrvs": {path_drv: ["out"]},
+            },
+            path_drv: {
+                "outputs": {"out": {"path": path_drv.removesuffix(".drv")}},
+                "inputDrvs": {curl_drv: ["out"]},
+            },
+        }
+        res_old = mod["collect_eval_closure"](sys_drv, lambda batch: {k: old_graph[k] for k in batch})
+        self.assertEqual(res_old, res_new)
+
 
 unittest.main()
