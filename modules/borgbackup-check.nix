@@ -25,6 +25,8 @@
     in
     {
       checks.borgbackup-restore =
+        assert lib.assertMsg (lib.elem "backup" config.homelab.hosts.elitedesk.roles) "elitedesk: missing explicit backup role";
+        assert lib.assertMsg (lib.elem "backup" config.homelab.hosts.router.roles) "router: missing explicit backup role";
         assert lib.assertMsg (hasBackupWiring elitedesk) "elitedesk: borgbackup job or clan.core.state wiring missing";
         assert lib.assertMsg (hasBackupWiring router) "router: borgbackup job or clan.core.state wiring missing";
         assert elitedesk.services.borgbackup.jobs.emerald.repo == "borg@emerald.${config.homelab.domain}:.";

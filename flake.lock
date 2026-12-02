@@ -2,26 +2,6 @@
   "nodes": {
     "agenix": {
       "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1792507013,
-        "narHash": "sha256-8tKjSQajD3mUND1GaAuaWTcuyUpgcGsh5V+l4ibzC7U=",
-        "owner": "ryantm",
-        "repo": "agenix",
-        "rev": "5e5b88a0c8e56f291a108c2fe9934054d9745b2e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ryantm",
-        "repo": "agenix",
-        "type": "github"
-      }
-    },
-    "agenix_2": {
-      "inputs": {
         "darwin": "darwin",
         "home-manager": "home-manager_2",
         "nixpkgs": "nixpkgs_6",
@@ -1163,7 +1143,7 @@
     },
     "nix-attic-infra": {
       "inputs": {
-        "agenix": "agenix_2",
+        "agenix": "agenix",
         "attic": "attic",
         "attic-observatory": "attic-observatory",
         "flake-utils": "flake-utils_5",
@@ -1951,7 +1931,6 @@
     },
     "root": {
       "inputs": {
-        "agenix": "agenix",
         "agent-roundtable": "agent-roundtable",
         "buildbot-nix": "buildbot-nix",
         "clan-core": "clan-core",
