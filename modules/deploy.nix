@@ -18,6 +18,16 @@ let
       alias = host.sshHostKeyAlias;
     }) deployableHosts
   );
+  # VRRP router pair members for `fleet-deploy --pair` (nch-sny.54).
+  vrrpPairHosts = builtins.toJSON (
+    lib.mapAttrs
+      (name: host: {
+        inherit name;
+        target = "${host.sshUser}@${host.deployTarget}";
+        alias = host.sshHostKeyAlias;
+      })
+      (lib.filterAttrs (_: host: host.router != null && host.router.mode == "vrrp") deployableHosts)
+  );
   backendCases = lib.concatStringsSep "\n" (
     lib.mapAttrsToList (name: host: ''
       ${lib.escapeShellArg name})
@@ -44,6 +54,9 @@ in
       deployHealth = pkgs.writeScriptBin "deploy-health" (
         "#!${lib.getExe pkgs.python3}\n" + builtins.readFile ../scripts/deploy-health.py
       );
+      haRollout = pkgs.writeScriptBin "ha-rollout" (
+        "#!${lib.getExe pkgs.python3}\n" + builtins.readFile ../scripts/ha-rollout.py
+      );
     in
     {
       # GOTCHA: not `deploy`: `.#deploy` would then resolve to this package
@@ -55,13 +68,23 @@ in
         runtimeInputs = [
           closureDiff
           deployHealth
+          haRollout
           pkgs.coreutils
         ];
         text = ''
           usage() {
             printf 'Usage: fleet-deploy [--dry-run | --diff | --no-check] <host>\n' >&2
+            printf '       fleet-deploy --pair [--dry-run] [--hold-minutes N] [--no-handback] [--no-v6-probe]\n' >&2
             exit 2
           }
+
+          if [[ "''${1:-}" == "--pair" ]]; then
+            shift
+            HA_ROLLOUT_HOSTS=${lib.escapeShellArg vrrpPairHosts} \
+              HA_ROLLOUT_DEPLOY="$0" \
+              HA_ROLLOUT_CURL="''${HA_ROLLOUT_CURL:-${lib.getExe pkgs.curl}}" \
+              exec ha-rollout "$@"
+          fi
 
           dry_run=false
           diff=false
@@ -176,6 +199,12 @@ in
 
       checks.deploy-health = pkgs.runCommand "deploy-health" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         python3 ${../checks/deploy-health.py} ${../scripts/deploy-health.py} \
+          ${lib.getExe config.packages.fleet-deploy}
+        touch $out
+      '';
+
+      checks.ha-rollout = pkgs.runCommand "ha-rollout" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        python3 ${../checks/ha-rollout.py} ${../scripts/ha-rollout.py} \
           ${lib.getExe config.packages.fleet-deploy}
         touch $out
       '';
