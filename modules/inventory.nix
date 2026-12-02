@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
@@ -351,16 +350,5 @@ in
     ) (
       import ../inventory/hosts.nix
     );
-    perSystem =
-      { pkgs, ... }:
-      {
-        checks.inventory-matches-unified = import ../inventory/check.nix {
-          inherit lib pkgs;
-          inherit (config.homelab) hosts;
-          inherit (config.homelab) networks;
-          domain = config.homelab.domain;
-          unified = inputs.unified.outPath;
-        };
-      };
   };
 }

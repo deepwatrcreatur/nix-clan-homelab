@@ -10,12 +10,6 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
 
-    # WHY: compare inventory with unified during migration by importing its data files.
-    unified = {
-      url = "github:deepwatrcreatur/unified-nix-configuration";
-      flake = false;
-    };
-
     # WHY: self-hosted Nix CI on emerald (ADR 0002, nch-ktp).
     buildbot-nix = {
       url = "github:nix-community/buildbot-nix/12bdcf45ae7d0366dda54bf3eed6378edf8d919a";

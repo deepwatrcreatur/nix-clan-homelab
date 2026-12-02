@@ -34,12 +34,12 @@ in
         pkgs.runCommand "homelab-flake-inputs-check"
           {
             nixpkgsSource = inputs.nixpkgs.outPath;
-            rawInput = inputs.unified.outPath;
+            clanCoreSource = inputs.clan-core.outPath;
             transitiveInput = inputs.deploy-rs.inputs.utils.outPath;
             retained = config.packages.flake-inputs;
           }
           ''
-            for source in "$nixpkgsSource" "$rawInput" "$transitiveInput"; do
+            for source in "$nixpkgsSource" "$clanCoreSource" "$transitiveInput"; do
               test "$(readlink "$retained/''${source##*/}")" = "$source"
             done
             touch "$out"
