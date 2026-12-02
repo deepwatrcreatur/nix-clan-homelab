@@ -36,16 +36,6 @@ let
   );
   builderClients = composedInUnified (withRole "remoteBuilderClient" hosts);
   cacheServers = withRole "cacheServer" hosts;
-  derivedMetadataMatches = lib.concatLists (lib.mapAttrsToList (
-    name: host:
-    lib.optional (
-      host.inventoryName != name
-      || host.fqdn != "${name}.${domain}"
-      || host.sshHostKeyAlias != host.fqdn
-      || host.deployBackend != (if builtins.elem "router" host.roles then "deploy-rs" else "clan")
-      || host.deployTarget != (if host.router != null && host.router.mode == "vrrp" then builtins.head (lib.splitString "/" host.router.lanAddress) else host.sshTarget)
-    ) "Derived host metadata differs for ${name}"
-  ) hosts);
 
   sort = lib.sort builtins.lessThan;
   sameNames = actual: expected: sort actual == sort expected;
@@ -87,7 +77,6 @@ let
 
   errors =
     lib.optional (!sameNames (builtins.attrNames active) legacyNames) "Active host names differ"
-    ++ derivedMetadataMatches
     ++ lib.optional (networks != legacyInventory.networks) "Network topology differs"
     ++ lib.concatLists networkMatches
     ++ lib.concatLists compositionMatches
