@@ -1306,7 +1306,6 @@
         "qmd": "qmd",
         "strata": "strata",
         "tesla-inference-flake": "tesla-inference-flake",
-        "unified": "unified",
         "zellij-vivid-rounded": "zellij-vivid-rounded",
         "zen-browser": "zen-browser"
       },
@@ -3464,22 +3463,6 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "type": "github"
-      }
-    },
-    "unified": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795697128,
-        "narHash": "sha256-8Toh3R0hOiffrC0TU33kcCI7Yn0W/uM6jVVEbr4Id7c=",
-        "owner": "deepwatrcreatur",
-        "repo": "unified-nix-configuration",
-        "rev": "cf5111517ef54d9661142a5f7611e991ae4075de",
-        "type": "github"
-      },
-      "original": {
-        "owner": "deepwatrcreatur",
-        "repo": "unified-nix-configuration",
         "type": "github"
       }
     },

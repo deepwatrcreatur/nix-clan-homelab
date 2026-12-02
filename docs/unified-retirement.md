@@ -9,13 +9,13 @@ Tracks every remaining dependency on `inputs.unified` and `inputs.unified-pve` i
 | Runtime module | `modules/_nixos/router-primary-edge.nix` | `modules/_nixos/iventoy.nix` + `modules/_packages/iventoy-free.nix` | **Done** — ported locally from `inputs.unified`. |
 | Runtime script | `modules/aspects/user-workstation-developer.nix` & `modules/beads-check.nix` | `scripts/beads-queue.sh` | **Done** — vendored locally from `inputs.unified`. |
 | Proxmox HM profile | `modules/aspects/proxmox-root-home.nix` | Native `proxmox-root-home.nix` + `modules/_packages/proxmenux.nix` | **Done** — replaced with native Home Manager aspect and dropped `inputs.unified-pve`, `inputs.fnox-pve`, and `inputs.ssh-keys-manager` from `flake.nix`. |
-| Parity check | `modules/inventory.nix:362` → `inventory/check.nix` | `checks.inventory-matches-unified` | **Kill condition:** Delete `inventory/check.nix` and `checks.inventory-matches-unified` once zero active NixOS hosts remain with `status == "unified"` in `inventory/hosts.nix`. Do not add new ad-hoc translation tables (`doorbellNames`, `retiredHere`) beyond existing transitional exceptions. |
-| Parity check | `modules/flake-inputs.nix:37` | `inputs.unified.outPath` input parity check | **Kill condition:** Delete alongside `inventory/check.nix` when `inputs.unified` is removed from `flake.nix`. |
+| Parity check | `modules/inventory.nix` → `inventory/check.nix` | `checks.inventory-matches-unified` | **Done** — deleted `inventory/check.nix` and `checks.inventory-matches-unified` now that zero active NixOS hosts remain with `status == "unified"`. |
+| Parity check | `modules/flake-inputs.nix` | `inputs.unified.outPath` input parity check | **Done** — removed `inputs.unified` reference from `modules/flake-inputs.nix` and dropped `inputs.unified` from `flake.nix`, `flake.lock`, and `nix-ci-worker/flake.lock`. |
 
 ## Final Retirement Checklist
 
-When the last host in `inventory/hosts.nix` leaves `status == "unified"`:
-1. Confirm all 3 runtime dependencies above (`iventoy.nix`, `beads-queue.sh`, `proxmox-root-home.nix`) are replaced locally.
-2. Delete `inventory/check.nix`, `checks.inventory-matches-unified`, and `modules/flake-inputs.nix`'s `unified` comparison.
-3. Remove `inputs.unified`, `inputs.unified-pve`, and transitional `agenix` / `cacheAliases` compatibility scaffolding from `flake.nix` and `modules/inventory.nix`.
-4. Run `nix flake check` and verify zero references to `inputs.unified` remain.
+All `inputs.unified` and `inputs.unified-pve` dependencies have been removed from `nix-clan-homelab`:
+1. All 3 runtime dependencies (`iventoy.nix`, `beads-queue.sh`, `proxmox-root-home.nix`) replaced locally.
+2. `inventory/check.nix`, `checks.inventory-matches-unified`, and `modules/flake-inputs.nix`'s `unified` comparison deleted.
+3. `inputs.unified`, `inputs.unified-pve`, `inputs.fnox-pve`, and `inputs.ssh-keys-manager` removed from `flake.nix`, `flake.lock`, and `nix-ci-worker/flake.lock`.
+4. Remaining optional cleanup: drop transitional `inputs.agenix` once `clan-spike`'s `nch-sny.3` coexistence check is retired.
