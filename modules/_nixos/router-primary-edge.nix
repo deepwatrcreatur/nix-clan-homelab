@@ -91,11 +91,22 @@ let
     "${fqdn "prometheus"}".extraConfig = restricted "reverse_proxy 127.0.0.1:9090";
     "${fqdn "evebox"}".extraConfig = restricted "reverse_proxy 127.0.0.1:5636";
     "${fqdn "synology"}".extraConfig = restricted (insecureHttps "${hosts.synology-dsm.addresses.ip}:5001");
-    # WHY: Keep pve-strix.* pointing at 10.10.11.57 for direct SSH/host access;
-    # expose the Proxmox web UI over HTTPS via Caddy (LAN/Tailscale-only).
+    # WHY: Keep pve-rog.* and pve-strix.* pointing at their host IPs for direct SSH access;
+    # expose their Proxmox web UIs over HTTPS via Caddy (LAN/Tailscale-only).
+    "${fqdn "proxmox"}".extraConfig = restricted (insecureHttps "${hosts.pve-rog.addresses.ip}:8006");
     "${fqdn "pve-strix-ui"}".extraConfig = restricted (insecureHttps "${hosts.pve-strix.addresses.ip}:8006");
-    # WHY: Buildbot UI on emerald handles its own Authentik OIDC; keep LAN/Tailscale-only (ADR 0002).
-    "${fqdn "ci"}".extraConfig = restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80";
+    # WHY: Allow GitHub App webhook deliveries (HMAC-SHA256 verified by Buildbot) while
+    # keeping the Buildbot UI and API strictly LAN/Tailscale-only (Authentik OIDC).
+    "${fqdn "ci"}".extraConfig = ''
+      @githubWebhook {
+        method POST
+        path /change_hook/github
+      }
+      handle @githubWebhook {
+        reverse_proxy ${hosts.emerald.addresses.ip}:80
+      }
+      ${restricted "reverse_proxy ${hosts.emerald.addresses.ip}:80"}
+    '';
     # WHY: Redirect buildbot.* to canonical ci.* so Buildbot's buildbotURL and OIDC redirect_uri always match.
     "${fqdn "buildbot"}".extraConfig = restricted "redir https://${fqdn "ci"}{uri} permanent";
   };

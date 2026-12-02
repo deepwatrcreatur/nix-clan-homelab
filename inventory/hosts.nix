@@ -142,9 +142,6 @@
     description = "Nix binary cache server on baremetal (MSI Tomahawk)";
     dhcpReservation = { macAddress = "34:5a:60:01:5e:f8"; scope = "LAN"; };
     migrated = true;
-    # WHY: emerald's NixCI safe worker lives in the isolated ./nix-ci-worker
-    # sub-flake so root flake checks stay free of the private NorfairKing/nix-ci input.
-    deployFlake = "nix-ci-worker";
     roles = [
       "cacheServer"
       "desktop"

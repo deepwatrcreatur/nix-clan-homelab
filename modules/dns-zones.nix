@@ -77,6 +77,7 @@ in
         "evebox"
         "netdata"
         "prometheus"
+        "proxmox"
         "pve-strix-ui"
         "standby-grafana"
         "synology"

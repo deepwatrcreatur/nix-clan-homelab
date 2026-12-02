@@ -258,7 +258,7 @@ in
       checks.deploy-dispatch =
         assert routerBackend == "deploy-rs";
         assert workstationBackend == "clan";
-        assert emeraldDeployFlake == "nix-ci-worker";
+        assert emeraldDeployFlake == null;
         pkgs.runCommand "deploy-dispatch" { nativeBuildInputs = [ pkgs.python3 ]; } ''
           python3 - ${lib.getExe config.packages.fleet-deploy} \
             ${pkgs.writeText "expected-dispatch.json" expectedDispatch} \
