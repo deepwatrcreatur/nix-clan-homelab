@@ -78,7 +78,7 @@
           beadsRust
           (pkgs.callPackage ../_packages/beads-queue.nix {
             beads-rust = beadsRust;
-            script = inputs.unified + "/pkgs/beads-queue.sh";
+            script = ../../scripts/beads-queue.sh;
           })
         ]
         ++ lib.optional config.programs.orca-ide.enable (pkgs.callPackage ../_packages/orca-ide.nix { })

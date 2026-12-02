@@ -1,11 +1,11 @@
-{ inputs, ... }:
+{ ... }:
 {
   perSystem =
     { config, pkgs, ... }:
     {
       packages.beads-q = pkgs.callPackage ./_packages/beads-queue.nix {
         beads-rust = pkgs.callPackage ./_packages/beads-rust.nix { };
-        script = inputs.unified + "/pkgs/beads-queue.sh";
+        script = ../scripts/beads-queue.sh;
       };
 
       # INVARIANT: the beads queue lives on the beads-queue branch, written only
