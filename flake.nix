@@ -173,8 +173,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # UPSTREAM: leaf after 2026-12-03 uses wasmtime 50, which needs
+    # rustc 1.97; nixpkgs has 1.95. Unpin once nixpkgs ships rustc >= 1.97.
     leaf = {
-      url = "github:DeepanshuMishraa/leaf";
+      url = "github:DeepanshuMishraa/leaf/493b73884ad72851c74417a9ca84fadb2b6aa683";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
