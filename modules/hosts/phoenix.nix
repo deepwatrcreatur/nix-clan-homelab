@@ -22,6 +22,7 @@
       mega-vpn-client
       workstation-herdr-mobile
       orca-ide
+      oxidezap
       t3code
     ];
 

@@ -96,6 +96,13 @@ Found during the 2026-11-25 review, before any local code was written:
 - **Lock updates.** `update-flake-lock` and buildbot-nix schedules exist.
   `nch-a9a.4` uses one of them.
 
+## Fleet utilities and desktop apps
+
+The shared NixOS utilities include `witr` for tracing what started a process
+or opened a port, including on container hosts. Emerald and Phoenix include
+the Oxidezap desktop client. Its package pins a specific upstream Linux
+nightly AppImage by release asset ID and SHA-256.
+
 ## Rules that follow
 
 - Before writing a module, a script or a check, look in clan-core,
