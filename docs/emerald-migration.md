@@ -115,7 +115,7 @@ Developer tooling uses `dmux-flake`, `fnox`, `herdr`, `hunk`,
 `nix-markit`, `nix-rtk`, `qmd` and `leaf`. Desktop integration uses
 `plasma-manager` and the existing `nix-linuxbrew` and `zen-browser` pins.
 
-The updated `leaf` input appears as `leaf-reader` in the package inventory.
+The `leaf` input is pinned to a revision that builds with the fleet's Rust toolchain.
 The Emerald parity check no longer reports `fnox-check` as an extra package.
 
 Worktrunk and beads-rust come from unified's release-binary package
