@@ -60,29 +60,30 @@ These three legacy files are outside the required import.
 On activation, the workstation aspect seeds missing Atuin, Bitwarden,
 Gemini OAuth and rclone state as owner-only files. Existing application
 state takes precedence, including changes made after the first activation.
-The Claude and Gemini wrappers read Clan files for their API keys when the
-aspect is enabled. The remaining API keys are available as user-owned
-files under `WORKSTATION_CREDENTIALS_DIRECTORY`. The generated fnox
-defaults use a separate file so an existing writable config stays in place.
+All workstation API keys are provisioned as user-owned files under
+`WORKSTATION_CREDENTIALS_DIRECTORY` and seeded into the fnox store; the
+`claude-fnox` and `gemini-fnox` wrappers read `ANTHROPIC_API_KEY` and
+`GEMINI_API_KEY` from fnox rather than reading credential files directly.
+The generated fnox defaults use a separate file so an existing writable
+config stays in place.
 
 The fnox store uses the workstation account's `~/.ssh/id_ed25519` key as its
 age identity. Home Manager derives the matching recipient at activation, so
 each workstation has its own decrypting identity. It seeds the nine declared
 API keys (including `DEEPSEEK_API_KEY` and `OPENAI_API_KEY` from upstream
-`fnox-flake` defaults) from `WORKSTATION_CREDENTIALS_DIRECTORY` first, then
-falls back to the matching Unified file under
-`~/.local/share/agenix-user-secrets` while a host is still awaiting its
-workstation-secret migration. Changed source files refresh the encrypted fnox
-value on the next activation. `fnox-check` reports missing or differing values
-by secret name only; it never prints a value or hash. The generated config is
-exposed as `FNOX_CONFIG`; callers using fnox 1.19.0 must pass it explicitly
-with `fnox -c "$FNOX_CONFIG" ...` (including `fnox exec` launchers).
+`fnox-flake` defaults) from `WORKSTATION_CREDENTIALS_DIRECTORY` (with no
+unified-only `~/.local/share/agenix-user-secrets` fallback). Changed source
+files refresh the encrypted fnox value on the next activation. `fnox-check`
+reports missing or differing values by secret name only; it never prints a
+value or hash. The generated config is exposed as `FNOX_CONFIG`; callers
+using fnox 1.19.0 must pass it explicitly with `fnox -c "$FNOX_CONFIG" ...`
+(including `fnox exec` launchers).
 
 The workstation developer aspect enables `git-credential-fnox` for GitHub
 HTTPS. Git reads `GITHUB_TOKEN` directly from fnox; the helper is configured
-only on homes that include this aspect and seed the token. A live GitHub push
-without the token-file fallback is verified separately during the coordinated
-host migration.
+only on homes that include this aspect and seed the token. Live HTTPS push
+authentication without any token-file fallback was verified on `emerald`
+(`nch-a67.3`).
 
 ### cache/builder notes
 
