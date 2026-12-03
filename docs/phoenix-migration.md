@@ -85,7 +85,7 @@ existing workstation aspect. The remaining recorded differences are:
 | Area | Missing from candidate | Extra in candidate |
 |---|---|---|
 | Files | — | `.config/fnox/clan-defaults.toml`, `.config/git/github-token` |
-| Packages | — | `git-ssh-doctor`, `vivaldi` |
+| Packages | `goose-cli` | `git-ssh-doctor`, `vivaldi` |
 | Enabled programs | `ssh-known-hosts-manager` | — |
 
 These remaining differences are understood. The fnox defaults file and
@@ -96,6 +96,10 @@ for the user but moves from Unified's system package set to the candidate's
 Home Manager package set. Unified's SSH known-host manager is replaced by
 `modules/_hm/emerald-shell/ssh.nix`, which generates the managed known-hosts
 file from the homelab inventory and the pinned legacy or Clan host keys.
+
+Goose CLI is omitted from the shared coding-agent package set because it is
+not currently used, and its local Cargo build and test phase took over an hour.
+It can be added back when needed.
 
 Regenerate the Unified reference only after reviewing an intentional profile
 change. The command writes the sorted Unified inventory to

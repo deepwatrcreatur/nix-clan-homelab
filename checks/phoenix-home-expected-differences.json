@@ -6,7 +6,9 @@
     ]
   },
   "packages": {
-    "missing": [],
+    "missing": [
+      "goose-cli"
+    ],
     "extra": [
       "fnox-check",
       "git-credential-fnox",

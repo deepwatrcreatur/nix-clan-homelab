@@ -178,6 +178,10 @@ any existing writable fnox config belong to `nch-sny.37.6`. The Home
 Manager Nix config enables flakes and Nix commands, while system cache
 settings and credentials use the Clan NixOS aspects.
 
+Goose CLI is omitted from the shared coding-agent package set because it is
+not currently used, and its local Cargo build and test phase took over an hour.
+It can be added back when needed.
+
 The `user-workstation-desktop` aspect starts with Ghostty and its user unit,
 Zed, Fastfetch, Firefox, Chrome, Vivaldi, and Flameshot. Firefox keeps
 `~/.mozilla/firefox` as its profile path. The Emerald reference has no
