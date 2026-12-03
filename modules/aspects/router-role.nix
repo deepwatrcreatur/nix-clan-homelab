@@ -15,30 +15,21 @@ let
     _: host: host.migrated && !host.archived && host.router != null && host.router.mode == "vrrp"
   ) fleet.hosts;
   standbySafe =
-    name: host:
+    cfg: node:
     let
-      cfg = config.flake.nixosConfigurations.${name}.config;
       wan = cfg.systemd.network.networks."10-router-wan-primary";
-      device = host.router.devices.wan.name;
+      device = node.devices.wan.name;
       services = cfg.services;
     in
-    wan.matchConfig.Name == device
-    && wan.linkConfig.ActivationPolicy == "always-down"
-    && (wan.networkConfig.DHCP or "no") == "no"
-    && !(wan.networkConfig.IPv6AcceptRA or false)
-    && !cfg.networking.useDHCP
+    # WHY: upstream services.router-standby forces the WAN down and fails
+    # evaluation for Kea, DHCP, DDNS, UPnP, mDNS, router-ha, RAs, DHCP
+    # servers and prefix delegation; these are the homelab's own rules.
+    services.router-standby.enable
+    && services.router-standby.wanNetworks == [ "10-router-wan-primary" ]
+    && wan.matchConfig.Name == device
     && !(cfg.networking.interfaces.${device}.useDHCP or false)
-    && !services.router-dhcp.enable
-    && !services.router-kea.enable
-    && !services.kea.dhcp4.enable
-    && !services.kea.dhcp6.enable
-    && !services.kea.dhcp-ddns.enable
-    && !services.router-ddns.enable
-    && !services.router-upnp.enable
-    && !services.router-mdns.enable
     && !services.router-tailscale.enable
     && !services.tailscale.enable
-    && !services.router-ha.enable
     # INVARIANT: a standby must hold both replicated zones to answer local names.
     # INVARIANT: standbys take part in VRRP-driven zone ownership.
     && services.router-technitium.zoneReplication.ha.enable
@@ -46,13 +37,7 @@ let
     && lib.all (zone: lib.elem zone (map (z: z.name) services.router-technitium.zoneReplication.secondary.zones)) [
       fleet.domain
       "10.10.in-addr.arpa"
-    ]
-    && lib.all (
-      network:
-      !(network.networkConfig.IPv6SendRA or false)
-      && !(network.networkConfig.DHCPPrefixDelegation or false)
-      && !(network.networkConfig.DHCPServer or false)
-    ) (lib.attrValues cfg.systemd.network.networks);
+    ];
   /**
     Prometheus rule groups for router NICs: carrier loss, flapping and a NIC
     that vanished from the kernel. Exact device matchers, one rule per device.
@@ -159,6 +144,7 @@ in
             router-mdns
             router-upnp
             router-ha
+            router-standby
             router-network-security
             router-pangolin
             router-alerting
@@ -235,10 +221,8 @@ in
           anyInterface = false;
         };
         systemd.network.networks = {
-          # INVARIANT: the modem can hand its single DHCP lease to the standby
-          # if the standby starts a client. Keep networkd enforcing link-down.
+          # The standby's WAN is held down by services.router-standby below.
           "10-router-wan-primary" = lib.mkMerge [
-            { linkConfig.ActivationPolicy = lib.mkIf (!primary) "always-down"; }
             # WHY: the modem binds its single lease and the /56 to the old
             # router's MAC, DHCP client ID and DUID/IAID; present all of them.
             (lib.mkIf (primary && router.takeover != null) {
@@ -356,8 +340,11 @@ in
               # gateway and DNS for the whole outage.
               healthCheck.enable = paired;
             };
-            # WHY: docs/router-vrrp.md#ownership; boot is disabled below.
-            singleActiveUnits = [
+            # WHY: docs/router-vrrp.md#ownership. Pangolin needs the WAN and its
+            # state is on the preferred member; two Avahi reflectors on one LAN
+            # would reflect each other's traffic. Upstream also removes them
+            # from boot.
+            masterOnlyUnits = [
               "avahi-daemon.socket"
               "avahi-daemon.service"
             ]
@@ -557,6 +544,11 @@ in
           # WHY: Pangolin's database and gerbil's WireGuard key live on one
           # node, so under VRRP only the preferred member runs them, and only
           # while MASTER (docs/router-vrrp.md#ownership).
+          # INVARIANT: the modem can hand its single DHCP lease to the standby
+          # if the standby starts a client; upstream holds the WAN down and
+          # refuses Kea, DHCP, DDNS, UPnP, mDNS, router-ha and RAs here.
+          # Promotion (the `primary` specialisation) sets `promoted`.
+          router-standby.enable = !primary;
           router-pangolin = {
             enable = full && (!vrrp || preferred);
             openFirewall = full && (!vrrp || preferred);
@@ -679,28 +671,25 @@ in
         # attribute under systemd.services.<unit> creates a bare unit file,
         # and switching a member without Pangolin then failed with "bad unit
         # file setting".
+        # WHY: gerbil's Upholds= would restart Pangolin on a BACKUP;
+        # masterOnlyUnits handles boot, not links between units.
         systemd.services.gerbil = lib.mkIf config.services.router-pangolin.enable {
           serviceConfig.Upholds = lib.mkForce [ ];
-          wantedBy = lib.mkIf vrrp (lib.mkForce [ ]);
-        };
-        systemd.services.pangolin = lib.mkIf (config.services.router-pangolin.enable && vrrp) {
-          wantedBy = lib.mkForce [ ];
         };
 
-        # SECURITY: the abort fence (docs/router-vrrp.md#abort). A fenced
-        # member must not elect itself after a reboot next to a static
-        # primary that sends no VRRP; keepalived stays off until the marker
-        # is removed.
-        systemd.services.keepalived.unitConfig.ConditionPathExists = lib.mkIf vrrp "!/var/lib/router-failover/demoted";
+        # SECURITY: the abort fence is upstream's (`routerctl ha fence`,
+        # docs/router-vrrp.md#abort). Move a marker from before it over, so
+        # a member fenced the old way stays fenced across this switch.
+        system.activationScripts.router-fence-migrate = lib.mkIf vrrp {
+          deps = [ ];
+          text = ''
+            if [ -e /var/lib/router-failover/demoted ]; then
+              mkdir -p /var/lib/router-ha
+              mv /var/lib/router-failover/demoted /var/lib/router-ha/fenced
+            fi
+          '';
+        };
 
-        # WHY: units without an upstream ownership option run on the VRRP
-        # MASTER only: Pangolin needs the WAN and its state is on the
-        # preferred member; two Avahi reflectors on one LAN would reflect
-        # each other's traffic.
-        # GOTCHA: router-ha starts and stops these (singleActiveUnits, in
-        # services.router-ha above) but leaves boot to us.
-        systemd.services.avahi-daemon.wantedBy = lib.mkIf vrrp (lib.mkForce [ ]);
-        systemd.sockets.avahi-daemon.wantedBy = lib.mkIf vrrp (lib.mkForce [ ]);
         systemd.services.traefik.enable = false;
 
         # WHY: docs/router-election.md#router-nic-alerts (nch-sny.31).
@@ -1017,8 +1006,9 @@ in
               "Pangolin only on the preferred member, while MASTER" =
                 if preferred then owned "pangolin.service" && owned "gerbil.service" && cfg.systemd.services.pangolin.wantedBy == [ ]
                 else !cfg.services.router-pangolin.enable && !(cfg.systemd.services ? pangolin) && !(cfg.systemd.services ? gerbil);
-              "keepalived fenced by the demoted marker" =
-                (cfg.systemd.services.keepalived.unitConfig.ConditionPathExists or null) == "!/var/lib/router-failover/demoted";
+              "keepalived fenced by the upstream marker, an old marker migrated" =
+                lib.elem "!/var/lib/router-ha/fenced" (lib.toList (cfg.systemd.services.keepalived.unitConfig.ConditionPathExists or [ ]))
+                && lib.hasInfix "/var/lib/router-failover/demoted" cfg.system.activationScripts.router-fence-migrate.text;
               "VRRP password var declared" = cfg.clan.core.vars.generators ? router-vrrp-password;
               "buildbot alias permanently redirects to canonical ci with URI and LAN/Tailscale restriction" =
                 let
@@ -1065,13 +1055,40 @@ in
       assert lib.all (label: okVrrp label variants.${label}) (lib.attrNames variants);
       pkgs.runCommand "router-vrrp" { } "touch $out";
 
+    # WHY: no router runs as a standby today, so evaluate every router as
+    # one (and its `primary` specialisation, through the toplevel) to keep
+    # the manual-failover path building and upstream's guards satisfied.
     checks.router-standby =
+      let
+        asStandby =
+          name:
+          let
+            base = config.flake.nixosConfigurations.${name};
+            node = base.config.routerRole.node // { mode = "standby"; };
+          in
+          {
+            inherit node;
+            config = (base.extendModules {
+              modules = [
+                {
+                  routerRole.node = node;
+                  routerRole.vrrpMembers = { };
+                }
+              ];
+            }).config;
+          };
+        routers = lib.attrNames (standbyHosts // vrrpHosts);
+      in
       assert lib.all (
         name:
-        lib.assertMsg (standbySafe name
-          standbyHosts.${name}
-        ) "${name}: standby WAN or an exclusive router service can activate, or zone replication is missing."
-      ) (lib.attrNames standbyHosts);
+        let
+          v = asStandby name;
+        in
+        builtins.seq v.config.system.build.toplevel.drvPath (
+          lib.assertMsg (standbySafe v.config v.node)
+            "${name} as standby: a standby WAN or an exclusive router service can activate, or zone replication is missing."
+        )
+      ) routers;
       pkgs.runCommand "router-standby" { } "touch $out";
   };
 }
