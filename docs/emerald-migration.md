@@ -115,6 +115,9 @@ Developer tooling uses `dmux-flake`, `fnox`, `herdr`, `hunk`,
 `nix-markit`, `nix-rtk`, `qmd` and `leaf`. Desktop integration uses
 `plasma-manager` and the existing `nix-linuxbrew` and `zen-browser` pins.
 
+The updated `leaf` input appears as `leaf-reader` in the package inventory.
+The Emerald parity check no longer reports `fnox-check` as an extra package.
+
 Worktrunk and beads-rust come from unified's release-binary package
 definitions. WhiteSur is wired into Phoenix, and Iodyne is absent from
 Emerald's evaluated home inventory. Each of those choices follows the

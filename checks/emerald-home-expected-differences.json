@@ -9,13 +9,14 @@
   "packages": {
     "extra": [
       "beads-q",
-      "fnox-check",
       "git-credential-fnox",
-      "git-ssh-doctor"
+      "git-ssh-doctor",
+      "leaf-reader"
     ],
     "missing": [
       "gnupg",
       "goose-cli",
+      "leaf",
       "sops"
     ]
   },
