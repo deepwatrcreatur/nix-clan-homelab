@@ -26,26 +26,9 @@ let
     OPENROUTER_API_KEY = "openrouter-api-key";
     Z_AI_API_KEY = "z-ai-api-key";
   };
-  seedSecretSources = lib.mapAttrs (
-    _: file:
-    (lib.optional (credentialsDirectory != null) "${credentialsDirectory}/${file}")
-    ++ [ "${config.home.homeDirectory}/.local/share/agenix-user-secrets/${file}" ]
-  ) seedFiles;
-  withCredential =
-    variable: name: spec:
-    if credentialsDirectory == null then
-      spec
-    else
-      spec
-      // {
-        secrets = [ ];
-        extraWrapperScript = ''
-          if [ -z "''${${variable}:-}" ]; then
-            ${variable}="$(cat -- ${lib.escapeShellArg "${credentialsDirectory}/${name}"})" || exit 1
-            export ${variable}
-          fi
-        '';
-      };
+  seedSecretSources = lib.optionalAttrs (credentialsDirectory != null) (
+    lib.mapAttrs (_: file: [ "${credentialsDirectory}/${file}" ]) seedFiles
+  );
 in
 {
   imports = [ fnox.homeManagerModules.default ];
@@ -63,8 +46,8 @@ in
     gitCredentialHelper.enable = true;
     inherit seedSecretSources;
     wrappedCommands = {
-      gemini-fnox = withCredential "GEMINI_API_KEY" "gemini-api-key" wrappedCommands.gemini-fnox;
-      claude-fnox = withCredential "ANTHROPIC_API_KEY" "anthropic-api-key" {
+      gemini-fnox = wrappedCommands.gemini-fnox;
+      claude-fnox = {
         command = agentPackages.claude-code;
         binaryName = "claude";
         secrets = [

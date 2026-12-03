@@ -107,15 +107,18 @@ in
             candidate.home-manager.users.deepwatrcreatur.home.sessionVariables.WORKSTATION_CREDENTIALS_DIRECTORY;
           expectedSources = [
             "${credentialDirectory}/github-token"
-            "${home.home.homeDirectory}/.local/share/agenix-user-secrets/github-token"
           ];
+          allSeedPaths = lib.concatLists (builtins.attrValues fnox.seedSecretSources);
         in
         if
           fnox.sshIdentity.enable
           && fnox.gitCredentialHelper.enable
           && fnox.seedSecretSources.GITHUB_TOKEN == expectedSources
+          && !(lib.any (lib.hasInfix "agenix-user-secrets") allSeedPaths)
           && builtins.hasAttr "GEMINI_API_KEY" fnox.secretDefinitions
           && builtins.hasAttr "ANTHROPIC_API_KEY" fnox.secretDefinitions
+          && fnox.wrappedCommands.claude-fnox.secrets != [ ]
+          && fnox.wrappedCommands.gemini-fnox.secrets != [ ]
           && !(builtins.hasAttr "credential \"https://github.com\"" home.programs.git.settings)
           && (
             home.programs.git.settings.credential."https://github.com".helper == (
@@ -210,12 +213,10 @@ in
         assert
           fnox.seedSecretSources.DEEPSEEK_API_KEY == [
             "${credentialsDirectory}/deepseek-api-key"
-            "${home.home.homeDirectory}/.local/share/agenix-user-secrets/deepseek-api-key"
           ];
         assert
           fnox.seedSecretSources.OPENAI_API_KEY == [
             "${credentialsDirectory}/openai-api-key"
-            "${home.home.homeDirectory}/.local/share/agenix-user-secrets/openai-api-key"
           ];
         builtins.seq candidate.system.build.toplevel.drvPath (
           pkgs.runCommand "phoenix-candidate" { } "touch $out"
