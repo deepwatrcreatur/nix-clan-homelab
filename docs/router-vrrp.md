@@ -256,8 +256,14 @@ router may compete for the gateway again. `checks.router-vrrp` checks the
 unit condition.
 
 Before the upstream fence, the marker was `/var/lib/router-failover/demoted`
-(created by hand with `touch`). router-role's activation moves an old marker
-to the new path on the next switch, so a member fenced that way stays fenced.
+(created by hand with `touch`), and older generations still check it.
+router-role's activation turns that path into a symlink to
+`/var/lib/router-ha/fenced`, after moving an existing marker file there. A
+rollback to an older generation is therefore fenced exactly while the new
+marker exists, and `routerctl ha unfence` lifts the fence for every
+generation (`checks.router-fence-migrate`). In an older generation, `rm` on
+the old path removes only the symlink, so the router stays fenced until
+`routerctl ha unfence`.
 
 While elitedesk runs that primary generation, its LAN node address
 10.10.10.4 is absent, and `fleet-deploy elitedesk` (which targets it while

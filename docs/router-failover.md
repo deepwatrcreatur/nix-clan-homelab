@@ -3,8 +3,9 @@
 > **Fence marker moved (2026-12-03).** The demoted marker below is now
 > nix-router-optimized's abort fence, `/var/lib/router-ha/fenced`, set with
 > `routerctl ha fence` and lifted with `routerctl ha unfence`
-> ([router-vrrp.md#abort](router-vrrp.md#abort)). router-role moves an old
-> `/var/lib/router-failover/demoted` to the new path on the next switch. The
+> ([router-vrrp.md#abort](router-vrrp.md#abort)). router-role links the old
+> `/var/lib/router-failover/demoted` to the new marker, so older generations
+> see the same fence. The
 > standby mode's guards are upstream's `services.router-standby`. The history
 > below keeps the old path.
 

@@ -678,14 +678,21 @@ in
         };
 
         # SECURITY: the abort fence is upstream's (`routerctl ha fence`,
-        # docs/router-vrrp.md#abort). Move a marker from before it over, so
-        # a member fenced the old way stays fenced across this switch.
+        # docs/router-vrrp.md#abort). Older generations check the old marker,
+        # so it becomes a symlink to the new one: a rollback stays fenced
+        # exactly while the new marker exists, and `unfence` lifts both. An
+        # old-style marker file is moved over first, so it stays fenced.
         system.activationScripts.router-fence-migrate = lib.mkIf vrrp {
           deps = [ ];
           text = ''
-            if [ -e /var/lib/router-failover/demoted ]; then
-              mkdir -p /var/lib/router-ha
-              mv /var/lib/router-failover/demoted /var/lib/router-ha/fenced
+            old=/var/lib/router-failover/demoted
+            new=/var/lib/router-ha/fenced
+            mkdir -p /var/lib/router-ha /var/lib/router-failover
+            if [ -e "$old" ] && [ ! -L "$old" ]; then
+              mv -f "$old" "$new"
+            fi
+            if [ ! -L "$old" ]; then
+              ln -s "$new" "$old"
             fi
           '';
         };
@@ -1006,9 +1013,9 @@ in
               "Pangolin only on the preferred member, while MASTER" =
                 if preferred then owned "pangolin.service" && owned "gerbil.service" && cfg.systemd.services.pangolin.wantedBy == [ ]
                 else !cfg.services.router-pangolin.enable && !(cfg.systemd.services ? pangolin) && !(cfg.systemd.services ? gerbil);
-              "keepalived fenced by the upstream marker, an old marker migrated" =
+              "keepalived fenced by the upstream marker, the old one linked to it" =
                 lib.elem "!/var/lib/router-ha/fenced" (lib.toList (cfg.systemd.services.keepalived.unitConfig.ConditionPathExists or [ ]))
-                && lib.hasInfix "/var/lib/router-failover/demoted" cfg.system.activationScripts.router-fence-migrate.text;
+                && cfg.system.activationScripts ? router-fence-migrate;
               "VRRP password var declared" = cfg.clan.core.vars.generators ? router-vrrp-password;
               "buildbot alias permanently redirects to canonical ci with URI and LAN/Tailscale restriction" =
                 let
@@ -1054,6 +1061,43 @@ in
       in
       assert lib.all (label: okVrrp label variants.${label}) (lib.attrNames variants);
       pkgs.runCommand "router-vrrp" { } "touch $out";
+
+    # SECURITY: the fence migration, run against a scratch root: an old-style
+    # marker stays fenced for old and new generations, an unfenced router
+    # stays unfenced, reruns change nothing, and the old path follows the
+    # new marker both ways (a rollback is fenced exactly while it exists).
+    checks.router-fence-migrate =
+      let
+        text = config.flake.nixosConfigurations.elitedesk.config.system.activationScripts.router-fence-migrate.text;
+        migrate = pkgs.writeShellScript "router-fence-migrate" (
+          builtins.replaceStrings [ "/var/lib/" ] [ "$ROOT/var/lib/" ] text
+        );
+      in
+      pkgs.runCommand "router-fence-migrate" { } ''
+        set -eu
+        fenced_old() { test -e "$ROOT/var/lib/router-failover/demoted"; }
+        fenced_new() { test -e "$ROOT/var/lib/router-ha/fenced"; }
+
+        # 1. Fenced the old way: both generations stay fenced.
+        export ROOT=$(mktemp -d)
+        mkdir -p "$ROOT/var/lib/router-failover" && touch "$ROOT/var/lib/router-failover/demoted"
+        ${migrate}; ${migrate}
+        fenced_new && fenced_old && test -L "$ROOT/var/lib/router-failover/demoted"
+        # unfence (upstream removes the new marker) lifts it for old generations too.
+        rm "$ROOT/var/lib/router-ha/fenced"
+        ! fenced_old
+        ${migrate}
+        ! fenced_new && ! fenced_old
+
+        # 2. Never fenced: stays unfenced; fencing later shows on the old path.
+        export ROOT=$(mktemp -d)
+        ${migrate}
+        ! fenced_new && ! fenced_old
+        touch "$ROOT/var/lib/router-ha/fenced"
+        fenced_old
+
+        touch $out
+      '';
 
     # WHY: no router runs as a standby today, so evaluate every router as
     # one (and its `primary` specialisation, through the toplevel) to keep
