@@ -62,7 +62,6 @@ in
         copilot-cli
         cursor-agent
         forgecode
-        goose-cli
         kilocode-cli
         pi
         crush
