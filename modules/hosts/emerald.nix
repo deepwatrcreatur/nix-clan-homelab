@@ -18,6 +18,7 @@
       workstation-herdr-mobile
       workstation-user-secrets
       orca-ide
+      oxidezap
       t3code
       iperf3
       attic-server

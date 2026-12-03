@@ -94,6 +94,7 @@ in
       # to build (omasnap's sandboxed checkPhase, nch-sny.32) slips through.
       # Build in-repo packages for real.
       omasnap = pkgs.callPackage ./_packages/omasnap.nix { };
+      oxidezap = pkgs.callPackage ./_packages/oxidezap.nix { };
       agent-guard-policy = pkgs.runCommand "agent-guard-policy" {
         nativeBuildInputs = [ pkgs.python3 ];
       } ''

@@ -9,6 +9,7 @@
       lsof
       procs
       tailspin
+      witr
 
       gzip
       bzip2
