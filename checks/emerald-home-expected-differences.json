@@ -10,13 +10,11 @@
     "extra": [
       "beads-q",
       "git-credential-fnox",
-      "git-ssh-doctor",
-      "leaf-reader"
+      "git-ssh-doctor"
     ],
     "missing": [
       "gnupg",
       "goose-cli",
-      "leaf",
       "sops"
     ]
   },

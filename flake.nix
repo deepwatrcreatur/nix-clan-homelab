@@ -174,7 +174,8 @@
     };
 
     leaf = {
-      url = "github:DeepanshuMishraa/leaf";
+      # WHY: Leaf 0.20.2 requires a newer Rust toolchain than Clan's Nixpkgs pin (nch-sny.64).
+      url = "github:DeepanshuMishraa/leaf/493b73884ad72851c74417a9ca84fadb2b6aa683";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
