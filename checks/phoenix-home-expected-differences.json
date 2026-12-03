@@ -7,12 +7,14 @@
   },
   "packages": {
     "missing": [
-      "goose-cli"
+      "goose-cli",
+      "leaf"
     ],
     "extra": [
       "fnox-check",
       "git-credential-fnox",
       "git-ssh-doctor",
+      "leaf-reader",
       "vivaldi"
     ]
   },
