@@ -90,7 +90,12 @@ def verdict(before, after):
     old = sorted(set(after["failed"]) & set(before["failed"]))
     lines = []
     if after["system"] == before["system"]:
-        lines.append("The running system is unchanged: nothing was switched.")
+        # WHY: the same path is also the normal result of redeploying an
+        # up-to-date host (activation still runs), so name both causes.
+        lines.append(
+            "Same system as before the deploy: it was already running this "
+            "configuration, or the new one was not activated."
+        )
     if new:
         lines.append(f"Failed since the deploy: {', '.join(new)}")
     if old:
