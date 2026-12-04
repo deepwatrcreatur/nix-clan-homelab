@@ -57,7 +57,7 @@ class VerdictTests(unittest.TestCase):
     def test_no_switch_noted(self):
         ok, lines = health["verdict"](snap(), snap())
         self.assertTrue(ok)
-        self.assertIn("nothing was switched", lines[0])
+        self.assertIn("Same system as before the deploy", lines[0])
 
     def test_rollback_command(self):
         command = health["rollback_command"]("deepwatrcreatur@10.0.0.5", "spike.example", OLD)
@@ -189,7 +189,7 @@ exit $(cat {self.dir}/deploy.rc 2>/dev/null || echo 0)
         self.queue(answer(), answer())
         done = self.deploy("clan-spike")
         self.assertEqual(done.returncode, 3)
-        self.assertIn("nothing was switched", done.stdout)
+        self.assertIn("Same system as before the deploy", done.stdout)
 
     def test_no_check_skips_ssh(self):
         done = self.deploy("--no-check", "clan-spike")
