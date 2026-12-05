@@ -54,6 +54,57 @@ in
     };
   };
 
+  # WHY: the app saves its WireGuard tunnels as NetworkManager keyfiles
+  # (id=vpn-<n>-<random>) with autoconnect on but no peer endpoint; the app
+  # fills the endpoint in only when it connects. At boot NetworkManager then
+  # raised a tunnel that never handshakes yet captured 0.0.0.0/0, ::/0 and
+  # DNS `~.`, leaving phoenix without internet (2026-12-05). The profiles are
+  # runtime state, so force autoconnect off before NetworkManager reads them.
+  # GOTCHA: ordering only (wantedBy/before), never Requires: if this fails,
+  # one stale tunnel may autoconnect (the old behaviour), whereas a hard
+  # dependency would keep NetworkManager, and all networking, down.
+  systemd.services.vpn-unlimited-no-autoconnect = {
+    description = "Keep VPN Unlimited WireGuard profiles from autoconnecting";
+    wantedBy = [ "NetworkManager.service" ];
+    before = [ "NetworkManager.service" ];
+    unitConfig.ConditionDirectoryNotEmpty = "/etc/NetworkManager/system-connections";
+    path = [
+      pkgs.gawk
+      pkgs.gnugrep
+      pkgs.coreutils
+    ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      # WHY: overridable so checks.vpn-unlimited-no-autoconnect can run this on fixtures.
+      dir=''${NM_KEYFILE_DIR:-/etc/NetworkManager/system-connections}
+      # GOTCHA: GKeyFile trims spaces around "=", so match `key = value` too.
+      ws='[[:space:]]*'
+      failed=0
+      for f in "$dir"/*.nmconnection; do
+        [ -f "$f" ] || continue
+        grep -qE "^''${ws}type''${ws}=''${ws}wireguard''${ws}$" "$f" || continue
+        grep -qE "^''${ws}id''${ws}=''${ws}vpn-[0-9]+-" "$f" || continue
+        # Drop every autoconnect line in [connection], then add autoconnect=false.
+        # INVARIANT: NetworkManager ignores keyfiles not owned by root with mode 0600.
+        # A failed write leaves the original file untouched (rename only on success).
+        if awk '
+              /^[[:space:]]*\[/ { sec = $0; gsub(/[[:space:]]/, "", sec) }
+              sec == "[connection]" && /^[[:space:]]*autoconnect[[:space:]]*=/ { next }
+              { print }
+              sec == "[connection]" && /^[[:space:]]*\[/ { print "autoconnect=false" }
+            ' "$f" > "$f.tmp" \
+          && chmod 600 "$f.tmp" && mv "$f.tmp" "$f"; then
+          :
+        else
+          rm -f "$f.tmp"
+          echo "could not disable autoconnect in $f" >&2
+          failed=1
+        fi
+      done
+      exit "$failed"
+    '';
+  };
+
   # Automatically install or update VPN Unlimited Flatpak
   systemd.services.flatpak-install-vpn-unlimited = {
     description = "Install VPN Unlimited Flatpak from Flathub";
