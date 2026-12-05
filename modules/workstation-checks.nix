@@ -95,6 +95,12 @@ in
       # Build in-repo packages for real.
       omasnap = pkgs.callPackage ./_packages/omasnap.nix { };
       oxidezap = pkgs.callPackage ./_packages/oxidezap.nix { };
+      workstation-via-rules = pkgs.runCommand "workstation-via-rules" {
+        nativeBuildInputs = [ pkgs.systemd ];
+      } ''
+        udevadm verify ${./_nixos/70-workstation-via.rules}
+        touch "$out"
+      '';
       agent-guard-policy = pkgs.runCommand "agent-guard-policy" {
         nativeBuildInputs = [ pkgs.python3 ];
       } ''

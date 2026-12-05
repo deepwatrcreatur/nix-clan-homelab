@@ -103,6 +103,16 @@ or opened a port, including on container hosts. Emerald and Phoenix include
 the Oxidezap desktop client. Its package pins a specific upstream Linux
 nightly AppImage by release asset ID and SHA-256.
 
+Emerald and Phoenix use the `workstation-keyboards` aspect for the QMK CLI,
+firmware access, and the Vial desktop app. The device rules grant the active
+local session access to the configuration interface of the Tiger80,
+KBDPAD-MK3, EK21-X, and NK87. Open VIA in Chrome for VIA firmware and use
+Vial for Vial firmware. Reconnect a keyboard after deploying the rules.
+When adding a board, confirm its USB IDs and Raw HID interface with
+`lsusb` and `udevadm info`.
+
+Emerald uses Solaar for Logitech peripherals. Phoenix uses OpenLogi.
+
 ## Rules that follow
 
 - Before writing a module, a script or a check, look in clan-core,

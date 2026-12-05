@@ -1,0 +1,10 @@
+# Match the VIA Raw HID interface (usage page 0xff60, usage 0x61) on these boards.
+# Run before 73-seat-late.rules so logind grants access to the active seat.
+SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", ATTRS{bInterfaceNumber}=="01", IMPORT{builtin}="usb_id"
+
+# KBDfans Tiger80 and KBDPAD-MK3
+SUBSYSTEM=="hidraw", ENV{ID_USB_INTERFACE_NUM}=="01", ATTRS{idVendor}=="4b42", ATTRS{idProduct}=="0011|0012", TAG+="uaccess"
+# Epomaker EK21-X
+SUBSYSTEM=="hidraw", ENV{ID_USB_INTERFACE_NUM}=="01", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="5055", TAG+="uaccess"
+# Yiancar Designs NK87
+SUBSYSTEM=="hidraw", ENV{ID_USB_INTERFACE_NUM}=="01", ATTRS{idVendor}=="8968", ATTRS{idProduct}=="4e4c", TAG+="uaccess"

@@ -21,6 +21,7 @@
       vpn-unlimited-client
       mega-vpn-client
       workstation-herdr-mobile
+      workstation-keyboards
       orca-ide
       oxidezap
       t3code
