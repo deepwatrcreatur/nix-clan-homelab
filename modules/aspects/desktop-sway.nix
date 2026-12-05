@@ -1,5 +1,6 @@
-{ ... }:
+{ den, ... }:
 {
+  den.aspects.desktop-sway.includes = [ den.aspects.desktop-disks ];
   den.aspects.desktop-sway.nixos =
     {
       pkgs,

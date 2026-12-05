@@ -1,5 +1,6 @@
-{ inputs, ... }:
+{ den, inputs, ... }:
 {
+  den.aspects.desktop-niri-cosmic-fallback.includes = [ den.aspects.desktop-disks ];
   den.aspects.desktop-niri-cosmic-fallback.nixos =
     {
       lib,

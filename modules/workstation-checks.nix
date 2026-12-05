@@ -90,6 +90,17 @@ in
       builtins.seq cfg.system.build.toplevel.drvPath (pkgs.runCommand name { } "touch $out")
     ) fixtures
     // {
+      desktop-disks =
+        assert lib.all (
+          name:
+          let
+            cfg = config.flake.nixosConfigurations.${name}.config;
+          in
+          cfg.services.udisks2.enable
+          && lib.any (p: (p.pname or "") == "gnome-disk-utility") cfg.environment.systemPackages
+        ) [ "emerald" "lattitude" "phoenix" ];
+        pkgs.runCommand "desktop-disks" { } "touch $out";
+
       # WHY: the fixtures above only evaluate drvPaths, so a package that fails
       # to build (omasnap's sandboxed checkPhase, nch-sny.32) slips through.
       # Build in-repo packages for real.
