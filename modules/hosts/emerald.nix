@@ -16,6 +16,7 @@
       synology-shares
       rclone-client
       workstation-herdr-mobile
+      workstation-keyboards
       workstation-user-secrets
       orca-ide
       oxidezap
@@ -34,6 +35,11 @@
       { lib, pkgs, ... }:
       {
         system.stateVersion = "25.05";
+
+        hardware.logitech.wireless = {
+          enable = true;
+          enableGraphical = true;
+        };
 
         imports = [
           inputs.clan-core.inputs.disko.nixosModules.disko
