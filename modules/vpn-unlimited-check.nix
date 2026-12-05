@@ -7,10 +7,15 @@
   perSystem =
     { pkgs, ... }:
     let
-      unit = config.flake.nixosConfigurations.phoenix.config.systemd.services.vpn-unlimited-no-autoconnect;
+      services = config.flake.nixosConfigurations.phoenix.config.systemd.services;
+      unit = services.vpn-unlimited-no-autoconnect;
+      # WHY: clan disables wait-online, so the Flathub units must retry (nch-sny.69).
+      retries = name: services.${name}.serviceConfig.Restart == "on-failure";
     in
     {
       checks.vpn-unlimited-no-autoconnect =
+        assert retries "flatpak-repo-flathub";
+        assert retries "flatpak-install-vpn-unlimited";
         pkgs.runCommand "vpn-unlimited-no-autoconnect"
           {
             nativeBuildInputs = [

@@ -30,6 +30,17 @@ let
     fi
     exec ${pkgs.flatpak}/bin/flatpak run com.keepsolid.VpnUnlimited "$@"
   '';
+  # WHY: clan-core disables NetworkManager-wait-online ("online" is a broken
+  # concept), so network-online.target is reached before DNS works and these
+  # Flathub fetches failed on every boot. Retry until the network is usable.
+  retryUntilOnline = {
+    Restart = "on-failure";
+    RestartSec = "10s";
+  };
+  retryLimits = {
+    StartLimitIntervalSec = "10min";
+    StartLimitBurst = 20;
+  };
 in
 {
   services.flatpak.enable = true;
@@ -47,7 +58,8 @@ in
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
     path = [ pkgs.flatpak ];
-    serviceConfig = {
+    unitConfig = retryLimits;
+    serviceConfig = retryUntilOnline // {
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${pkgs.flatpak}/bin/flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo";
@@ -118,7 +130,8 @@ in
       "network-online.target"
     ];
     path = [ pkgs.flatpak ];
-    serviceConfig = {
+    unitConfig = retryLimits;
+    serviceConfig = retryUntilOnline // {
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${pkgs.flatpak}/bin/flatpak install -y --or-update --noninteractive flathub com.keepsolid.VpnUnlimited";
