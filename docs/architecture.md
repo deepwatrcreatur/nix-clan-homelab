@@ -98,6 +98,10 @@ Found during the 2026-11-25 review, before any local code was written:
 
 ## Fleet utilities and desktop apps
 
+The Plasma, Sway, Niri/COSMIC, and workstation desktop aspects include GNOME
+Disks and its UDisks2 backend. Open **Disks** from the apps menu or run
+`nix run nixpkgs#gnome-disk-utility` from a desktop terminal.
+
 The shared NixOS utilities include `witr` for tracing what started a process
 or opened a port, including on container hosts. Emerald and Phoenix include
 the Oxidezap desktop client. Its package pins a specific upstream Linux

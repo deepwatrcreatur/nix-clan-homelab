@@ -124,7 +124,6 @@
     ffmpeg
     ffmpegthumbnailer
     filezilla
-    gnome-disk-utility
     gparted
     mpv
     nautilus

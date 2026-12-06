@@ -1,7 +1,8 @@
 # WHY: KDE Plasma 6 desktop session with SDDM autologin, KWallet PAM integration,
 # graphics/audio defaults and base KDE packages (docs/emerald-migration.md#part-2).
-{ ... }:
+{ den, ... }:
 {
+  den.aspects.desktop-plasma.includes = [ den.aspects.desktop-disks ];
   den.aspects.desktop-plasma.nixos =
     { lib, pkgs, ... }:
     let
