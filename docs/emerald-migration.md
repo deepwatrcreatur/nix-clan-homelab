@@ -112,8 +112,11 @@ The shell and CLI port uses `jj-starship` and `zellij-vivid-rounded`.
 Developer tooling uses `dmux-flake`, `fnox`, `herdr`, `hunk`,
 `llm-agents`, `llm-agents-herdr-app`, `nix-cmux-tui`,
 `nix-deepseek-harness`, `nix-frankenterm`, `nix-index-database`,
-`nix-markit`, `nix-rtk`, `qmd` and `leaf`. Desktop integration uses
+`nix-markit`, `qmd` and `leaf`. Desktop integration uses
 `plasma-manager` and the existing `nix-linuxbrew` and `zen-browser` pins.
+RTK itself comes from `llm-agents`; the former `nix-rtk` flake is
+retired and its hook module inlined in the developer aspect
+(nch-sny.41).
 
 Worktrunk and beads-rust come from unified's release-binary package
 definitions. WhiteSur is wired into Phoenix, and Iodyne is absent from

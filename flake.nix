@@ -246,11 +246,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nix-rtk = {
-      url = "github:deepwatrcreatur/nix-rtk";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.llm-agents.follows = "llm-agents";
-    };
+    # WHY: no nix-rtk input anymore. llm-agents provides the rtk package
+    # and its single-file HM hook module is inlined at
+    # modules/_hm/workstation-developer/rtk-hooks.nix; the published
+    # nix-rtk flake is retired/deprecated.
 
     plasma-manager = {
       url = "github:pjones/plasma-manager";

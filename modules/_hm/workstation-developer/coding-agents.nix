@@ -1,7 +1,8 @@
 { inputs }:
 # modules/home-manager/common/coding-agents.nix
 # AI coding agents configuration
-# Uses nix-rtk for RTK hooks, llm-agents.nix for packages
+# Uses llm-agents.nix for packages and ./rtk-hooks.nix for RTK hooks
+# (inlined from the retired nix-rtk flake; llm-agents ships no HM module)
 {
   config,
   lib,
@@ -11,12 +12,52 @@
 let
   cfg = config.programs.coding-agents;
   system = pkgs.stdenv.hostPlatform.system;
-  # WHY: nix-rtk's hook module installs pkgs.rtk; keep the CLI on that same version to avoid a bin/rtk collision.
-  agentPackages = (pkgs.extend inputs.llm-agents.overlays.shared-nixpkgs).llm-agents // { rtk = pkgs.rtk; };
+  # WHY: agentPackages.rtk is passed to ./rtk-hooks.nix below, so the CLI
+  # and the activation hooks run the same derivation; a second rtk (e.g.
+  # pkgs.rtk) would collide on bin/rtk in the home-manager path.
+  # GOTCHA: the newest llm-agents packages need newer-nixpkgs pieces
+  # (`installAgentSkills` for workmux, `rust_1_100` for ccusage, an
+  # aws-lc that aws-lc-sys accepts for goose/codex) that exist in
+  # llm-agents' nixpkgs pin but not yet in clan's 26.05 pin, so borrow
+  # those derivations until clan nixpkgs catches up (the optionalAttrs
+  # guards drop each shim then). Add names here when a future
+  # llm-agents bump makes eval/build name a new missing piece.
+  llmPkgs = inputs.llm-agents.inputs.nixpkgs.legacyPackages.${system};
+  pkgsExt = pkgs.extend (
+    _final: _prev:
+    lib.optionalAttrs (!(pkgs ? installAgentSkills)) {
+      installAgentSkills = llmPkgs.installAgentSkills;
+    }
+    // lib.optionalAttrs (!(pkgs ? rust_1_100)) {
+      rust_1_100 = llmPkgs.rust_1_100;
+    }
+    // lib.optionalAttrs (lib.versionOlder pkgs.aws-lc.version llmPkgs.aws-lc.version) {
+      aws-lc = llmPkgs.aws-lc;
+    }
+  );
+  agentPackages = (pkgsExt.extend inputs.llm-agents.overlays.shared-nixpkgs).llm-agents;
+  # WHY: codex uses `VecDeque::retain_back` (Rust 1.100+), so rebuild
+  # just codex with llm-nixpkgs' rust_1_100 rustPlatform; a pkgs-wide
+  # rustPlatform override would also rebuild ripgrep with 1.100, whose
+  # tests fail there. Drop when clan rustc reaches 1.100. The lexical
+  # binding shadows `codex` in the `with agentPackages` list below.
+  codex =
+    if lib.versionOlder pkgs.rustc.version "1.100" then
+      pkgsExt.callPackage (inputs.llm-agents.outPath + "/packages/codex/package.nix") {
+        rustPlatform = llmPkgs.rust_1_100.packages.stable.rustPlatform;
+        buildRustPackageCached =
+          pkgsExt.callPackage (inputs.llm-agents.outPath + "/lib/build-rust-package-cached.nix") {
+            rustPlatform = llmPkgs.rust_1_100.packages.stable.rustPlatform;
+          };
+        cargoDefaultProfileHook = agentPackages.cargoDefaultProfileHook;
+        mkUpdater = import (inputs.llm-agents.outPath + "/lib/mk-updater.nix") { inherit lib; };
+      }
+    else
+      agentPackages.codex;
 in
 {
   imports = [
-    inputs.nix-rtk.homeManagerModules.default
+    (import ./rtk-hooks.nix { rtk = agentPackages.rtk; })
     ./agent-guards.nix
   ];
 
@@ -53,6 +94,10 @@ in
         # Core agents
         rtk
         claude-code
+        # WHY: since the llm-agents pin bump, its `opencode` package tracks
+        # the OpenCode 2 release line (2.4.5) and still installs
+        # bin/opencode upstream, so no rename wrapper is needed; the
+        # separate `opencode2` package is the same 2.4.5 via npm.
         opencode
         codex
         gemini-cli
