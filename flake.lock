@@ -1016,11 +1016,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1796228076,
-        "narHash": "sha256-VmjLkxjpC5WDZUTiiKrlcMi6GQfKtS0uhcdm311QVrY=",
+        "lastModified": 1796632994,
+        "narHash": "sha256-QD2pliGxqkxR3tnsKUY8uxaz2tU99DJZ9oBnXbijzFw=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "d029fc76ac85d2ac50c66975edbc2bda5a76f36c",
+        "rev": "461dff56ddbc1b0bce660a80638014beabf05722",
         "type": "github"
       },
       "original": {
@@ -1481,29 +1481,6 @@
         "type": "github"
       }
     },
-    "nix-rtk": {
-      "inputs": {
-        "llm-agents": [
-          "llm-agents"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794836083,
-        "narHash": "sha256-IrhP62aGJoUv6oTGDRLLDO4xzsYuuK1vCxLrahJ8maI=",
-        "owner": "deepwatrcreatur",
-        "repo": "nix-rtk",
-        "rev": "137daff6a39cd8b8a3e097b3ec7f5ea551ac3abe",
-        "type": "github"
-      },
-      "original": {
-        "owner": "deepwatrcreatur",
-        "repo": "nix-rtk",
-        "type": "github"
-      }
-    },
     "nix-select": {
       "locked": {
         "lastModified": 1763303120,
@@ -1751,11 +1728,11 @@
     },
     "nixpkgs_4": {
       "locked": {
-        "lastModified": 1796090349,
-        "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
+        "lastModified": 1796122893,
+        "narHash": "sha256-yWdn0ZJynCd2MH6Phnh4CBRNBgvkEQt07eGAvPh0yQ8=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
+        "rev": "0239e8531fa85b5e6c75eb4bac462c20a9aae230",
         "type": "github"
       },
       "original": {
@@ -1955,7 +1932,6 @@
         "nix-omarchy-iphone-mirror": "nix-omarchy-iphone-mirror",
         "nix-omarchy-screen-mirroring": "nix-omarchy-screen-mirroring",
         "nix-router-optimized": "nix-router-optimized",
-        "nix-rtk": "nix-rtk",
         "nix-semaphore": "nix-semaphore",
         "nix-snapd": "nix-snapd",
         "nix-strata": "nix-strata",

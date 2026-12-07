@@ -1,7 +1,8 @@
 { inputs }:
 # modules/home-manager/common/coding-agents.nix
 # AI coding agents configuration
-# Uses nix-rtk for RTK hooks, llm-agents.nix for packages
+# Uses llm-agents.nix for packages and ./rtk-hooks.nix for RTK hooks
+# (inlined from the retired nix-rtk flake; llm-agents ships no HM module)
 {
   config,
   lib,
@@ -13,12 +14,15 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   # WHY: consume llm-agents.packages directly (matching herdr.nix) so packages
   # evaluate with llm-agents' own scope (e.g. installAgentSkills) and hit
-  # cache.numtide.com; keep rtk on pkgs.rtk to avoid a bin/rtk collision with nix-rtk.
-  agentPackages = inputs.llm-agents.packages.${system} // { rtk = pkgs.rtk; };
+  # cache.numtide.com. rtk likewise comes from llm-agents (not pkgs.rtk):
+  # ./rtk-hooks.nix below receives this same derivation for its activation
+  # hooks, so the generated OpenCode plugin (dual v1/v2 since rtk 1.3) always
+  # matches the CLI binary, with no bin/rtk collision.
+  agentPackages = inputs.llm-agents.packages.${system};
 in
 {
   imports = [
-    inputs.nix-rtk.homeManagerModules.default
+    (import ./rtk-hooks.nix { rtk = agentPackages.rtk; })
     ./agent-guards.nix
   ];
 
@@ -55,6 +59,10 @@ in
         # Core agents
         rtk
         claude-code
+        # WHY: since the llm-agents pin bump, its `opencode` package tracks
+        # the OpenCode 2 release line (2.4.5) and still installs
+        # bin/opencode upstream, so no rename wrapper is needed; the
+        # separate `opencode2` package is the same 2.4.5 via npm.
         opencode
         codex
         gemini-cli
