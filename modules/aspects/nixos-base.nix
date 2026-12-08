@@ -9,8 +9,35 @@
     ];
 
     nixos =
-      { config, lib, pkgs, ... }:
+      { config, lib, options, pkgs, ... }:
+      let
+        # WHY: router-role configures its own wait-online (all router links).
+        isRouter = options ? routerRole;
+        usesNetworkManager = config.networking.networkmanager.enable;
+      in
       {
+        # WHY: clan-core's recommended defaults disable both wait-online services
+        # ("online" is a broken concept), so network-online.target is reached
+        # before the LAN is up and every unit ordered after it races the network
+        # (attic-init, iperf3, Flathub units, CIFS automounts). Make it mean
+        # "a link has a routable IPv4 address" again, using whichever stack
+        # manages the links: NetworkManager where enabled (networkd manages
+        # nothing there), networkd otherwise. Priority 60 beats clan's plain
+        # assignment and yields to router-role's mkForce (nch-qw9,
+        # docs/architecture.md#gaps-and-how-we-fill-them).
+        systemd.network.wait-online = lib.mkIf (!isRouter && !usesNetworkManager) {
+          enable = lib.mkOverride 60 true;
+          anyInterface = true;
+          timeout = 30;
+          extraArgs = [
+            "--ipv4"
+            "--operational-state=routable"
+          ];
+        };
+        systemd.services.NetworkManager-wait-online.enable = lib.mkIf (
+          !isRouter && usesNetworkManager
+        ) (lib.mkOverride 60 true);
+
         imports = [
           ../_nixos/fish-interactive-bash-login.nix
           ../_nixos/dev-tools.nix

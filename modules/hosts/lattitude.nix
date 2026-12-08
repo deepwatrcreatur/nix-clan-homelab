@@ -54,9 +54,6 @@ in
         # Preserve the active remote-access path on Lattitude.
         services.tailscale.enable = true;
 
-        # WHY: keep Lattitude's current network-online ordering for remote builds and CIFS automounts.
-        systemd.network.wait-online.enable = lib.mkForce true;
-
         zramSwap.enable = true;
         time.timeZone = "America/Toronto";
         i18n.defaultLocale = "en_CA.UTF-8";
