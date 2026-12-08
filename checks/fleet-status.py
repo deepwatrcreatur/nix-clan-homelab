@@ -91,6 +91,27 @@ class AssessTests(unittest.TestCase):
         out = subprocess.run(["sh", "-c", remote], capture_output=True, text=True).stdout
         self.assertIn("failed=\n", out)
 
+    def test_container_never_needs_reboot(self):
+        # nch-gdw: LXC containers run the Proxmox host's kernel.
+        for change in ({}, {"current_kernel": path("linux-7.4/bzImage")}, {"booted_initrd": ""}):
+            cells, flag = status["assess"](facts(container="lxc", **change), SYSTEM, NOW)
+            self.assertEqual(cells[1], "n/a (container)")
+            self.assertFalse(flag)
+
+    def test_not_a_container(self):
+        cells, _ = status["assess"](facts(container="none", current_kernel=path("linux-7.4/bzImage")), SYSTEM, NOW)
+        self.assertEqual(cells[1], "needed")
+
+    def test_remote_reports_container(self):
+        stub = tempfile.mkdtemp()
+        for name, text in (("systemctl", "exit 0"), ("systemd-detect-virt", "echo lxc")):
+            with open(os.path.join(stub, name), "w") as handle:
+                handle.write(f"#!/bin/sh\n{text}\n")
+            os.chmod(os.path.join(stub, name), 0o755)
+        remote = status["REMOTE"].replace("PATH=/run/current-system/sw/bin", f"PATH={stub}:$PATH")
+        out = subprocess.run(["sh", "-c", remote], capture_output=True, text=True).stdout
+        self.assertIn("container=lxc\n", out)
+
     def test_bad_switch_time(self):
         self.assertEqual(status["assess"](facts(switched=""), SYSTEM, NOW)[0][2], "?")
 
@@ -147,12 +168,13 @@ class EndToEndTests(unittest.TestCase):
 printf '%s\\n' "$*" >> {self.log}
 case "$*" in
   *root@good*) printf 'current={SYSTEM}\\nbooted_kernel=k\\ncurrent_kernel=k\\nbooted_initrd=i\\ncurrent_initrd=i\\nswitched=0\\nfailed=\\n' ;;
+  *root@ct*) printf 'current={SYSTEM}\\nbooted_kernel=k\\ncurrent_kernel=k2\\nbooted_initrd=i\\ncurrent_initrd=i\\nswitched=0\\nfailed=\\ncontainer=lxc\\n' ;;
   *root@stale*) printf 'current={path("old")}\\nbooted_kernel=k\\ncurrent_kernel=k2\\nbooted_initrd=i\\ncurrent_initrd=i\\nswitched=0\\nfailed=x.service\\n' ;;
   *) echo 'ssh: connect to host down port 22: Connection refused' >&2; exit 255 ;;
 esac
 """
         stub_nix = f"""#!/bin/sh
-echo '{json.dumps({"good": SYSTEM, "stale": SYSTEM, "down": SYSTEM})}'
+echo '{json.dumps({"good": SYSTEM, "stale": SYSTEM, "down": SYSTEM, "ct": SYSTEM})}'
 """
         for name, text in (("ssh", stub_ssh), ("nix", stub_nix)):
             file = os.path.join(bin_dir, name)
@@ -160,7 +182,7 @@ echo '{json.dumps({"good": SYSTEM, "stale": SYSTEM, "down": SYSTEM})}'
                 handle.write(text)
             os.chmod(file, 0o755)
         hosts = {
-            n: {"target": f"root@{n}", "alias": f"{n}.example"} for n in ("good", "stale", "down")
+            n: {"target": f"root@{n}", "alias": f"{n}.example"} for n in ("good", "stale", "down", "ct")
         }
         self.env = {
             **os.environ,
@@ -176,12 +198,13 @@ echo '{json.dumps({"good": SYSTEM, "stale": SYSTEM, "down": SYSTEM})}'
     def test_all_hosts(self):
         done = self.run_status()
         self.assertEqual(done.returncode, 1, done.stderr)
-        rows = {line.split()[0]: line.split() for line in done.stdout.splitlines()[1:4]}
+        rows = {line.split()[0]: line.split() for line in done.stdout.splitlines()[1:5]}
         self.assertEqual(rows["good"][1:3], ["current", "no"])
         self.assertEqual(rows["good"][-1], "none")
         self.assertEqual(rows["stale"][1:3], ["behind", "needed"])
         self.assertEqual(rows["stale"][-1], "x.service")
         self.assertEqual(rows["down"][1], "unreachable")
+        self.assertEqual(rows["ct"][1:4], ["current", "n/a", "(container)"])
         self.assertIn("Connection refused", done.stdout)
         with open(self.log) as handle:
             calls = handle.read()
@@ -191,6 +214,11 @@ echo '{json.dumps({"good": SYSTEM, "stale": SYSTEM, "down": SYSTEM})}'
     def test_healthy_host_exits_zero(self):
         done = self.run_status("good")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_container_with_new_kernel_exits_zero(self):
+        done = self.run_status("ct")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("n/a (container)", done.stdout)
 
     def test_unknown_host(self):
         done = self.run_status("nope")

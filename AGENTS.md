@@ -74,7 +74,8 @@ To see which hosts need attention after merges, run
 `nix develop -c fleet-status [host...]`. For every migrated host it shows
 whether the running system matches what this checkout evaluates to
 (`behind` means `fleet-deploy` would change it), whether the booted kernel or
-initrd differs from the current generation's (reboot needed), when the host
+initrd differs from the current generation's (reboot needed; `n/a
+(container)` for LXC containers, which run their Proxmox host's kernel), when the host
 last switched, and its failed units. It evaluates without building, reads
 each host over one SSH connection, and changes nothing. It exits 1 when any
 host is behind, needs a reboot, has failed units or is unreachable.

@@ -145,10 +145,16 @@ in
             # is fetched; nothing is copied there and nothing is activated.
             # GOTCHA: the running kernel is the booted generation's, which a
             # live switch leaves behind; compare with that, not current-system.
+            # Containers run their host's kernel, so report "container" there
+            # instead of a kernel path (nch-gdw).
             ssh -o HostKeyAlias="$host_key_alias" "$target" '
               set -e
               PATH=/run/current-system/sw/bin
-              readlink -f /run/booted-system/kernel
+              if systemd-detect-virt --container --quiet; then
+                echo container
+              else
+                readlink -f /run/booted-system/kernel
+              fi
               nix-store --query --requisites /run/current-system
             ' > "$workdir/remote"
             booted_kernel=$(head -n 1 "$workdir/remote")
@@ -162,8 +168,13 @@ in
                 "$repo_root#nixosConfigurations.$host.config.system.build.toplevel")
             fi
             nix-store --query --requisites "$toplevel" > "$workdir/new"
-            closure-diff "$workdir/old" "$workdir/new" \
-              "$booted_kernel" "$(readlink -f "$toplevel/kernel")"
+            if [[ "$booted_kernel" == container ]]; then
+              closure-diff "$workdir/old" "$workdir/new"
+              printf 'Container: it runs its host'"'"'s kernel, so no reboot is needed for a kernel change.\n'
+            else
+              closure-diff "$workdir/old" "$workdir/new" \
+                "$booted_kernel" "$(readlink -f "$toplevel/kernel")"
+            fi
             exit 0
           fi
 
