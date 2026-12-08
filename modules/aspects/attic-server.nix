@@ -16,7 +16,9 @@
         default-server = "local"
 
         [servers.local]
-        endpoint = "http://attic-cache:5001"
+        # WHY: attic-init runs on the server itself early in boot, before LAN DNS can
+        # resolve attic-cache; use loopback so the first start does not fail.
+        endpoint = "http://127.0.0.1:5001"
         token-file = "${config.clan.core.vars.generators.attic-server.files.server-token.path}"
       '';
     in
