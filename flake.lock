@@ -2334,11 +2334,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794836982,
-        "narHash": "sha256-IJhZYA9PIdR0vOniF3PFskyE8SLSaEs7RVzxrV9MF6Q=",
+        "lastModified": 1796701388,
+        "narHash": "sha256-SaF5h3TG1JZPNnRaJkb8jdFEj5IUZ613zuyCIYzZx3c=",
         "owner": "deepwatrcreatur",
         "repo": "tesla-inference-flake",
-        "rev": "c817038400f920524fc5884051bdc95ccaab121a",
+        "rev": "9a3ab680ff5cdf35cb5cb63f3b50d03d4fe2e4fc",
         "type": "github"
       },
       "original": {
