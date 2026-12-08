@@ -11,7 +11,9 @@ FLEET_STATUS_HOSTS (set by the Nix wrapper) is a JSON object
 ./nix-ci-worker).
 
 Exit status: 0 when every host is current, booted into its current kernel,
-and has no failed units; 1 otherwise; 2 on bad usage.
+and has no failed units; 1 otherwise; 2 on bad usage. Containers (LXC) run
+their host's kernel, so their REBOOT column reads "n/a (container)" and never
+counts toward exit 1.
 """
 
 import json
@@ -31,6 +33,9 @@ echo "current_kernel=$(readlink -f /run/current-system/kernel)"
 echo "booted_initrd=$(readlink -f /run/booted-system/initrd)"
 echo "current_initrd=$(readlink -f /run/current-system/initrd)"
 echo "switched=$(stat -c %Y /nix/var/nix/profiles/system)"
+# WHY: containers run their host's kernel; their closure's kernel is never
+# booted, so a kernel or initrd difference there needs no reboot (nch-gdw).
+echo "container=$(systemd-detect-virt --container 2>/dev/null)"
 # GOTCHA: test systemctl's own status; inside a pipeline and echo a failed
 # query would look like "no failed units".
 if units=$(systemctl list-units --failed --plain --no-legend --no-pager); then
@@ -41,6 +46,7 @@ fi
 """
 SSH_TIMEOUT = 20
 BOOT_FACTS = ("booted_kernel", "current_kernel", "booted_initrd", "current_initrd")
+CONTAINER = "n/a (container)"
 
 
 def read_host(name, host):
@@ -129,7 +135,9 @@ def assess(facts, expected, now):
         return ["unreachable", "-", "-", facts["error"]], True
     state = "current" if facts["current"] == expected else "behind"
     boot = [facts.get(k, "") for k in BOOT_FACTS]
-    if not all(boot):
+    if facts.get("container", "") not in ("", "none"):
+        reboot = CONTAINER
+    elif not all(boot):
         reboot = "unknown"
     elif boot[0] != boot[1] or boot[2] != boot[3]:
         reboot = "needed"
@@ -145,7 +153,7 @@ def assess(facts, expected, now):
     else:
         failed = facts["failed"] or "none"
     cells = [state, reboot, switched, failed]
-    return cells, state != "current" or reboot != "no" or failed != "none"
+    return cells, state != "current" or reboot not in ("no", CONTAINER) or failed != "none"
 
 
 def table(rows):
