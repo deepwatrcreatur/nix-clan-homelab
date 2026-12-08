@@ -28,6 +28,10 @@
           after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
           wantedBy = [ "multi-user.target" ];
+          # WHY: clan disables wait-online, so network-online.target does not wait
+          # for the LAN; never let boot-time retries hit the start limit and leave
+          # iperf3 permanently failed.
+          unitConfig.StartLimitIntervalSec = 0;
           serviceConfig = {
             Type = "exec";
             Restart = "always";
@@ -35,17 +39,24 @@
             ExecStart = pkgs.writeShellScript "iperf3-lan-server" ''
               set -euo pipefail
 
-              bind_ip="$(${pkgs.iproute2}/bin/ip -4 route get ${config.host.services.iperf3.bindProbeAddress} | ${pkgs.gawk}/bin/awk '{
-                for (i = 1; i <= NF; i++) {
-                  if ($i == "src") {
-                    print $(i + 1)
-                    exit
+              # WHY: at boot the LAN route may not exist yet ("Network is
+              # unreachable"); wait for it instead of failing and restarting.
+              bind_ip=""
+              for _ in {1..60}; do
+                bind_ip="$(${pkgs.iproute2}/bin/ip -4 route get ${config.host.services.iperf3.bindProbeAddress} 2>/dev/null | ${pkgs.gawk}/bin/awk '{
+                  for (i = 1; i <= NF; i++) {
+                    if ($i == "src") {
+                      print $(i + 1)
+                      exit
+                    }
                   }
-                }
-              }')"
+                }')" || true
+                [ -n "$bind_ip" ] && break
+                sleep 2
+              done
 
               if [ -z "$bind_ip" ]; then
-                echo "Failed to determine LAN bind address for iperf3" >&2
+                echo "Failed to determine LAN bind address for iperf3 after 120s" >&2
                 exit 1
               fi
 
