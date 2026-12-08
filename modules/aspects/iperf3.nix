@@ -28,9 +28,9 @@
           after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
           wantedBy = [ "multi-user.target" ];
-          # WHY: clan disables wait-online, so network-online.target does not wait
-          # for the LAN; never let boot-time retries hit the start limit and leave
-          # iperf3 permanently failed.
+          # WHY: network-online.target gives up after 30 s (nixos-base); never let
+          # boot-time retries hit the start limit and leave iperf3 permanently
+          # failed.
           unitConfig.StartLimitIntervalSec = 0;
           serviceConfig = {
             Type = "exec";
