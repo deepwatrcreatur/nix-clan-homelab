@@ -23,11 +23,16 @@
             expect (networkd.enable && !networkd.anyInterface) "router lost router-role's wait-online"
           else if usesNM then
             expect nm "NetworkManager-wait-online is disabled"
+            ++ expect (
+              (c.systemd.services.NetworkManager-wait-online.environment.NM_ONLINE_TIMEOUT or null) == "30"
+            ) "NetworkManager-wait-online timeout is not 30 s"
             ++ expect (!networkd.enable) "networkd wait-online enabled on a NetworkManager host"
           else
             expect networkd.enable "systemd-networkd-wait-online is disabled"
             ++ expect networkd.anyInterface "wait-online waits for every link, not any"
             ++ expect (lib.elem "--ipv4" networkd.extraArgs) "wait-online does not wait for IPv4"
+            ++ expect (lib.elem "--operational-state=routable" networkd.extraArgs) "wait-online does not wait for a routable address"
+            ++ expect (networkd.timeout == 30) "wait-online timeout is not 30 s"
             ++ expect (!nm) "NetworkManager-wait-online enabled without NetworkManager"
         ) hosts
       );

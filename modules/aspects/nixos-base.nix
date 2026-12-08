@@ -34,9 +34,11 @@
             "--operational-state=routable"
           ];
         };
-        systemd.services.NetworkManager-wait-online.enable = lib.mkIf (
-          !isRouter && usesNetworkManager
-        ) (lib.mkOverride 60 true);
+        systemd.services.NetworkManager-wait-online = lib.mkIf (!isRouter && usesNetworkManager) {
+          enable = lib.mkOverride 60 true;
+          # WHY: upstream's unit sets NM_ONLINE_TIMEOUT=60; match networkd's 30 s.
+          environment.NM_ONLINE_TIMEOUT = "30";
+        };
 
         imports = [
           ../_nixos/fish-interactive-bash-login.nix
