@@ -45,6 +45,11 @@
         assert host.systemd.services ? nightscout-host-proxy;
         assert builtins.elem "/var/lib/graylog/journal:/usr/share/graylog/data/journal" containers.graylog.volumes;
         assert containers.graylog.environment.GRAYLOG_MESSAGE_JOURNAL_DIR == "/usr/share/graylog/data/journal";
+        # nch-1gm: the image ignores /app mounts and env SCAN_SUBNETS.
+        assert builtins.elem "/var/lib/netalertx/config:/data/config" containers.netalertx.volumes;
+        assert builtins.elem "/var/lib/netalertx/db:/data/db" containers.netalertx.volumes;
+        assert (builtins.fromJSON containers.netalertx.environment.APP_CONF_OVERRIDE).SCAN_SUBNETS
+          == "['10.10.11.0/24 --interface=eth0']";
         assert builtins.elem "podman" host.users.users.deepwatrcreatur.extraGroups;
         pkgs.runCommand "podman-candidate" { } "touch $out";
     };
