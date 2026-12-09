@@ -1,12 +1,14 @@
 # WHY: Validate the homeserver Clan candidate (nch-sny.16) evaluates with LXC core,
 # systemd-networkd DHCP, and all 9 homeserver services + Clan var generators.
-{ config, ... }:
+{ config, lib, ... }:
 {
   perSystem =
     { pkgs, ... }:
     let
       host = config.flake.nixosConfigurations.homeserver.config;
       generators = host.clan.core.vars.generators;
+      # nch-uqn: switches with a managementUrl form the Networking section.
+      networking = lib.findFirst (s: s ? Networking) null host.services.homepage-dashboard.services;
     in
     {
       checks.homeserver-candidate =
@@ -19,6 +21,8 @@
         assert host.services.gatus.enable;
         assert !host.systemd.services.gatus.serviceConfig.DynamicUser;
         assert host.services.homepage-dashboard.enable;
+        assert networking != null && builtins.length networking.Networking == 6;
+        assert lib.any (e: e ? "YuanLey YS100-0008MS (8x 10G SFP+, managed)") networking.Networking;
         assert host.systemd.services ? hbbs;
         assert host.systemd.services ? hbbr;
         assert host.systemd.services ? aruba-instant-on-exporter;

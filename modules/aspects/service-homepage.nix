@@ -1,10 +1,20 @@
 # WHY: Central homelab landing page and dashboard (Homepage) wired to Clan's
 # homelab inventory for homeserver (nch-sny.16).
-{ config, ... }:
+{ config, lib, ... }:
 let
   domain = config.homelab.domain;
   hosts = config.homelab.hosts;
   homeserverIp = hosts.homeserver.addresses.ip;
+  # WHY: generated from the inventory, so a device appears here once it has a
+  # managementUrl in inventory/hosts.nix (ported from unified; nch-uqn).
+  networkingServices = lib.mapAttrsToList (name: host: {
+    ${if host.description != "" then host.description else name} = {
+      icon = "mdi-switch";
+      href = host.managementUrl;
+      description = name;
+      ping = host.addresses.ip;
+    };
+  }) (lib.filterAttrs (_: host: host.managementUrl != null && !host.archived) hosts);
 in
 {
   den.aspects.service-homepage.nixos = {
@@ -31,6 +41,10 @@ in
           "Hypervisors & Storage" = {
             style = "row";
             columns = 3;
+          };
+          "Networking" = {
+            style = "row";
+            columns = 4;
           };
         };
       };
@@ -149,6 +163,7 @@ in
             }
           ];
         }
+        { "Networking" = networkingServices; }
       ];
     };
   };
