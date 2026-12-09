@@ -362,6 +362,7 @@
   sw-main = {
     kind = "appliance";
     addresses.ip = "10.10.18.10";
+    managementUrl = "http://10.10.18.10";
     description = "Core switch (HRUI LG510S-4T2XS, 4x 10G RJ45 / 2x SFP+)";
     includeSsh = false;
     dhcpReservation = { macAddress = "1c:2a:a3:1e:c3:51"; scope = "LAN"; };
@@ -370,6 +371,7 @@
   sw-cisco-sg300-52p = {
     kind = "appliance";
     addresses.ip = "10.10.18.11";
+    managementUrl = "http://10.10.18.11";
     description = "Cisco SG300-52P (52-port PoE, managed)";
     includeSsh = false;
     dhcpReservation = { macAddress = "00:08:32:53:9f:4e"; scope = "LAN"; };
@@ -378,6 +380,7 @@
   sw-dell-n1124t-on = {
     kind = "appliance";
     addresses.ip = "10.10.18.12";
+    managementUrl = "http://10.10.18.12";
     description = "Dell N1124T-ON (24-port, managed)";
     includeSsh = false;
     dhcpReservation = { macAddress = "14:18:77:15:97:e8"; scope = "LAN"; };
@@ -386,6 +389,7 @@
   sw-hp-2910al-48g-poe = {
     kind = "appliance";
     addresses.ip = "10.10.18.13";
+    managementUrl = "http://10.10.18.13";
     description = "HP 2910al-48G-PoE (J9148A)";
     includeSsh = false;
     dhcpReservation = { macAddress = "f0:92:1c:cc:57:00"; scope = "LAN"; };
@@ -394,9 +398,21 @@
   sw-dell-powerconnect = {
     kind = "appliance";
     addresses.ip = "10.10.18.14";
+    managementUrl = "http://10.10.18.14";
     description = "Dell PowerConnect (model unknown)";
     includeSsh = false;
     dhcpReservation = { macAddress = "d0:67:e5:ba:fb:68"; scope = "LAN"; };
+  };
+
+  # Downstream of sw-main TenGigabitEthernet5. Factory static IP 192.168.1.199;
+  # the reservation applies once its management interface is set to DHCP.
+  sw-yuanley-ys100-0008ms = {
+    kind = "appliance";
+    addresses.ip = "10.10.18.15";
+    managementUrl = "http://10.10.18.15";
+    description = "YuanLey YS100-0008MS (8x 10G SFP+, managed)";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "1a:4b:23:17:2e:b2"; scope = "LAN"; };
   };
 
   synology-dsm = {

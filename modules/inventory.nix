@@ -220,6 +220,11 @@ let
           default = "";
           description = "Human-readable host description.";
         };
+        managementUrl = mkOption {
+          type = types.nullOr types.str;
+          default = null;
+          description = "Web management UI; puts the device in the homepage's Networking section. Use the IP so the link works without DNS.";
+        };
         roles = mkOption {
           type = stringList;
           default = [ ];
