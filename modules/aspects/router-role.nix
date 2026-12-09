@@ -752,15 +752,31 @@ in
               systemctl start kea-dhcp4-server.service
             '';
           };
-          router-grafana = {
-            folders = [ config.services.grafana.dataDir ];
-            preRestoreScript = ''
-              systemctl stop grafana.service || true
-            '';
-            postRestoreScript = ''
-              systemctl start grafana.service
-            '';
-          };
+          # WHY: grafana writes grafana.db during the nightly run, and borg exits
+          # 1 ("file changed while we backed it up"), failing the job (nch-yeb).
+          # Back up a consistent SQLite snapshot instead; modules/clan.nix
+          # excludes the live file (grafanaLiveDb) for router hosts.
+          router-grafana =
+            let
+              db = "${config.services.grafana.dataDir}/data/grafana.db";
+            in
+            {
+              folders = [ config.services.grafana.dataDir ];
+              preBackupScript = ''
+                ${pkgs.sqlite}/bin/sqlite3 ${db} ".timeout 10000" ".backup '${db}.backup'"
+                chown grafana:grafana ${db}.backup
+                chmod 0640 ${db}.backup
+              '';
+              preRestoreScript = ''
+                systemctl stop grafana.service || true
+              '';
+              postRestoreScript = ''
+                if [ -f ${db}.backup ]; then
+                  mv -f ${db}.backup ${db}
+                fi
+                systemctl start grafana.service
+              '';
+            };
         };
       };
   };

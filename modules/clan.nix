@@ -11,6 +11,9 @@
 let
   # WHY: den outputs with their own destination are evaluation fixtures.
   denHosts = lib.filterAttrs (_: host: host.intoAttr == [ ]) (config.den.hosts.x86_64-linux or { });
+  # INVARIANT: matches router.monitoring.grafanaDataDir in router-role.nix
+  # (asserted by checks.borgbackup-restore).
+  grafanaLiveDb = "/var/log/router/grafana/data/grafana.db";
 in
 {
   imports = [ inputs.clan-core.flakeModules.default ];
@@ -63,7 +66,14 @@ in
           name = "borgbackup";
           input = "clan-core";
         };
-        roles.client.machines = lib.mapAttrs (_: _: { }) backupClients;
+        # WHY: router-role backs up a SQLite snapshot (grafana.db.backup); the
+        # live file changes mid-run and makes borg exit 1 (nch-yeb).
+        roles.client.machines = lib.mapAttrs (
+          name: _:
+          lib.optionalAttrs (config.homelab.hosts.${name}.router != null) {
+            settings.exclude = [ grafanaLiveDb ];
+          }
+        ) backupClients;
         roles.server.machines.emerald = {
           settings.address = "emerald.${config.homelab.domain}";
         };
