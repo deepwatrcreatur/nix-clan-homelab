@@ -21,7 +21,11 @@
         && cfg.services.borgbackup.jobs ? emerald
         && lib.elem "/var/lib/technitium-dns-server" cfg.services.borgbackup.jobs.emerald.paths
         && lib.elem "/var/lib/kea" cfg.services.borgbackup.jobs.emerald.paths
-        && lib.elem "/var/log/router/grafana" cfg.services.borgbackup.jobs.emerald.paths;
+        && lib.elem "/var/log/router/grafana" cfg.services.borgbackup.jobs.emerald.paths
+        # nch-yeb: snapshot grafana.db, skip the live file.
+        && cfg.clan.core.state.router-grafana.preBackupScript != null
+        && lib.hasInfix ".backup" cfg.clan.core.state.router-grafana.preBackupScript
+        && lib.elem "${cfg.services.grafana.dataDir}/data/grafana.db" cfg.services.borgbackup.jobs.emerald.exclude;
     in
     {
       checks.borgbackup-restore =
