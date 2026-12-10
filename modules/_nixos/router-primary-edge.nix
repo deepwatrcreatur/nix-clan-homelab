@@ -296,6 +296,12 @@ in
             targets = [ hosts.sw-main.addresses.ip ];
             labels.switch = "sw-main";
           }
+          # WHY: the 8x SFP+ switch behind sw-main TE5; its port counters
+          # located the 2026-12-07 LAN loop (nch-ku2).
+          {
+            targets = [ hosts.sw-yuanley-ys100-0008ms.addresses.ip ];
+            labels.switch = "sw-yuanley-ys100-0008ms";
+          }
         ];
         relabel_configs = [
           { source_labels = [ "__address__" ]; target_label = "__param_target"; }
