@@ -41,6 +41,8 @@
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
         assert lib.all (b: lib.elem b brews) [ "bitwarden-cli" "mole" "ccat" "anomalyco/tap/opencode-v2" ];
         assert !(lib.elem "mactop" brews);
+        assert lib.hasInfix "@tobilu/qmd@"
+          darwin.home-manager.users.${darwin.system.primaryUser}.home.activation.npmGlobalPackages.data;
         assert !(lib.any (k: lib.elem k determinateOnly) (lib.attrNames darwin.nix.settings));
         assert lib.elem "rsync" systemNames && lib.elem "lazyrsync" systemNames;
         assert (lib.head sampleAgent.StartCalendarInterval).Hour == 2;

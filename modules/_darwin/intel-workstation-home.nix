@@ -73,6 +73,32 @@ in
     run mkdir -p "$HOME/.claude"
   '';
 
+  # WHY: qmd's flake has no x86_64-darwin node_modules hash, so it comes from
+  # npm, pinned here. The npm prefix matches user-workstation-developer.
+  home.file.".npmrc".text = ''
+    prefix=${config.home.homeDirectory}/.npm-global
+    cache=${config.home.homeDirectory}/.npm-cache
+  '';
+  home.sessionPath = [ "${config.home.homeDirectory}/.npm-global/bin" ];
+  home.activation.npmGlobalPackages = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    # GOTCHA: a subshell keeps this PATH from leaking into later steps.
+    (
+    export PATH=${lib.makeBinPath [ pkgs.nodejs pkgs.coreutils ]}:/usr/bin:/bin
+    prefix="$HOME/.npm-global"
+    for spec in @tobilu/qmd@2.9.0; do
+      name="''${spec%@*}"
+      want="''${spec##*@}"
+      have=$(node -p "require('$prefix/lib/node_modules/$name/package.json').version" 2>/dev/null || true)
+      if [ "$have" != "$want" ]; then
+        # GOTCHA: needs network; a failed install warns instead of failing
+        # the whole activation.
+        run npm install --global --prefix "$prefix" "$spec" \
+          || echo "warning: npm install of $spec failed; rerun darwin-rebuild switch" >&2
+      fi
+    done
+    )
+  '';
+
   home.packages =
     # 1. llm-agents, built from source for this system.
     # (rtk comes from rtk-hooks; gh-fnox and bw-fnox from programs.fnox.)
