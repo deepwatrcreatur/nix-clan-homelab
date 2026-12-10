@@ -423,8 +423,8 @@
     dhcpReservation = { macAddress = "d0:67:e5:ba:fb:68"; scope = "LAN"; };
   };
 
-  # Downstream of sw-main TenGigabitEthernet5. Factory static IP 192.168.1.199;
-  # the reservation applies once its management interface is set to DHCP.
+  # GOTCHA: its DHCP client keeps re-requesting a NAKed lease, so the switch
+  # uses a static 10.10.18.15; the reservation only holds the address.
   sw-yuanley-ys100-0008ms = {
     kind = "appliance";
     addresses.ip = "10.10.18.15";
@@ -443,7 +443,8 @@
     };
   };
 
-  # Behind HP 2910al port 43; feeds AP22, AP11 and the 418 doorbell.
+  # WHY: behind HP 2910al port 43, it is the single path for AP22, AP11 and
+  # the 418 doorbell; check it first when those drop off the LAN.
   sw-linksys-srw224p = {
     kind = "appliance";
     addresses.ip = "10.10.18.16";
