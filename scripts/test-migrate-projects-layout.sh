@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Exercise the public migration entry point against disposable Git worktrees.
+set -euo pipefail
+script=$(cd "$(dirname "$0")" && pwd)/migrate-projects-layout.sh
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+unset PROJECTS_ROOT
+
+setup() {
+  export HOME="$fixture/$1"
+  repo=$HOME/flakes/example
+  legacy=$HOME/flakes-worktrees/example/beads
+  active=$HOME/Projects/beads/example
+  recovery=$HOME/Projects/beads-recovery/example
+  mkdir -p "$repo"
+  git -C "$repo" init -q
+  git -C "$repo" -c user.name=Test -c user.email=test@example.invalid commit -qm initial --allow-empty
+  git -C "$repo" worktree add -q --detach "$legacy"
+}
+
+check_worktree() {
+  test "$(git -C "$1" rev-parse --show-toplevel)" = "$1"
+  git -C "$HOME/Projects/flakes/example" worktree list --porcelain |
+    grep -Fx "worktree $1" >/dev/null
+}
+
+setup normal
+nested=$HOME/flakes-worktrees/example/feature/beads
+git -C "$repo" worktree add -q --detach "$nested"
+bash "$script" --apply >"$fixture/normal.log"
+check_worktree "$active"
+check_worktree "$HOME/Projects/worktrees/example/feature/beads"
+test ! -e "$recovery"
+
+setup unpublished
+git -C "$repo" worktree add -q --detach "$active"
+git -C "$legacy" -c user.name=Test -c user.email=test@example.invalid commit -qm unpublished --allow-empty
+unpublished=$(git -C "$legacy" rev-parse HEAD)
+active_head=$(git -C "$active" rev-parse HEAD)
+test "$unpublished" != "$active_head"
+test -z "$(git -C "$legacy" status --porcelain)"
+bash "$script" >"$fixture/dry-run.log"
+grep -F "$recovery" "$fixture/dry-run.log" >/dev/null
+test -d "$legacy"
+test ! -e "$recovery"
+test ! -e "$HOME/Projects/flakes"
+bash "$script" --apply >"$fixture/unpublished.log"
+check_worktree "$active"
+check_worktree "$recovery"
+test "$(git -C "$recovery" rev-parse HEAD)" = "$unpublished"
+test "$(git -C "$active" rev-parse HEAD)" = "$active_head"
+bash "$script" --apply >"$fixture/rerun.log"
+test "$(git -C "$recovery" rev-parse HEAD)" = "$unpublished"
+
+setup dirty
+git -C "$repo" worktree add -q --detach "$active"
+printf 'local work\n' >"$legacy/local.txt"
+bash "$script" --apply >"$fixture/dirty.log"
+check_worktree "$recovery"
+test "$(cat "$recovery/local.txt")" = "local work"
+
+setup equivalent
+git -C "$repo" worktree add -q --detach "$active"
+bash "$script" --apply >"$fixture/equivalent.log"
+check_worktree "$recovery"
+test "$(git -C "$recovery" rev-parse HEAD)" = "$(git -C "$active" rev-parse HEAD)"
+
+setup blocked
+git -C "$repo" worktree add -q --detach "$active"
+mkdir -p "$recovery"
+printf 'keep me\n' >"$recovery/sentinel"
+if bash "$script" --apply >"$fixture/blocked.log" 2>&1; then
+  echo "expected migration to reject an occupied recovery path" >&2
+  exit 1
+fi
+grep -F 'nothing moved' "$fixture/blocked.log" >/dev/null
+test "$(cat "$recovery/sentinel")" = "keep me"
+test -d "$legacy"
+test ! -e "$HOME/Projects/flakes"
+test ! -e "$HOME/Projects/worktrees"
+
+setup wrong_repo
+mkdir -p "$active"
+git -C "$active" init -q
+if bash "$script" --apply >"$fixture/wrong-repo.log" 2>&1; then
+  echo "expected migration to reject an unrelated replacement" >&2
+  exit 1
+fi
+grep -F 'nothing moved' "$fixture/wrong-repo.log" >/dev/null
+test -d "$legacy"
+test -d "$active/.git"
+test ! -e "$HOME/Projects/flakes"
+
+setup bare
+# The live layout also uses bare control repos and detached checkout worktrees.
+rm -rf "$repo" "$legacy"
+git init -q --bare "$repo"
+seed="$HOME/seed"
+git init -q "$seed"
+git -C "$seed" -c user.name=Test -c user.email=test@example.invalid commit -qm initial --allow-empty
+git -C "$seed" push -q "$repo" HEAD:refs/heads/test
+git -C "$repo" worktree add -q --detach "$legacy" refs/heads/test
+git -C "$repo" worktree add -q --detach "$active" refs/heads/test
+bash "$script" --apply >"$fixture/bare.log"
+check_worktree "$active"
+check_worktree "$recovery"
+
+echo "Projects migration queue regressions passed"

@@ -4,8 +4,9 @@
 #   ~/flakes/<repo>                   -> ~/Projects/flakes/<repo>
 #   ~/flakes-worktrees/<repo>/<wt>    -> ~/Projects/worktrees/<repo>/<wt>
 #   ~/flakes-worktrees/<repo>/beads   -> ~/Projects/beads/<repo>
+#   (if occupied, preserve the old queue under ~/Projects/beads-recovery/<repo>)
 #
-# then runs `git worktree repair` for every linked worktree (worktrees store
+# The script then runs `git worktree repair` for every linked worktree (worktrees store
 # absolute paths in both directions, so a plain mv breaks them) and leaves
 # ~/flakes and ~/flakes-worktrees as symlinks to the new directories.
 #
@@ -21,7 +22,7 @@ for arg in "$@"; do
   case $arg in
     --apply) apply=1 ;;
     --force) force=1 ;;
-    -h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -32,6 +33,7 @@ root=${PROJECTS_ROOT:-$HOME/Projects}
 new_repos=$root/flakes
 new_wt=$root/worktrees
 new_beads=$root/beads
+recovery_beads=$root/beads-recovery
 
 run() {
   printf '+ %s\n' "$*"
@@ -47,7 +49,7 @@ if [ ! -d "$old_repos" ] || [ -L "$old_repos" ]; then
   exit 1
 fi
 for dir in "$new_repos" "$new_wt"; do
-  if [ -e "$dir" ]; then
+  if [ -e "$dir" ] || [ -L "$dir" ]; then
     echo "$dir already exists; merge it by hand first." >&2
     exit 1
   fi
@@ -80,14 +82,31 @@ if [ -n "$busy" ]; then
   fi
 fi
 
-# Map an old path to its new location; beads queue worktrees get their own tree.
+# Only <repo>/beads is a legacy queue, not e.g. <repo>/feature/beads.
+legacy_queue() {
+  local relative=${1#"$old_wt"/}
+  case $relative in
+    /* | */*/*) return 1 ;;
+    ?*/beads) [ "$relative" != "$1" ] ;;
+    *) return 1 ;;
+  esac
+}
+
+# A replacement must be a distinct linked worktree of this same repo.
+valid_replacement() {
+  local path=$1 common=$2 old=$3 admin backlink
+  [ -d "$path" ] && [ ! -L "$path" ] && [ -f "$path/.git" ] && [ ! -L "$path/.git" ] || return 1
+  admin=$(git -C "$path" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+  admin=$(cd "$admin" && pwd -P) || return 1
+  [ "${admin%/*}" = "$common/worktrees" ] || return 1
+  IFS= read -r backlink <"$admin/gitdir" || return 1
+  [ "$backlink" -ef "$path/.git" ] && [ ! "$path/.git" -ef "$old/.git" ]
+}
+
+# Map an old path to its ordinary location; queues are handled separately.
 new_path() {
-  local path=$1 rest
+  local path=$1
   case $path in
-    "$old_wt"/*/beads)
-      rest=${path#"$old_wt"/}
-      printf '%s\n' "$new_beads/${rest%/beads}"
-      ;;
     "$old_wt"/*) printf '%s\n' "$new_wt/${path#"$old_wt"/}" ;;
     "$old_repos"/*) printf '%s\n' "$new_repos/${path#"$old_repos"/}" ;;
     *) printf '%s\n' "$path" ;;
@@ -132,26 +151,35 @@ for repo in "$old_repos"/*/; do
             *) echo "  skip: $path belongs to another repository"; continue ;;
           esac
         fi
-        printf '%s\t%s\t%s\n' "$(new_path "$repo")" "$path" "$(new_path "$path")" >>"$plan"
+        dest=$(new_path "$path")
+        if legacy_queue "$path" && [ -e "$path" ]; then
+          relative=${path#"$old_wt"/}
+          dest=$new_beads/${relative%/beads}
+          if [ -L "$new_beads" ] || { [ -e "$new_beads" ] && [ ! -d "$new_beads" ]; }; then
+            echo "$new_beads is not a real directory; nothing moved." >&2
+            exit 1
+          fi
+          if [ -e "$dest" ] || [ -L "$dest" ]; then
+            if ! valid_replacement "$dest" "$common" "$path"; then
+              echo "$dest is not a distinct linked worktree of $repo; nothing moved." >&2
+              exit 1
+            fi
+            # A failed push can leave a clean queue with unpublished commits.
+            # Never delete a legacy queue, even when its working tree is clean.
+            dest=$recovery_beads/${relative%/beads}
+            if [ -L "$recovery_beads" ] || { [ -e "$recovery_beads" ] && [ ! -d "$recovery_beads" ]; } ||
+               [ -e "$dest" ] || [ -L "$dest" ]; then
+              echo "Recovery path $dest is unavailable; nothing moved." >&2
+              exit 1
+            fi
+            printf '  keep: %s -> %s (new queue already exists)\n' "$path" "$dest"
+          fi
+        fi
+        printf '%s\t%s\t%s\n' "$(new_path "$repo")" "$path" "$dest" >>"$plan"
         ;;
     esac
   done < <(git -C "$repo" worktree list --porcelain)
 done
-
-# WHY: once the new home-manager generation is live, beads-q creates a fresh
-# queue under ~/Projects/beads on its first call. The old queue then has
-# nothing worth keeping (each call hard-resets it), so drop it instead of
-# moving it on top of the new one.
-while IFS=$'\t' read -r repo old new; do
-  case $old in
-    "$old_wt"/*/beads)
-      if [ -e "$new" ]; then
-        old_repo=$old_repos/${repo#"$new_repos"/}
-        run git -C "$old_repo" worktree remove --force "$old"
-      fi
-      ;;
-  esac
-done <"$plan"
 
 run mkdir -p "$root"
 run mv "$old_repos" "$new_repos"
@@ -160,16 +188,17 @@ if [ -d "$old_wt" ] && [ ! -L "$old_wt" ]; then
 fi
 
 while IFS=$'\t' read -r repo old new; do
-  case $old in
-    "$old_wt"/*/beads)
-      moved=$new_wt/${old#"$old_wt"/}
-      if [ "$apply" = 0 ] || [ -e "$moved" ]; then
-        run mkdir -p "$new_beads"
-        run mv "$moved" "$new"
-        if [ "$apply" = 1 ]; then rmdir "$(dirname "$moved")" 2>/dev/null || true; fi
-      fi
-      ;;
-  esac
+  if ! legacy_queue "$old"; then continue; fi
+  moved=$new_wt/${old#"$old_wt"/}
+  if { [ "$apply" = 0 ] && [ -e "$old" ]; } || { [ "$apply" = 1 ] && [ -e "$moved" ]; }; then
+    if [ -e "$new" ] || [ -L "$new" ]; then
+      echo "Queue destination $new appeared during migration; old queue kept at $moved." >&2
+      exit 1
+    fi
+    run mkdir -p "${new%/*}"
+    run mv "$moved" "$new"
+    if [ "$apply" = 1 ]; then rmdir "${moved%/*}" 2>/dev/null || true; fi
+  fi
 done <"$plan"
 
 # WHY: given the new path of each worktree, `git worktree repair` run from the
