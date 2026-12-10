@@ -287,6 +287,9 @@ in
       {
         job_name = "snmp-switches";
         metrics_path = "/snmp";
+        # WHY: the SG300-52P's if_mib walk takes 10-11 s, over the 10 s
+        # default; stay under the 1 m interval (nch-b4k).
+        scrape_timeout = "45s";
         params = {
           module = [ "if_mib" ];
           auth = [ "public_v2" ];
@@ -305,6 +308,10 @@ in
           {
             targets = [ hosts.sw-hp-2910al-48g-poe.addresses.ip ];
             labels.switch = "sw-hp-2910al-48g-poe";
+          }
+          {
+            targets = [ hosts.sw-cisco-sg300-52p.addresses.ip ];
+            labels.switch = "sw-cisco-sg300-52p";
           }
         ];
         relabel_configs = [
