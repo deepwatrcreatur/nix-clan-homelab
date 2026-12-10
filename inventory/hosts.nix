@@ -219,6 +219,15 @@
     ];
   };
 
+  pyrite = {
+    kind = "darwin";
+    system = "x86_64-darwin";
+    addresses.ip = "10.10.11.162";
+    sshUser = "deepwatrcreatur";
+    dhcpReservation = { macAddress = "04:42:1a:ef:25:10"; scope = "LAN"; };
+    description = "Pyrite macOS workstation (ASUS PRIME Z590-A)";
+  };
+
   phoenix-hp-m477 = {
     kind = "appliance";
     addresses.ip = "10.10.11.56";

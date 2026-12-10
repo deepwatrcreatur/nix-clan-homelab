@@ -7,6 +7,13 @@
     clan-core.url = "git+https://git.clan.lol/clan/clan-core?ref=26.05";
     nixpkgs.follows = "clan-core/nixpkgs";
 
+    # WHY: 26.05 is the final Nixpkgs release for Intel macOS.
+    nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
 
