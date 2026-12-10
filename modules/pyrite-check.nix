@@ -21,6 +21,9 @@
         }];
       }).config;
       sampleAgent = withJob.launchd.agents.sample.serviceConfig;
+      # WHY: pyrite runs upstream Nix; nix-darwin's nix.conf validation fails
+      # the switch on Determinate-only settings, and Linux CI cannot build it.
+      determinateOnly = [ "max-open-files" "lazy-trees" "eval-cores" "parallel-eval" "external-builders" ];
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
       expected = [ "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" ];
     in
@@ -32,6 +35,7 @@
         assert darwin.system.defaults.dock.orientation == "left";
         assert darwin.system.defaults.finder.ShowPathbar;
         assert darwin.system.defaults.NSGlobalDomain.KeyRepeat == 2;
+        assert !(lib.any (k: lib.elem k determinateOnly) (lib.attrNames darwin.nix.settings));
         assert lib.elem "rsync" systemNames && lib.elem "lazyrsync" systemNames;
         assert (lib.head sampleAgent.StartCalendarInterval).Hour == 2;
         assert lib.hasPrefix "/Users/" sampleAgent.StandardOutPath;
