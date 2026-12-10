@@ -7,6 +7,7 @@ in
   flake.darwinConfigurations.pyrite = inputs.nix-darwin.lib.darwinSystem {
     modules = [
       inputs.home-manager.darwinModules.home-manager
+      (import ../_darwin/homebrew.nix { inherit (inputs) nix-homebrew; })
       ({ pkgs, ... }: {
         nixpkgs.hostPlatform = system;
         nixpkgs.config.allowDeprecatedx86_64Darwin = true;
