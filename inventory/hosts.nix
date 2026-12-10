@@ -443,6 +443,16 @@
     };
   };
 
+  # Behind HP 2910al port 43; feeds AP22, AP11 and the 418 doorbell.
+  sw-linksys-srw224p = {
+    kind = "appliance";
+    addresses.ip = "10.10.18.16";
+    managementUrl = "http://10.10.18.16";
+    description = "Linksys SRW224P v1.1 (24x 10/100 PoE + 2x 1G, managed)";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "00:1c:10:5f:91:a0"; scope = "LAN"; };
+  };
+
   synology-dsm = {
     kind = "appliance";
     addresses.ip = "10.10.11.88";
