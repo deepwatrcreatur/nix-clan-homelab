@@ -220,6 +220,11 @@ let
           default = "";
           description = "Human-readable host description.";
         };
+        sshOptions = mkOption {
+          type = types.attrsOf (types.oneOf [ types.str types.int types.bool ]);
+          default = { };
+          description = "Extra ssh_config options for this host in the workstation SSH config (docs/inventory.md#ssh-options). A non-empty set also adds hosts with includeSsh = false, such as switches.";
+        };
         managementUrl = mkOption {
           type = types.nullOr types.str;
           default = null;

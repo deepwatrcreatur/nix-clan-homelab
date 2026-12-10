@@ -1,7 +1,11 @@
 { domain, hosts }:
 { lib, pkgs, ... }:
 let
-  sshHosts = lib.filterAttrs (_: host: host.includeSsh && !host.archived && host.sshTarget != null) hosts;
+  # WHY: devices outside the fleet (switches) opt in with sshOptions, so
+  # per-device quirks live in their inventory record, not here.
+  sshHosts = lib.filterAttrs (
+    _: host: (host.includeSsh || host.sshOptions != { }) && !host.archived && host.sshTarget != null
+  ) hosts;
   settings = lib.mapAttrs' (
     name: host:
     lib.nameValuePair (lib.concatStringsSep " " ([ name ] ++ host.aliases)) (
@@ -11,6 +15,7 @@ let
       }
       # WHY: Clan host certificates name the canonical DNS name even when the endpoint is an IP.
       // lib.optionalAttrs (host.migrated || host.kind == "proxmox") { HostKeyAlias = host.sshHostKeyAlias; }
+      // host.sshOptions
     )
   ) sshHosts;
   # WHY: pin GitHub's official ED25519 host key so fresh workstations with
@@ -40,29 +45,6 @@ let
         "${lib.concatStringsSep "," names} ${lib.concatStringsSep " " (lib.take 2 (lib.splitString " " (lib.removeSuffix "\n" (builtins.readFile key))))}\n"
     ) sshHosts
   );
-  # WHY: the managed switches run old SSH servers that modern OpenSSH refuses
-  # by default, and accept RSA user keys only (nch-bnh). Each entry enables just
-  # the legacy algorithm its switch offers.
-  switchIdentity = "~/.ssh/id_rsa_switches";
-  switchSsh =
-    name: legacy:
-    lib.optionalAttrs (hosts ? ${name}) {
-      ${name} = {
-        HostName = hosts.${name}.addresses.ip;
-        IdentityFile = switchIdentity;
-        PubkeyAcceptedAlgorithms = "+ssh-rsa";
-        HostKeyAlgorithms = "+ssh-rsa";
-        # GOTCHA: a stale master would outlive a switch reboot; reconnect each time.
-        ControlMaster = "no";
-      } // legacy;
-    };
-  switchSettings =
-    switchSsh "sw-cisco-sg300-52p" { KexAlgorithms = "+diffie-hellman-group-exchange-sha1"; }
-    // switchSsh "sw-hp-2910al-48g-poe" {
-      User = "admin";
-      KexAlgorithms = "+diffie-hellman-group14-sha1";
-    }
-    // switchSsh "sw-yuanley-ys100-0008ms" { User = "admin"; };
   materialize = pkgs.writeShellScript "materialize-workstation-ssh-config" ''
     set -eu
     path="$1"
@@ -80,7 +62,7 @@ in
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
-    settings = settings // switchSettings // {
+    settings = settings // {
       "*" = {
         UserKnownHostsFile = "~/.ssh/known_hosts_dynamic ~/.ssh/known_hosts_managed";
         ControlMaster = "auto";
