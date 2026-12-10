@@ -313,6 +313,10 @@ in
             targets = [ hosts.sw-cisco-sg300-52p.addresses.ip ];
             labels.switch = "sw-cisco-sg300-52p";
           }
+          {
+            targets = [ hosts.sw-linksys-srw224p.addresses.ip ];
+            labels.switch = "sw-linksys-srw224p";
+          }
         ];
         relabel_configs = [
           { source_labels = [ "__address__" ]; target_label = "__param_target"; }

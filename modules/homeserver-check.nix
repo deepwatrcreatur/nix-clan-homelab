@@ -21,7 +21,7 @@
         assert host.services.gatus.enable;
         assert !host.systemd.services.gatus.serviceConfig.DynamicUser;
         assert host.services.homepage-dashboard.enable;
-        assert networking != null && builtins.length networking.Networking == 6;
+        assert networking != null && builtins.length networking.Networking == 7;
         assert lib.any (e: e ? "YuanLey YS100-0008MS (8x 10G SFP+, managed)") networking.Networking;
         assert host.systemd.services ? hbbs;
         assert host.systemd.services ? hbbr;

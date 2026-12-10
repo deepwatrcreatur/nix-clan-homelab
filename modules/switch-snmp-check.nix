@@ -19,6 +19,7 @@
           "sw-yuanley-ys100-0008ms"
           "sw-hp-2910al-48g-poe"
           "sw-cisco-sg300-52p"
+          "sw-linksys-srw224p"
         ];
         pkgs.runCommand "switch-snmp" { } "touch $out";
     };
