@@ -302,6 +302,10 @@ in
             targets = [ hosts.sw-yuanley-ys100-0008ms.addresses.ip ];
             labels.switch = "sw-yuanley-ys100-0008ms";
           }
+          {
+            targets = [ hosts.sw-hp-2910al-48g-poe.addresses.ip ];
+            labels.switch = "sw-hp-2910al-48g-poe";
+          }
         ];
         relabel_configs = [
           { source_labels = [ "__address__" ]; target_label = "__param_target"; }

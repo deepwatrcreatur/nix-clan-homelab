@@ -17,6 +17,7 @@
         assert lib.all (name: lib.elem hosts.${name}.addresses.ip targets) [
           "sw-main"
           "sw-yuanley-ys100-0008ms"
+          "sw-hp-2910al-48g-poe"
         ];
         pkgs.runCommand "switch-snmp" { } "touch $out";
     };
