@@ -9,6 +9,7 @@
     nixos.users.users.deepwatrcreatur.openssh.authorizedKeys.keyFiles = [
       ../../keys/deepwatrcreatur-stable.pub
       ../../keys/deepwatrcreatur-phoenix.pub
+      ../../keys/deepwatrcreatur-pyrite.pub
     ];
   };
 }

@@ -112,6 +112,8 @@ in
     # 2. Upstream Intel binaries.
     ++ (with intelBinaries; [
       amp
+      antigravity-cli
+      flow-control
       forgecode
       kilocode-cli
       workmux
@@ -132,7 +134,6 @@ in
       dysk
       ffmpeg
       ffmpegthumbnailer
-      flow-control
       git-lfs
       glances
       gnupg
@@ -168,7 +169,7 @@ in
       xdg-ninja
       yazi
       yt-dlp
-      (callPackage ../_hm/emerald-shell/spinnyfetch.nix { })
+      # (spinnyfetch is left out: its Go code reads Linux-only syscall structs.)
     ])
     ++ [
       inputs.nix-deepseek-harness.packages.${system}.default

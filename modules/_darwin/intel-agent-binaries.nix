@@ -99,4 +99,54 @@ in
       sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     };
   };
+
+  # WHY: from the darwin_amd64 manifest that antigravity's install.sh reads.
+  antigravity-cli = stdenvNoCC.mkDerivation rec {
+    pname = "antigravity-cli";
+    version = "1.5.28";
+    src = fetchurl {
+      url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-5974023193100288/darwin-x64/cli_mac_x64.tar.gz";
+      hash = "sha512-bqGJFOG4YkCnXTaRPio/nXt5FETFNf94UaPsUMYL3HYj2EQFZZa4FE4QAH2xFidGvFKdK2jVDc9QsrkvQqCGlA==";
+    };
+    sourceRoot = ".";
+    dontStrip = true;
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 antigravity $out/bin/agy
+      runHook postInstall
+    '';
+    meta = {
+      description = "CLI for Google Antigravity, an agentic development platform";
+      homepage = "https://antigravity.google";
+      license = lib.licenses.unfree;
+      mainProgram = "agy";
+      platforms = [ "x86_64-darwin" ];
+      sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    };
+  };
+
+  # WHY: nixpkgs 26.05's zig build of flow-control fails on x86_64-darwin.
+  flow-control = stdenvNoCC.mkDerivation rec {
+    pname = "flow-control";
+    version = "0.7.2";
+    src = fetchurl {
+      url = "https://github.com/neurocyte/flow/releases/download/v${version}/flow-v${version}-macos-x86_64.tar.gz";
+      hash = "sha256-22volYTvQRSLCly0QCOfBhN8HJ5xq1igPokJmb6q9aM=";
+    };
+    sourceRoot = ".";
+    dontStrip = true;
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 flow $out/bin/flow
+      runHook postInstall
+    '';
+    meta = {
+      description = "Programmer's text editor";
+      homepage = "https://github.com/neurocyte/flow";
+      license = lib.licenses.mit;
+      mainProgram = "flow";
+      platforms = [ "x86_64-darwin" ];
+      sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    };
+  };
 }
