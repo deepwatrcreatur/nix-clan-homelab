@@ -1,4 +1,7 @@
-{ den, inputs, ... }:
+{ config, den, inputs, ... }:
+let
+  primaryMac = config.homelab.hosts.phoenix.dhcpReservation.macAddress;
+in
 {
   den.aspects.phoenix = {
     includes = with den.aspects; [
@@ -45,7 +48,7 @@
         inputs.nix-omarchy-iphone-mirror.nixosModules.default
         ../../machines/phoenix-disko.nix
         ../../machines/phoenix-hardware.nix
-        ../../machines/phoenix-networking.nix
+        (import ../../machines/phoenix-networking.nix { inherit primaryMac; })
         {
           services.omarchy-screen-mirroring.enable = true;
           services.omarchy-iphone-mirror.enable = true;

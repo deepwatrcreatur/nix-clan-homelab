@@ -211,7 +211,11 @@
     addresses.ip = "10.10.11.92";
     sshUser = "deepwatrcreatur";
     description = "Phoenix workstation";
-    dhcpReservation = { macAddress = "24:8A:07:8D:66:86"; scope = "LAN"; };
+    # WHY: onboard RTL8125 (enp78s0) on the multi-gig switch at 2.5G since
+    # 2026-12-10 (nch-sny.75). The ConnectX-4 Lx keeps a dynamic lease; its
+    # port 1 is the 25G point-to-point link to emerald. The I225-V (rev 01,
+    # an early stepping with known link drops) stays unused.
+    dhcpReservation = { macAddress = "D8:5E:D3:0A:1B:DB"; scope = "LAN"; };
     migrated = true;
     roles = [
       "remoteBuilderClient"
