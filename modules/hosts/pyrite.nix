@@ -13,6 +13,11 @@ in
       ({ pkgs, ... }: {
         nixpkgs.hostPlatform = system;
         nixpkgs.config.allowDeprecatedx86_64Darwin = true;
+        nixpkgs.config.allowUnfree = true;
+        # WHY: builds llm-agents' packages against this nixpkgs; its own
+        # package set has no x86_64-darwin.
+        nixpkgs.overlays = [ inputs.llm-agents.overlays.shared-nixpkgs ];
+        services.tailscale.enable = true;
         networking.hostName = "pyrite";
         system.primaryUser = sshUser;
         system.stateVersion = 7;
@@ -75,10 +80,9 @@ in
             ../_hm/emerald-shell/starship.nix
             ../_hm/emerald-shell/tmux-enhanced.nix
             ../_hm/workstation-desktop/fastfetch.nix
-            # WHY: upstream's install script rejects Intel Macs; the herdr
-            # flake builds from source for x86_64-darwin. llm-agents has no
-            # x86_64-darwin herdr-app, so only the TUI is enabled here.
-            (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) herdr llm-agents-herdr-app; })
+            # WHY: herdr's install script rejects Intel Macs, but its flake
+            # builds x86_64-darwin from source; herdr-app has no Intel build.
+            (import ../_darwin/intel-workstation-home.nix { inherit inputs; })
             (import ../_hm/emerald-shell/ssh.nix { inherit domain hosts; })
           ];
 
@@ -114,7 +118,6 @@ in
             eza.enable = true;
             fzf.enable = true;
             git.enable = true;
-            herdr.enable = true;
             helix = {
               enable = true;
               settings = {

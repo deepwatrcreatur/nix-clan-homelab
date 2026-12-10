@@ -24,8 +24,10 @@
       # WHY: pyrite runs upstream Nix; nix-darwin's nix.conf validation fails
       # the switch on Determinate-only settings, and Linux CI cannot build it.
       determinateOnly = [ "max-open-files" "lazy-trees" "eval-cores" "parallel-eval" "external-builders" ];
+      homeNames = map (p: p.pname or p.name) darwin.home-manager.users.${darwin.system.primaryUser}.home.packages;
+      brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
-      expected = [ "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" ];
+      expected = [ "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" ];
     in
     {
       checks.pyrite-darwin =
@@ -35,6 +37,10 @@
         assert darwin.system.defaults.dock.orientation == "left";
         assert darwin.system.defaults.finder.ShowPathbar;
         assert darwin.system.defaults.NSGlobalDomain.KeyRepeat == 2;
+        # WHY: macminim4's tools, each from a source with current Intel builds.
+        assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
+        assert lib.all (b: lib.elem b brews) [ "bitwarden-cli" "mole" "ccat" "anomalyco/tap/opencode-v2" ];
+        assert !(lib.elem "mactop" brews);
         assert !(lib.any (k: lib.elem k determinateOnly) (lib.attrNames darwin.nix.settings));
         assert lib.elem "rsync" systemNames && lib.elem "lazyrsync" systemNames;
         assert (lib.head sampleAgent.StartCalendarInterval).Hour == 2;

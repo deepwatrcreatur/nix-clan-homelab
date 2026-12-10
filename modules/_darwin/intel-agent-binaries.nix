@@ -1,0 +1,102 @@
+# WHY: llm-agents packages these from per-platform upstream binaries but has
+# no x86_64-darwin entries; upstream does publish Intel builds. Versions are
+# pinned here (not read from llm-agents) so a bump there cannot pair a new
+# version with these hashes. Refresh with nix-prefetch-url when updating.
+{ lib, stdenvNoCC, fetchurl }:
+let
+  single =
+    { pname, version, url, hash, bin, description, homepage, license }:
+    stdenvNoCC.mkDerivation {
+      inherit pname version;
+      src = fetchurl { inherit url hash; };
+      dontUnpack = true;
+      dontStrip = true;
+      installPhase = ''
+        runHook preInstall
+        install -Dm755 $src $out/bin/${bin}
+        runHook postInstall
+      '';
+      meta = {
+        inherit description homepage license;
+        mainProgram = bin;
+        platforms = [ "x86_64-darwin" ];
+        sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+      };
+    };
+in
+{
+  amp = single rec {
+    pname = "amp";
+    version = "0.0.1796616041-g6c715d";
+    url = "https://static.ampcode.com/cli/${version}/amp-darwin-x64";
+    hash = "sha256-3WGcUhVzMwZ+jBIIKdFSf9Dn/vhANiwIDYrSZct9/ww=";
+    bin = "amp";
+    description = "Sourcegraph Amp coding agent CLI";
+    homepage = "https://ampcode.com";
+    license = lib.licenses.unfree;
+  };
+
+  forgecode = single rec {
+    pname = "forgecode";
+    version = "2.14.0";
+    url = "https://github.com/tailcallhq/forgecode/releases/download/v${version}/forge-x86_64-apple-darwin";
+    hash = "sha256-tCsqvGk2sRPoxguMROPA5Wc/2Xw9fM7r0fuLgwlxSf4=";
+    bin = "forge";
+    description = "Forge AI pair programmer";
+    homepage = "https://forgecode.dev";
+    license = lib.licenses.asl20;
+  };
+
+  workmux = stdenvNoCC.mkDerivation rec {
+    pname = "workmux";
+    version = "0.1.286";
+    src = fetchurl {
+      url = "https://github.com/raine/workmux/releases/download/v${version}/workmux-darwin-amd64.tar.gz";
+      hash = "sha256-7rIHmDAbWGwBA2BaSqoHxDf63IDBHTrM1GWGFu76/YQ=";
+    };
+    sourceRoot = ".";
+    dontStrip = true;
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 workmux $out/bin/workmux
+      runHook postInstall
+    '';
+    meta = {
+      description = "Git worktrees and tmux windows for parallel agent work";
+      homepage = "https://github.com/raine/workmux";
+      license = lib.licenses.mit;
+      mainProgram = "workmux";
+      platforms = [ "x86_64-darwin" ];
+      sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    };
+  };
+
+  kilocode-cli = stdenvNoCC.mkDerivation rec {
+    pname = "kilocode-cli";
+    version = "7.8.40";
+    src = fetchurl {
+      url = "https://registry.npmjs.org/@kilocode/cli-darwin-x64/-/cli-darwin-x64-${version}.tgz";
+      hash = "sha256-Meqg43bXZHHFD/XY+KLuLx4wr+3TX9Z5XgsrlvHg/yk=";
+    };
+    sourceRoot = "package";
+    dontBuild = true;
+    dontStrip = true;
+    # GOTCHA: kilo resolves tree-sitter and console assets next to itself,
+    # so the whole bin/ directory moves together.
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/libexec/kilocode $out/bin
+      cp -r bin/. $out/libexec/kilocode/
+      ln -s $out/libexec/kilocode/kilo $out/bin/kilocode
+      runHook postInstall
+    '';
+    meta = {
+      description = "Kilo Code CLI coding agent";
+      homepage = "https://kilocode.ai/cli";
+      license = lib.licenses.asl20;
+      mainProgram = "kilocode";
+      platforms = [ "x86_64-darwin" ];
+      sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    };
+  };
+}

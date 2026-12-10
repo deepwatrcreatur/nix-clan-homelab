@@ -176,6 +176,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: hunk evaluates only the systems in its `systems` input, and
+    # x86_64-darwin needs a Nixpkgs that still supports it (pyrite).
+    hunk-darwin = {
+      url = "github:modem-dev/hunk";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+      inputs.systems.follows = "systems-x86_64-darwin";
+    };
+    systems-x86_64-darwin.url = "github:nix-systems/x86_64-darwin";
+
     jj-starship = {
       url = "github:dmmulroy/jj-starship/v0.7.1";
       inputs.nixpkgs.follows = "nixpkgs";
