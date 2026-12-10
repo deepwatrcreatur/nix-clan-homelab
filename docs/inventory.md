@@ -23,6 +23,8 @@ the legacy overlap while Unified remains authoritative for unmigrated systems.
 | `dhcpReservation` | `inventory/hosts.nix` | Kea reservation generation; parity check against Unified |
 | `homelab.networks` | `inventory/networks.nix` | Router LAN and management subnets |
 | `includeSsh` | `inventory/hosts.nix` | Managed user SSH config and known-host generation, parity check |
+| `sshOptions` | `inventory/hosts.nix` (default `{ }`) | Managed user SSH config: extra `ssh_config` options for that host; a non-empty set adds the host even with `includeSsh = false` ([SSH options](#ssh-options)) |
+| `managementUrl` | `inventory/hosts.nix` (default `null`) | Homepage Networking section |
 | `archived` | `inventory/hosts.nix` | Active inventory and deployment filtering |
 | `clanCandidate`, `migrated` | `inventory/hosts.nix` | Offline candidate checks, Clan composition and deployment gating |
 
@@ -38,3 +40,37 @@ The router aspect now reads DHCP reservations, Technitium static DNS zones,
 Cloudflare DDNS labels, and subnet facts from NCH inventory.
 `inventory-matches-unified` checks the overlapping reservation and DDNS values
 until their migration bead is closed.
+
+## SSH options
+
+Devices outside the fleet, such as the managed switches, get an entry in
+emerald's SSH config by setting `sshOptions` in their inventory record. The
+record also carries the device's `sshUser`. Keep device-specific workarounds
+there, not in `modules/_hm/emerald-shell/ssh.nix`.
+
+The switches run old SSH servers that current OpenSSH refuses by default.
+Each record enables only the legacy algorithm that switch offers:
+
+| Host | Login user | Extra option |
+| --- | --- | --- |
+| `sw-cisco-sg300-52p` | your SG300 account (`ssh <user>@sw-cisco-sg300-52p`) | `KexAlgorithms +diffie-hellman-group-exchange-sha1` |
+| `sw-hp-2910al-48g-poe` | `admin` | `KexAlgorithms +diffie-hellman-group14-sha1` |
+| `sw-yuanley-ys100-0008ms` | `admin` | `ssh-rsa` host keys only |
+
+All three also set `HostKeyAlgorithms +ssh-rsa`, `PubkeyAcceptedAlgorithms
++ssh-rsa` and `ControlMaster no`. The last one stops a stale master
+connection from outliving a switch reboot.
+
+These switches accept RSA user keys only, so they use a dedicated key,
+`~/.ssh/id_rsa_switches`. If that file is missing, password login still
+works. To set the key up on a fresh workstation:
+
+```sh
+ssh-keygen -t rsa -b 2048 -f ~/.ssh/id_rsa_switches
+ssh-keygen -e -f ~/.ssh/id_rsa_switches.pub   # SSH2 (RFC 4716) form for the switch UIs
+```
+
+Paste the SSH2 form, including the `BEGIN`/`END` lines, into the switch's user
+key page. On the SG300 that is Security > SSH Server > SSH User
+Authentication. The switches' host keys are not pinned; the first connection
+asks to trust them.

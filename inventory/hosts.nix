@@ -375,6 +375,15 @@
     description = "Cisco SG300-52P (52-port PoE, managed)";
     includeSsh = false;
     dhcpReservation = { macAddress = "00:08:32:53:9f:4e"; scope = "LAN"; };
+    # WHY: old SSH server; RSA user keys only (docs/inventory.md#ssh-options).
+    sshOptions = {
+      IdentityFile = "~/.ssh/id_rsa_switches";
+      PubkeyAcceptedAlgorithms = "+ssh-rsa";
+      HostKeyAlgorithms = "+ssh-rsa";
+      # GOTCHA: a stale master would outlive a switch reboot.
+      ControlMaster = "no";
+      KexAlgorithms = "+diffie-hellman-group-exchange-sha1";
+    };
   };
 
   sw-dell-n1124t-on = {
@@ -393,6 +402,16 @@
     description = "HP 2910al-48G-PoE (J9148A)";
     includeSsh = false;
     dhcpReservation = { macAddress = "f0:92:1c:cc:57:00"; scope = "LAN"; };
+    sshUser = "admin";
+    # WHY: old SSH server; RSA user keys only (docs/inventory.md#ssh-options).
+    sshOptions = {
+      IdentityFile = "~/.ssh/id_rsa_switches";
+      PubkeyAcceptedAlgorithms = "+ssh-rsa";
+      HostKeyAlgorithms = "+ssh-rsa";
+      # GOTCHA: a stale master would outlive a switch reboot.
+      ControlMaster = "no";
+      KexAlgorithms = "+diffie-hellman-group14-sha1";
+    };
   };
 
   sw-dell-powerconnect = {
@@ -413,6 +432,15 @@
     description = "YuanLey YS100-0008MS (8x 10G SFP+, managed)";
     includeSsh = false;
     dhcpReservation = { macAddress = "1a:4b:23:17:2e:b2"; scope = "LAN"; };
+    sshUser = "admin";
+    # WHY: offers only ssh-rsa/ssh-dss host keys (docs/inventory.md#ssh-options).
+    sshOptions = {
+      IdentityFile = "~/.ssh/id_rsa_switches";
+      PubkeyAcceptedAlgorithms = "+ssh-rsa";
+      HostKeyAlgorithms = "+ssh-rsa";
+      # GOTCHA: a stale master would outlive a switch reboot.
+      ControlMaster = "no";
+    };
   };
 
   synology-dsm = {

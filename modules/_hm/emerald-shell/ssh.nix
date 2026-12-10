@@ -1,7 +1,11 @@
 { domain, hosts }:
 { lib, pkgs, ... }:
 let
-  sshHosts = lib.filterAttrs (_: host: host.includeSsh && !host.archived && host.sshTarget != null) hosts;
+  # WHY: devices outside the fleet (switches) opt in with sshOptions, so
+  # per-device quirks live in their inventory record, not here.
+  sshHosts = lib.filterAttrs (
+    _: host: (host.includeSsh || host.sshOptions != { }) && !host.archived && host.sshTarget != null
+  ) hosts;
   settings = lib.mapAttrs' (
     name: host:
     lib.nameValuePair (lib.concatStringsSep " " ([ name ] ++ host.aliases)) (
@@ -11,6 +15,7 @@ let
       }
       # WHY: Clan host certificates name the canonical DNS name even when the endpoint is an IP.
       // lib.optionalAttrs (host.migrated || host.kind == "proxmox") { HostKeyAlias = host.sshHostKeyAlias; }
+      // host.sshOptions
     )
   ) sshHosts;
   # WHY: pin GitHub's official ED25519 host key so fresh workstations with
