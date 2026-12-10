@@ -8,6 +8,7 @@ in
     modules = [
       inputs.home-manager.darwinModules.home-manager
       (import ../_darwin/homebrew.nix { inherit (inputs) nix-homebrew; })
+      ../_darwin/macos-defaults.nix
       ({ pkgs, ... }: {
         nixpkgs.hostPlatform = system;
         nixpkgs.config.allowDeprecatedx86_64Darwin = true;

@@ -1,0 +1,297 @@
+# WHY: the operator's macOS preferences, ported from unified's macminim4
+# (modules/nix-darwin/default.nix, system-limits.nix, pam.nix and common/).
+# macminim4-only parts (external /nix volume, Determinate Nix) stay out.
+{ config, lib, ... }:
+{
+  security.pam.services.sudo_local.enable = true;
+
+  # WHY: large Nix builds exhaust macOS's default open-file limit.
+  nix.settings.max-open-files = 200000;
+  launchd.daemons.limit-maxfiles = {
+    script = "/bin/launchctl limit maxfiles 65536 200000";
+    serviceConfig = {
+      RunAtLoad = true;
+      KeepAlive = false;
+    };
+  };
+
+  system.defaults = {
+    NSGlobalDomain = {
+      AppleInterfaceStyle = "Dark";
+      AppleShowScrollBars = "Always";
+      "com.apple.swipescrolldirection" = true;
+      KeyRepeat = 2;
+      InitialKeyRepeat = 15;
+      AppleKeyboardUIMode = 3;
+
+      AppleICUForce24HourTime = false;
+      AppleMeasurementUnits = "Centimeters";
+      AppleMetricUnits = 1;
+      AppleTemperatureUnit = "Celsius";
+
+      AppleShowAllFiles = true;
+      AppleShowAllExtensions = true;
+      "com.apple.springing.enabled" = true;
+      "com.apple.springing.delay" = 0.0;
+
+      NSNavPanelExpandedStateForSaveMode = true;
+      NSDocumentSaveNewDocumentsToCloud = false;
+    };
+
+    LaunchServices.LSQuarantine = false;
+
+    screencapture = {
+      location = "~/Pictures/Screenshots";
+      disable-shadow = true;
+      type = "png";
+    };
+
+    smb = {
+      NetBIOSName = config.networking.hostName;
+      ServerDescription = config.networking.hostName;
+    };
+
+    finder = {
+      AppleShowAllExtensions = true;
+      AppleShowAllFiles = true;
+      CreateDesktop = true;
+      FXEnableExtensionChangeWarning = true;
+      FXPreferredViewStyle = "Nlsv";
+      FXRemoveOldTrashItems = true;
+      _FXShowPosixPathInTitle = true;
+      _FXSortFoldersFirst = true;
+      _FXSortFoldersFirstOnDesktop = false;
+      NewWindowTarget = "Home";
+      QuitMenuItem = true;
+      ShowExternalHardDrivesOnDesktop = true;
+      ShowMountedServersOnDesktop = true;
+      ShowPathbar = true;
+      ShowRemovableMediaOnDesktop = true;
+      ShowStatusBar = true;
+    };
+
+    dock = {
+      minimize-to-application = false;
+      orientation = "left";
+      autohide = true;
+      showhidden = true;
+      mouse-over-hilite-stack = true;
+      show-recents = true;
+      mru-spaces = false;
+      tilesize = 48;
+      largesize = 64;
+      magnification = true;
+      enable-spring-load-actions-on-all-items = true;
+      # GOTCHA: entries are paths, so the casks must already be installed.
+      persistent-apps = lib.optionals config.homebrew.enable (
+        lib.optional (lib.elem "zen" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Zen.app"; }
+        ++ lib.optional (lib.elem "ghostty" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Ghostty.app"; }
+      );
+    };
+
+    trackpad = {
+      Clicking = true;
+      TrackpadThreeFingerDrag = true;
+      TrackpadRightClick = true;
+    };
+
+    CustomSystemPreferences = {
+      "com.apple.screensaver" = {
+        askForPassword = 0;
+        showClock = 1;
+        idleTime = 1200;
+      };
+
+      "com.apple.menuextra.clock" = {
+        Show24Hour = true;
+        ShowDate = true;
+        ShowDayOfWeek = true;
+        IsAnalog = false;
+      };
+
+      "com.apple.universalaccess" = {
+        mouseDriver = false;
+        stickyKey = false;
+        slowKey = false;
+        switchOnOffKey = false;
+        voiceOverOnOffKey = false;
+        closeViewTrackpadGestureZoomEnabled = true;
+        closeViewScrollWheelToggle = false;
+        closeViewZoomFactor = 1.0;
+      };
+
+      "com.apple.desktopservices" = {
+        DSDontWriteNetworkStores = true;
+        DSDontWriteUSBStores = true;
+      };
+
+      "com.apple.finder" = {
+        DisableAllAnimations = true;
+        FXArrangeGroupViewBy = "Name";
+        FxDefaultSearchScope = "SCcf";
+        WarnOnEmptyTrash = false;
+      };
+
+      "com.apple.dock" = {
+        autohide-time-modifier = 0.0;
+        autohide-delay = 0.0;
+        expose-animation-duration = 0.0;
+        springboard-show-duration = 0.0;
+        springboard-hide-duration = 0.0;
+        springboard-page-duration = 0.0;
+        launchanim = 0;
+        wvous-tr-corner = 0;
+        wvous-br-corner = 0;
+        # Ctrl + top-left: disable screen saver; ctrl + bottom-left: Launchpad.
+        wvous-tl-corner = 6;
+        wvous-tl-modifier = 262144;
+        wvous-bl-corner = 11;
+        wvous-bl-modifier = 262144;
+      };
+
+      "org.hammerspoon.Hammerspoon".MJConfigFile = "~/.config/hammerspoon/init.lua";
+
+      "org.p0deje.Maccy" = {
+        KeyboardShortcuts_delete = 0;
+        KeyboardShortcuts_pin = 0;
+        # control+command+v
+        KeyboardShortcuts_popup = builtins.toJSON {
+          carbonKeyCode = 9;
+          carbonModifiers = 4352;
+        };
+        SUEnableAutomaticChecks = 0;
+        enabledPasteboardTypes = [
+          "public.png"
+          "public.file-url"
+          "public.utf8-plain-text"
+          "public.rtf"
+          "public.tiff"
+          "public.html"
+        ];
+        menuIcon = "clipboard";
+        popupPosition = "window";
+        searchMode = "fuzzy";
+        showFooter = 0;
+        showSearch = 1;
+        showTitle = 0;
+      };
+
+      "com.apple.AppleMultitouchTrackpad" = {
+        Clicking = true;
+        DragLock = false;
+        Dragging = false;
+        TrackpadCornerSecondaryClick = false;
+        TrackpadPinch = true;
+        TrackpadRotate = true;
+        TrackpadScroll = true;
+        TrackpadFourFingerVertSwipeGesture = 2;
+        TrackpadFourFingerHorizSwipeGesture = 2;
+        TrackpadThreeFingerVertSwipeGesture = 2;
+        TrackpadThreeFingerHorizSwipeGesture = 2;
+        TrackpadFiveFingerPinchGesture = 2;
+        TrackpadFourFingerPinchGesture = 2;
+        TrackpadThreeFingerDrag = true;
+        TrackpadThreeFingerTapGesture = false;
+        TrackpadTwoFingerDoubleTapGesture = true;
+        TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
+        TrackpadHorizScroll = true;
+        TrackpadMomentumScroll = true;
+        USBMouseStopsTrackpad = false;
+        TrackpadHandResting = true;
+        TrackpadRightClick = true;
+        ActuateDetents = true;
+        FirstClickThreshold = true;
+        SecondClickThreshold = true;
+        ForceSuppressed = false;
+        UserPreferences = true;
+        version = 12;
+      };
+
+      "com.apple.driver.AppleBluetoothMultitouch.trackpad" = {
+        Clicking = true;
+        DragLock = false;
+        Dragging = false;
+        TrackpadCornerSecondaryClick = false;
+        TrackpadRightClick = true;
+        TrackpadScroll = true;
+        TrackpadPinch = true;
+        TrackpadRotate = true;
+        TrackpadMomentumScroll = true;
+        TrackpadThreeFingerDrag = true;
+        TrackpadThreeFingerTapGesture = false;
+        TrackpadThreeFingerVertSwipeGesture = 2;
+        TrackpadThreeFingerHorizSwipeGesture = 2;
+        TrackpadTwoFingerDoubleTapGesture = true;
+        TrackpadTwoFingerFromRightEdgeSwipeGesture = 3;
+        TrackpadFourFingerVertSwipeGesture = 2;
+        TrackpadFourFingerHorizSwipeGesture = 2;
+        TrackpadFourFingerPinchGesture = 2;
+        TrackpadFiveFingerPinchGesture = 2;
+        TrackpadHandResting = true;
+        USBMouseStopsTrackpad = false;
+        UserPreferences = true;
+        version = 5;
+      };
+
+      "com.apple.AppleMultitouchMouse" = {
+        MouseButtonMode = "OneButton";
+        MouseButtonDivision = 55;
+        MouseHorizontalScroll = true;
+        MouseVerticalScroll = true;
+        MouseMomentumScroll = true;
+        MouseOneFingerDoubleTapGesture = false;
+        MouseTwoFingerDoubleTapGesture = 3;
+        MouseTwoFingerHorizSwipeGesture = 2;
+        UserPreferences = true;
+        version = true;
+      };
+
+      "com.apple.driver.AppleBluetoothMultitouch.mouse" = {
+        MouseButtonMode = "OneButton";
+        MouseButtonDivision = 55;
+        MouseHorizontalScroll = true;
+        MouseVerticalScroll = true;
+        MouseMomentumScroll = true;
+        MouseOneFingerDoubleTapGesture = false;
+        MouseTwoFingerDoubleTapGesture = 3;
+        MouseTwoFingerHorizSwipeGesture = 2;
+        UserPreferences = true;
+      };
+
+      "com.apple.driver.AppleHIDMouse" = {
+        Button1 = 1;
+        Button2 = 2;
+        Button3 = 0;
+        Button4 = 0;
+        Button4Click = 0;
+        Button4Force = 0;
+        ButtonDominance = 1;
+        ScrollH = 1;
+        ScrollS = 4;
+        ScrollSSize = 30;
+        ScrollV = 1;
+      };
+    };
+  };
+
+  home-manager.sharedModules = [
+    ({ lib, ... }: {
+      xdg.configFile."hammerspoon/init.lua".text = lib.mkDefault "";
+      home.activation.showLibrary = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        /usr/bin/chflags nohidden ~/Library
+      '';
+    })
+  ];
+
+  # WHY: no nix-darwin options exist for these. Software Update stays manual:
+  # an unplanned macOS update can break a hackintosh's OpenCore setup.
+  system.activationScripts.postActivation.text = lib.mkAfter ''
+    /usr/bin/defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled -bool false
+    /usr/bin/defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool false
+    /usr/bin/defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload -bool false
+    # Hide the Fast User Switching menu item.
+    /usr/bin/defaults write /Library/Preferences/.GlobalPreferences.plist MultipleSessionEnabled -bool false
+    /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+    /usr/bin/killall SystemUIServer || true
+  '';
+}

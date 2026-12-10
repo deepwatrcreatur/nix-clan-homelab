@@ -1,7 +1,8 @@
 # WHY: GUI apps with no usable Nix build on macOS come from Homebrew casks;
 # nix-homebrew installs Homebrew itself so a fresh Mac needs no manual step.
 # The cask list is macminim4's from unified (hosts/macminim4/homebrew.nix,
-# modules/nix-darwin/homebrew.nix and its common/ modules).
+# modules/nix-darwin/homebrew.nix and its common/ modules) plus browsers:
+# Nixpkgs drops x86_64-darwin after 26.05, while the casks keep updating.
 { nix-homebrew }:
 { config, lib, pkgs, ... }:
 let
@@ -34,10 +35,12 @@ in
       "cmux"
       "coteditor"
       "discord"
+      "firefox"
       "flux-markdown"
       "font-fira-code"
       "ghostty"
       "gitkraken"
+      "google-chrome"
       "hammerspoon"
       "karabiner-elements"
       "krita"
@@ -46,6 +49,7 @@ in
       "telegram"
       "visual-studio-code"
       "vlc"
+      "zen"
       "zoom"
     ]
     # WHY: the raycast cask requires arm64 since Raycast dropped Intel Macs.
