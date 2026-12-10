@@ -1,7 +1,7 @@
 # beads-q: runs beads-rust against the repo's shared beads-queue branch.
-# UPSTREAM: the script is unified's pkgs/beads-queue.sh, used as is, so the
-# two repos run one wrapper. Package it here because Clan-managed homes do not
-# get unified's overlay.
+# UPSTREAM: the script started as unified's pkgs/beads-queue.sh. unified is
+# archived, so this copy is the maintained one; it has since diverged (queue
+# worktrees default to ~/Projects/beads/<repo>).
 {
   beads-rust,
   coreutils,

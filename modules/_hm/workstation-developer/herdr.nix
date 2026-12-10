@@ -16,7 +16,7 @@ let
         echo "❌ herdr-preflight: BLOCKED. Current directory is a BARE repository."
         echo "Agents must not mutate files directly in bare checkouts."
         echo "Create a linked worktree instead:"
-        echo "  git -C \"$target\" worktree add ~/flakes-worktrees/<repo>/<branch> -b <branch>"
+        echo "  git -C \"$target\" worktree add ${config.projectLayout.worktreesDir}/<repo>/<branch> -b <branch>"
         exit 1
       fi
       echo "ℹ️  herdr-preflight: not inside a git repository."
@@ -32,12 +32,14 @@ let
     elif [ -d "$git_root/.git" ]; then
       echo "⚠️  herdr-preflight: WARNING: Primary repository checkout detected at $git_root."
       echo "To avoid colliding with other agents or operator work, consider creating a linked worktree:"
-      echo "  git -C \"$git_root\" worktree add ~/flakes-worktrees/<repo>/<branch> -b <branch>"
+      echo "  git -C \"$git_root\" worktree add ${config.projectLayout.worktreesDir}/<repo>/<branch> -b <branch>"
       exit 0
     fi
   '';
 in
 {
+  imports = [ ../emerald-shell/project-layout.nix ];
+
   options.programs.herdr = {
     enable = lib.mkEnableOption "herdr - a terminal-native agent multiplexer";
     desktopApp.enable = lib.mkEnableOption "the herdr desktop app (herdr-app)";

@@ -78,6 +78,11 @@
             beads-q ready --json | grep -q tst-abc
             beads-q create "from smoke" -t task -p 3 --actor smoke >/dev/null
             git -C ../remote.git show beads-queue:.beads/issues.jsonl | grep -q '"from smoke"'
+            # The queue worktree defaults to ~/Projects/beads/<repo>, and
+            # BEADS_Q_ROOT (exported by projectLayout) moves it.
+            test -e "$HOME/Projects/beads/src/.git"
+            BEADS_Q_ROOT=$TMPDIR/queues beads-q ready --json | grep -q '"from smoke"'
+            test -e "$TMPDIR/queues/src/.beads/issues.jsonl"
             touch $out
           '';
     };

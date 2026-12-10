@@ -17,12 +17,14 @@ let
   '';
 in
 {
+  # NH_FLAKE and the repo layout variables come from project-layout.nix.
+  imports = [ ./project-layout.nix ];
+
   home = {
     file.".terminfo".source = ./terminfo;
     sessionVariables = {
       EDITOR = "hx";
       VISUAL = "hx";
-      NH_FLAKE = "${home}/flakes-worktrees/nix-clan-homelab/main";
       TERMINFO_DIRS = "${home}/.terminfo:/usr/share/terminfo";
     };
     sessionPath = [

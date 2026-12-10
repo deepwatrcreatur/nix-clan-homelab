@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Move this machine's repos to the ~/Projects layout (modules/_hm/emerald-shell/project-layout.nix):
+#
+#   ~/flakes/<repo>                   -> ~/Projects/flakes/<repo>
+#   ~/flakes-worktrees/<repo>/<wt>    -> ~/Projects/worktrees/<repo>/<wt>
+#   ~/flakes-worktrees/<repo>/beads   -> ~/Projects/beads/<repo>
+#
+# then runs `git worktree repair` for every linked worktree (worktrees store
+# absolute paths in both directions, so a plain mv breaks them) and leaves
+# ~/flakes and ~/flakes-worktrees as symlinks to the new directories.
+#
+# Usage: migrate-projects-layout.sh [--apply] [--force]
+#   Without --apply it only prints what it would do.
+#   --force  continue although processes have their cwd in the old directories.
+# Env: PROJECTS_ROOT (default ~/Projects)
+set -euo pipefail
+
+apply=0
+force=0
+for arg in "$@"; do
+  case $arg in
+    --apply) apply=1 ;;
+    --force) force=1 ;;
+    -h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
+old_repos=$HOME/flakes
+old_wt=$HOME/flakes-worktrees
+root=${PROJECTS_ROOT:-$HOME/Projects}
+new_repos=$root/flakes
+new_wt=$root/worktrees
+new_beads=$root/beads
+
+run() {
+  printf '+ %s\n' "$*"
+  if [ "$apply" = 1 ]; then "$@"; fi
+}
+
+if [ -L "$old_repos" ] && [ -L "$old_wt" ]; then
+  echo "Already migrated: $old_repos and $old_wt are symlinks."
+  exit 0
+fi
+if [ ! -d "$old_repos" ] || [ -L "$old_repos" ]; then
+  echo "$old_repos is not a directory; nothing to migrate." >&2
+  exit 1
+fi
+for dir in "$new_repos" "$new_wt"; do
+  if [ -e "$dir" ]; then
+    echo "$dir already exists; merge it by hand first." >&2
+    exit 1
+  fi
+done
+
+# GOTCHA: a shell, editor or agent sitting in a moved directory keeps working
+# on the old inode but sees stale paths; ask before moving under it.
+busy=""
+if [ -d /proc/self ]; then
+  for cwd in /proc/[0-9]*/cwd; do
+    target=$(readlink "$cwd" 2>/dev/null) || continue
+    case $target in
+      "$old_repos" | "$old_repos"/* | "$old_wt" | "$old_wt"/*)
+        pid=${cwd#/proc/}
+        pid=${pid%/cwd}
+        busy="$busy  $pid $(cat "/proc/$pid/comm" 2>/dev/null) $target"$'\n'
+        ;;
+    esac
+  done
+elif command -v lsof >/dev/null 2>&1; then
+  busy=$(lsof -d cwd 2>/dev/null | awk -v a="$old_repos" -v b="$old_wt" \
+    'NR > 1 && (index($NF, a) == 1 || index($NF, b) == 1) { print "  " $2 " " $1 " " $NF }')
+fi
+if [ -n "$busy" ]; then
+  echo "Processes with their cwd in the old directories (stop them first):"
+  printf '%s\n' "$busy"
+  if [ "$apply" = 1 ] && [ "$force" = 0 ]; then
+    echo "Refusing to move; rerun with --force to move anyway." >&2
+    exit 1
+  fi
+fi
+
+# Map an old path to its new location; beads queue worktrees get their own tree.
+new_path() {
+  local path=$1 rest
+  case $path in
+    "$old_wt"/*/beads)
+      rest=${path#"$old_wt"/}
+      printf '%s\n' "$new_beads/${rest%/beads}"
+      ;;
+    "$old_wt"/*) printf '%s\n' "$new_wt/${path#"$old_wt"/}" ;;
+    "$old_repos"/*) printf '%s\n' "$new_repos/${path#"$old_repos"/}" ;;
+    *) printf '%s\n' "$path" ;;
+  esac
+}
+
+# INVARIANT: enumerate linked worktrees before moving anything, while the
+# paths git recorded still resolve. Lines: <new repo dir>\t<old wt>\t<new wt>.
+plan=$(mktemp)
+trap 'rm -f "$plan"' EXIT
+seen=" "
+for repo in "$old_repos"/*/; do
+  repo=${repo%/}
+  if [ -L "$repo" ]; then
+    target=$(readlink "$repo")
+    case $target in
+      "$old_repos"/* | "$old_wt"/*)
+        echo "  note: $repo -> $target is absolute; it works through the ~/flakes symlink but needs retargeting before that goes"
+        ;;
+    esac
+    continue
+  fi
+  common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || continue
+  common=$(cd "$common" && pwd -P)
+  # WHY: list each repository once even if two directories share a git dir.
+  case $seen in *" $common "*) continue ;; esac
+  seen="$seen$common "
+  first=1
+  while IFS= read -r line; do
+    case $line in
+      "worktree "*)
+        path=${line#worktree }
+        # The first entry is the main worktree (or the bare repo itself).
+        if [ "$first" = 1 ]; then first=0; continue; fi
+        # GOTCHA: repair matches a worktree to the repo it runs in by the
+        # admin entry's name, so pointing it at another repo's worktree would
+        # rewrite that worktree's .git; only plan worktrees whose .git is ours.
+        if [ -f "$path/.git" ]; then
+          gitdir=$(sed -n 's/^gitdir: //p' "$path/.git")
+          case $(cd "$(dirname "$gitdir")" 2>/dev/null && pwd -P) in
+            "$common"/worktrees) ;;
+            *) echo "  skip: $path belongs to another repository"; continue ;;
+          esac
+        fi
+        printf '%s\t%s\t%s\n' "$(new_path "$repo")" "$path" "$(new_path "$path")" >>"$plan"
+        ;;
+    esac
+  done < <(git -C "$repo" worktree list --porcelain)
+done
+
+# WHY: once the new home-manager generation is live, beads-q creates a fresh
+# queue under ~/Projects/beads on its first call. The old queue then has
+# nothing worth keeping (each call hard-resets it), so drop it instead of
+# moving it on top of the new one.
+while IFS=$'\t' read -r repo old new; do
+  case $old in
+    "$old_wt"/*/beads)
+      if [ -e "$new" ]; then
+        old_repo=$old_repos/${repo#"$new_repos"/}
+        run git -C "$old_repo" worktree remove --force "$old"
+      fi
+      ;;
+  esac
+done <"$plan"
+
+run mkdir -p "$root"
+run mv "$old_repos" "$new_repos"
+if [ -d "$old_wt" ] && [ ! -L "$old_wt" ]; then
+  run mv "$old_wt" "$new_wt"
+fi
+
+while IFS=$'\t' read -r repo old new; do
+  case $old in
+    "$old_wt"/*/beads)
+      moved=$new_wt/${old#"$old_wt"/}
+      if [ "$apply" = 0 ] || [ -e "$moved" ]; then
+        run mkdir -p "$new_beads"
+        run mv "$moved" "$new"
+        if [ "$apply" = 1 ]; then rmdir "$(dirname "$moved")" 2>/dev/null || true; fi
+      fi
+      ;;
+  esac
+done <"$plan"
+
+# WHY: given the new path of each worktree, `git worktree repair` run from the
+# moved repo rewrites both the worktree's .git file and the repo's backlink.
+while IFS=$'\t' read -r repo old new; do
+  if { [ "$apply" = 0 ] && [ -e "$old" ]; } || { [ "$apply" = 1 ] && [ -e "$new" ]; }; then
+    run git -C "$repo" worktree repair "$new"
+  else
+    echo "  skip: $old is gone (git worktree prune in $repo cleans it up)"
+  fi
+done <"$plan"
+
+run ln -s "$new_repos" "$old_repos"
+if [ "$apply" = 0 ] || [ ! -e "$old_wt" ]; then
+  run ln -s "$new_wt" "$old_wt"
+fi
+
+if [ "$apply" = 1 ]; then
+  echo
+  echo "Checking worktrees:"
+  for repo in "$new_repos"/*/; do
+    git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || continue
+    git -C "$repo" worktree list | grep -E 'prunable|missing' | sed "s|^|  ${repo%/}: |" || true
+  done
+fi
+
+flake=$new_wt/nix-clan-homelab/main
+if [ ! -e "$flake" ]; then
+  echo
+  echo "NH_FLAKE will be $flake, which does not exist. Create it with:"
+  echo "  git -C $new_repos/nix-clan-homelab worktree add $flake main"
+fi
+if [ "$apply" = 0 ]; then
+  echo
+  echo "Dry run; rerun with --apply to make these changes."
+fi
