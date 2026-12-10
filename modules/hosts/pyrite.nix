@@ -9,6 +9,7 @@ in
       inputs.home-manager.darwinModules.home-manager
       (import ../_darwin/homebrew.nix { inherit (inputs) nix-homebrew; })
       ../_darwin/macos-defaults.nix
+      ../_darwin/rsync-enhanced.nix
       ({ pkgs, ... }: {
         nixpkgs.hostPlatform = system;
         nixpkgs.config.allowDeprecatedx86_64Darwin = true;
@@ -20,6 +21,16 @@ in
         nix.nixPath = [ "nixpkgs=${inputs.nixpkgs-darwin}" ];
 
         programs.fish.enable = true;
+
+        services.rsync-enhanced = {
+          enable = true;
+          logRetentionDays = 7;
+          enableMonitoring = true;
+        };
+        environment.systemPackages = [
+          # WHY: nix-lazyrsync's flake-utils systems omit x86_64-darwin.
+          (pkgs.callPackage "${inputs.nix-lazyrsync}/package.nix" { })
+        ];
         users.users.${sshUser} = {
           home = "/Users/${sshUser}";
           shell = pkgs.fish;
