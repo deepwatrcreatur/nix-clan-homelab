@@ -6,7 +6,8 @@
   security.pam.services.sudo_local.enable = true;
 
   # WHY: large Nix builds exhaust macOS's default open-file limit.
-  nix.settings.max-open-files = 200000;
+  # GOTCHA: unified also set nix.settings.max-open-files, a Determinate Nix
+  # setting; upstream Nix's nix.conf validation rejects it.
   launchd.daemons.limit-maxfiles = {
     script = "/bin/launchctl limit maxfiles 65536 200000";
     serviceConfig = {
