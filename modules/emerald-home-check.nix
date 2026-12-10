@@ -51,6 +51,8 @@ in
       actual = inventory home;
       inherit (import ./_hm/emerald-shell/github-identity.nix) identityFile;
       github = home.programs.ssh.settings."github.com".data;
+      # nch-bnh: each switch keeps the one legacy SSH option it needs.
+      switchSsh = name: home.programs.ssh.settings.${name}.data;
       operator = host.config.users.users.deepwatrcreatur;
       core = home.systemd.user.services.herdr-core;
       readJSON = path: builtins.fromJSON (builtins.readFile path);
@@ -63,6 +65,12 @@ in
     in
     {
       legacyPackages.emeraldHomeInventory = actual;
+      checks.emerald-switch-ssh =
+        assert (switchSsh "sw-cisco-sg300-52p").KexAlgorithms == "+diffie-hellman-group-exchange-sha1";
+        assert (switchSsh "sw-hp-2910al-48g-poe").KexAlgorithms == "+diffie-hellman-group14-sha1";
+        assert (switchSsh "sw-yuanley-ys100-0008ms").HostKeyAlgorithms == "+ssh-rsa";
+        assert (switchSsh "sw-cisco-sg300-52p").HostName == config.homelab.hosts.sw-cisco-sg300-52p.addresses.ip;
+        pkgs.runCommand "emerald-switch-ssh" { } "touch $out";
       checks.emerald-home-parity =
         if differences == expected then
           pkgs.runCommand "emerald-home-parity" { } "touch $out"

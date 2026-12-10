@@ -40,6 +40,29 @@ let
         "${lib.concatStringsSep "," names} ${lib.concatStringsSep " " (lib.take 2 (lib.splitString " " (lib.removeSuffix "\n" (builtins.readFile key))))}\n"
     ) sshHosts
   );
+  # WHY: the managed switches run old SSH servers that modern OpenSSH refuses
+  # by default, and accept RSA user keys only (nch-bnh). Each entry enables just
+  # the legacy algorithm its switch offers.
+  switchIdentity = "~/.ssh/id_rsa_switches";
+  switchSsh =
+    name: legacy:
+    lib.optionalAttrs (hosts ? ${name}) {
+      ${name} = {
+        HostName = hosts.${name}.addresses.ip;
+        IdentityFile = switchIdentity;
+        PubkeyAcceptedAlgorithms = "+ssh-rsa";
+        HostKeyAlgorithms = "+ssh-rsa";
+        # GOTCHA: a stale master would outlive a switch reboot; reconnect each time.
+        ControlMaster = "no";
+      } // legacy;
+    };
+  switchSettings =
+    switchSsh "sw-cisco-sg300-52p" { KexAlgorithms = "+diffie-hellman-group-exchange-sha1"; }
+    // switchSsh "sw-hp-2910al-48g-poe" {
+      User = "admin";
+      KexAlgorithms = "+diffie-hellman-group14-sha1";
+    }
+    // switchSsh "sw-yuanley-ys100-0008ms" { User = "admin"; };
   materialize = pkgs.writeShellScript "materialize-workstation-ssh-config" ''
     set -eu
     path="$1"
@@ -57,7 +80,7 @@ in
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
-    settings = settings // {
+    settings = settings // switchSettings // {
       "*" = {
         UserKnownHostsFile = "~/.ssh/known_hosts_dynamic ~/.ssh/known_hosts_managed";
         ControlMaster = "auto";
