@@ -28,9 +28,15 @@ check_worktree() {
 setup normal
 nested=$HOME/flakes-worktrees/example/feature/beads
 git -C "$repo" worktree add -q --detach "$nested"
+ln -s ../flakes-worktrees/example/feature/beads "$HOME/flakes/cross-tree"
+ln -s ../flakes-worktrees/example/beads "$HOME/flakes/legacy-alias"
+ln -s example "$HOME/flakes/same-tree"
 bash "$script" --apply >"$fixture/normal.log"
 check_worktree "$recovery"
 check_worktree "$HOME/Projects/worktrees/example/feature/beads"
+test "$HOME/Projects/flakes/cross-tree" -ef "$HOME/Projects/worktrees/example/feature/beads"
+test "$HOME/Projects/flakes/legacy-alias" -ef "$recovery"
+test "$(readlink "$HOME/Projects/flakes/same-tree")" = "example"
 test ! -e "$active"
 
 setup unpublished

@@ -116,19 +116,13 @@ new_path() {
 # INVARIANT: enumerate linked worktrees before moving anything, while the
 # paths git recorded still resolve. Lines: <new repo dir>\t<old wt>\t<new wt>.
 plan=$(mktemp)
-trap 'rm -f "$plan"' EXIT
+alias_plan=""
+trap 'rm -f "$plan" ${alias_plan:+"$alias_plan"}' EXIT
+alias_plan=$(mktemp)
 seen=" "
 for repo in "$old_repos"/*/; do
   repo=${repo%/}
-  if [ -L "$repo" ]; then
-    target=$(readlink "$repo")
-    case $target in
-      "$old_repos"/* | "$old_wt"/*)
-        echo "  note: $repo -> $target is absolute; it works through the ~/flakes symlink but needs retargeting before that goes"
-        ;;
-    esac
-    continue
-  fi
+  if [ -L "$repo" ]; then continue; fi
   common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || continue
   common=$(cd "$common" && pwd -P)
   # WHY: list each repository once even if two directories share a git dir.
@@ -179,6 +173,31 @@ for repo in "$old_repos"/*/; do
   done < <(git -C "$repo" worktree list --porcelain)
 done
 
+# WHY: cross-tree aliases need retargeting after the directories move.
+# Resolve them first and honor the recovery destination of any queue.
+if [ -d "$old_wt" ] && [ ! -L "$old_wt" ]; then
+  physical_old_wt=$(cd -P "$old_wt" && pwd -P)
+  for alias in "$old_repos"/*/; do
+    alias=${alias%/}
+    [ -L "$alias" ] || continue
+    physical_target=$(cd -P "$alias" && pwd -P) || continue
+    case $physical_target in
+      "$physical_old_wt") dest=$new_wt ;;
+      "$physical_old_wt"/*)
+        target=$old_wt/${physical_target#"$physical_old_wt"/}
+        dest=$(new_path "$target")
+        while IFS=$'\t' read -r _ old new; do
+          case $target in
+            "$old" | "$old"/*) dest=$new${target#"$old"}; break ;;
+          esac
+        done <"$plan"
+        ;;
+      *) continue ;;
+    esac
+    printf '%s\t%s\n' "$(new_path "$alias")" "$dest" >>"$alias_plan"
+  done
+fi
+
 run mkdir -p "$root"
 run mv "$old_repos" "$new_repos"
 if [ -d "$old_wt" ] && [ ! -L "$old_wt" ]; then
@@ -208,6 +227,14 @@ while IFS=$'\t' read -r repo old new; do
     echo "  skip: $old is gone (git worktree prune in $repo cleans it up)"
   fi
 done <"$plan"
+
+while IFS=$'\t' read -r alias dest; do
+  if [ "$apply" = 1 ] && { [ ! -L "$alias" ] || [ ! -d "$dest" ]; }; then
+    echo "Cannot retarget $alias to $dest; alias left unchanged." >&2
+    exit 1
+  fi
+  run ln -sfn "$dest" "$alias"
+done <"$alias_plan"
 
 run ln -s "$new_repos" "$old_repos"
 if [ "$apply" = 0 ] || [ ! -e "$old_wt" ]; then
