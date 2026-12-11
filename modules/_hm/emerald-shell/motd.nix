@@ -19,7 +19,7 @@ let
     host="$(hostname 2>/dev/null || echo unknown)"
     now="$(date -Is 2>/dev/null || true)"
 
-    repo="''${MOTD_FLAKE_REPO:-$HOME/flakes-worktrees/nix-clan-homelab/main}"
+    repo="''${MOTD_FLAKE_REPO:-${config.projectLayout.homelabFlake}}"
 
     print_ip_summary() {
       if ! command -v ip >/dev/null 2>&1; then
@@ -156,6 +156,8 @@ EOF
 
 in
 {
+  imports = [ ./project-layout.nix ];
+
   options.custom.motd = {
     enable = lib.mkEnableOption "login motd banner" // {
       default = true;
@@ -177,7 +179,7 @@ in
         install -m 644 /dev/null /etc/motd
         {
           echo "Host: $(hostname 2>/dev/null || echo unknown)"
-          echo "Repo: $HOME/flakes/unified-nix-configuration"
+          echo "Repo: ${config.projectLayout.homelabFlake}"
           echo "Hint: use 'motd' for live status"
         } > /etc/motd
       fi

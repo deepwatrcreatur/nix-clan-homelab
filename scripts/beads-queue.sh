@@ -3,7 +3,7 @@
 #
 # The queue lives on an orphan branch (default `beads-queue`) holding only .beads/.
 # Each machine keeps one detached worktree of it per repo
-# (~/flakes-worktrees/<repo>/beads). Every call:
+# ($BEADS_Q_ROOT/<repo>, default ~/Projects/beads/<repo>). Every call:
 #   1. fetches the branch and hard-resets the queue worktree to the remote tip
 #      (it holds nothing but the queue, so nothing local is lost),
 #   2. rebuilds the disposable SQLite cache from issues.jsonl,
@@ -14,7 +14,7 @@
 #
 # Usage: beads-q [-C <dir in repo>] <beads-rust args...>
 # Env:   BEADS_Q_BRANCH (beads-queue), BEADS_Q_REMOTE (origin), BEADS_Q_DIR,
-#        BEADS_Q_RETRIES (5), BEADS_Q_FETCH_RETRIES (5)
+#        BEADS_Q_ROOT (~/Projects/beads), BEADS_Q_RETRIES (5), BEADS_Q_FETCH_RETRIES (5)
 # Docs:  https://github.com/deepwatrcreatur/nix-agent-guides/blob/main/guides/beads.md
 set -euo pipefail
 
@@ -33,12 +33,12 @@ Usage: beads-q [-C <dir in repo>] <beads-rust args...>
   beads-q close <id> --reason "<what, PR link>" --actor <you>
 
 Each call fetches the queue branch, resets this machine's queue worktree
-(~/flakes-worktrees/<repo>/beads) to the remote tip, rebuilds the cache and
+(~/Projects/beads/<repo>) to the remote tip, rebuilds the cache and
 runs the command. Write commands are committed and pushed; a rejected push is
 retried on the new tip, so a duplicate claim fails with CLAIM_CONFLICT.
 
 Env: BEADS_Q_BRANCH (beads-queue), BEADS_Q_REMOTE (origin), BEADS_Q_DIR,
-     BEADS_Q_RETRIES (5), BEADS_Q_FETCH_RETRIES (5)
+     BEADS_Q_ROOT (~/Projects/beads), BEADS_Q_RETRIES (5), BEADS_Q_FETCH_RETRIES (5)
 USAGE
   exit 0
 fi
@@ -56,13 +56,15 @@ for value in "$retries" "$fetch_retries"; do
 done
 
 common=$(git -C "$repo_dir" rev-parse --path-format=absolute --git-common-dir)
-# WHY: bare repos (~/flakes/<repo>) have no .git component; normal clones do.
+# WHY: bare repos (~/Projects/flakes/<repo>) have no .git component; normal clones do.
 if [ "$(basename "$common")" = ".git" ]; then
   name=$(basename "$(dirname "$common")")
 else
   name=$(basename "$common" .git)
 fi
-qdir=${BEADS_Q_DIR:-$HOME/flakes-worktrees/$name/beads}
+# WHY: queues sit apart from real worktrees because each call hard-resets
+# them; Home Manager exports BEADS_Q_ROOT from projectLayout.beadsDir.
+qdir=${BEADS_Q_DIR:-${BEADS_Q_ROOT:-$HOME/Projects/beads}/$name}
 export BEADS_DIR=$qdir/.beads
 
 # INVARIANT: one beads-q at a time per repo on this machine; the queue

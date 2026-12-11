@@ -118,9 +118,11 @@
       dynamic-workspaces = true;
     };
 
+    # WHY: the old URI pointed into a bare checkout of the archived unified
+    # repo, which has no working tree, so the file never existed there.
     "org/gnome/desktop/background" = {
-      picture-uri = "file:///home/deepwatrcreatur/flakes/unified-nix-configuration/users/deepwatrcreatur/hosts/phoenix/wallpaper.jpg";
-      picture-uri-dark = "file:///home/deepwatrcreatur/flakes/unified-nix-configuration/users/deepwatrcreatur/hosts/phoenix/wallpaper.jpg";
+      picture-uri = "file://${./wallpaper.jpg}";
+      picture-uri-dark = "file://${./wallpaper.jpg}";
       picture-options = "zoom";
       primary-color = "#1e1e2e";
       secondary-color = "#1e1e2e";
