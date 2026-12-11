@@ -3,8 +3,8 @@
 #
 #   ~/flakes/<repo>                   -> ~/Projects/flakes/<repo>
 #   ~/flakes-worktrees/<repo>/<wt>    -> ~/Projects/worktrees/<repo>/<wt>
-#   ~/flakes-worktrees/<repo>/beads   -> ~/Projects/beads/<repo>
-#   (if occupied, preserve the old queue under ~/Projects/beads-recovery/<repo>)
+#   ~/flakes-worktrees/<repo>/beads   -> ~/Projects/beads-recovery/<repo>
+#   (beads-q creates its own active queue under ~/Projects/beads/<repo>)
 #
 # The script then runs `git worktree repair` for every linked worktree (worktrees store
 # absolute paths in both directions, so a plain mv breaks them) and leaves
@@ -159,21 +159,19 @@ for repo in "$old_repos"/*/; do
             echo "$new_beads is not a real directory; nothing moved." >&2
             exit 1
           fi
-          if [ -e "$dest" ] || [ -L "$dest" ]; then
-            if ! valid_replacement "$dest" "$common" "$path"; then
-              echo "$dest is not a distinct linked worktree of $repo; nothing moved." >&2
-              exit 1
-            fi
-            # A failed push can leave a clean queue with unpublished commits.
-            # Never delete a legacy queue, even when its working tree is clean.
-            dest=$recovery_beads/${relative%/beads}
-            if [ -L "$recovery_beads" ] || { [ -e "$recovery_beads" ] && [ ! -d "$recovery_beads" ]; } ||
-               [ -e "$dest" ] || [ -L "$dest" ]; then
-              echo "Recovery path $dest is unavailable; nothing moved." >&2
-              exit 1
-            fi
-            printf '  keep: %s -> %s (new queue already exists)\n' "$path" "$dest"
+          if { [ -e "$dest" ] || [ -L "$dest" ]; } && ! valid_replacement "$dest" "$common" "$path"; then
+            echo "$dest is not a distinct linked worktree of $repo; nothing moved." >&2
+            exit 1
           fi
+          # GOTCHA: beads-q hard-resets the active queue even on reads. Keep
+          # the old worktree outside that path whether or not a new one exists.
+          dest=$recovery_beads/${relative%/beads}
+          if [ -L "$recovery_beads" ] || { [ -e "$recovery_beads" ] && [ ! -d "$recovery_beads" ]; } ||
+             [ -e "$dest" ] || [ -L "$dest" ]; then
+            echo "Recovery path $dest is unavailable; nothing moved." >&2
+            exit 1
+          fi
+          printf '  keep: %s -> %s (outside the beads-q reset path)\n' "$path" "$dest"
         fi
         printf '%s\t%s\t%s\n' "$(new_path "$repo")" "$path" "$dest" >>"$plan"
         ;;

@@ -5,7 +5,7 @@ script=$(cd "$(dirname "$0")" && pwd)/migrate-projects-layout.sh
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-unset PROJECTS_ROOT
+unset PROJECTS_ROOT BEADS_Q_DIR BEADS_Q_ROOT BEADS_Q_REMOTE BEADS_Q_BRANCH
 
 setup() {
   export HOME="$fixture/$1"
@@ -29,9 +29,9 @@ setup normal
 nested=$HOME/flakes-worktrees/example/feature/beads
 git -C "$repo" worktree add -q --detach "$nested"
 bash "$script" --apply >"$fixture/normal.log"
-check_worktree "$active"
+check_worktree "$recovery"
 check_worktree "$HOME/Projects/worktrees/example/feature/beads"
-test ! -e "$recovery"
+test ! -e "$active"
 
 setup unpublished
 git -C "$repo" worktree add -q --detach "$active"
@@ -105,5 +105,40 @@ git -C "$repo" worktree add -q --detach "$active" refs/heads/test
 bash "$script" --apply >"$fixture/bare.log"
 check_worktree "$active"
 check_worktree "$recovery"
+
+
+# With no replacement, the first real beads-q read must not reset the legacy
+# worktree. Use a local remote and stub only the beads-rust executable.
+setup first_read
+mkdir -p "$legacy/.beads" "$fixture/bin"
+cat >"$fixture/bin/beads-rust" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  "sync --import-only" | "ready --json") exit 0 ;;
+  *) exit 99 ;;
+esac
+EOF
+chmod +x "$fixture/bin/beads-rust"
+git init -q --bare "$fixture/remote"
+printf 'published\n' >"$legacy/.beads/issues.jsonl"
+git -C "$legacy" add .beads/issues.jsonl
+git -C "$legacy" -c user.name=Test -c user.email=test@example.invalid commit -qm published
+published=$(git -C "$legacy" rev-parse HEAD)
+git -C "$repo" remote add origin "$fixture/remote"
+git -C "$legacy" push -q origin HEAD:refs/heads/beads-queue
+printf 'unpublished\n' >"$legacy/.beads/issues.jsonl"
+git -C "$legacy" -c user.name=Test -c user.email=test@example.invalid commit -qam unpublished
+unpublished=$(git -C "$legacy" rev-parse HEAD)
+printf 'tracked local edit\n' >"$legacy/.beads/issues.jsonl"
+bash "$script" --apply >"$fixture/first-read.log"
+test ! -e "$active"
+check_worktree "$recovery"
+PATH="$fixture/bin:$PATH" bash "$(dirname "$script")/beads-queue.sh" \
+  -C "$HOME/Projects/flakes/example" ready --json
+check_worktree "$active"
+test "$(git -C "$active" rev-parse HEAD)" = "$published"
+test "$(cat "$active/.beads/issues.jsonl")" = "published"
+test "$(git -C "$recovery" rev-parse HEAD)" = "$unpublished"
+test "$(cat "$recovery/.beads/issues.jsonl")" = "tracked local edit"
 
 echo "Projects migration queue regressions passed"
