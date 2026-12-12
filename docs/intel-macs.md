@@ -112,22 +112,32 @@ the results through emerald's attic cache:
   `cache-local:pTXN…` (from `GET /_api/v1/cache-config/cache-local`).
   `connect-timeout = 5` and `fallback = true` keep builds going when the
   LAN is out of reach.
-- **Push**: the `attic-watch-store` launchd agent runs
-  `attic watch-store cache-local:cache-local` and uploads every new store
-  path. Paths cache.nixos.org already has are skipped (the cache's
-  upstream key is `cache.nixos.org-1`). Log:
-  `~/Library/Logs/attic-watch-store.log`.
-- **Token**: the agent reads `~/.config/attic/push-token` through
-  `token-file` in `~/.config/attic/config.toml`, and exits quietly until
-  the file exists. Mint a token per Mac on emerald, then install it with
-  the bootstrap playbook (or write the file with mode 0600 by hand):
+- **Push**: a Nix `post-build-hook` uploads every path this Mac builds
+  with `attic push cache-local:cache-local`. Paths cache.nixos.org already
+  has are skipped (the cache's upstream key is `cache.nixos.org-1`), and
+  substituted paths never reach the hook. It runs in the background and
+  always exits 0, so a cache outage never stalls a build. Log:
+  `/var/log/attic-post-build-push.log`.
+- **Token**: `attic push` reads `~/.config/attic/push-token` through
+  `token-file` in `~/.config/attic/config.toml`, and the hook does nothing
+  until the file exists. Mint a token per Mac on emerald, then install it
+  with the bootstrap playbook (or write the file with mode 0600 by hand).
+  Pipe it from emerald so it is never printed:
 
   ```sh
   ssh emerald sudo atticd-atticadm make-token --sub <mac> --validity 1y \
-    --pull cache-local --push cache-local
+    --pull cache-local --push cache-local |
+    ssh <mac> 'umask 077; mkdir -p ~/.config/attic; cat > ~/.config/attic/push-token'
   ```
 
-  Then start the agent: `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.attic-watch-store`.
+- **Why a root hook**: nix-daemon runs the hook as root. macOS Local
+  Network privacy blocks Nix-built binaries running as the user from LAN
+  addresses (`No route to host`), and never prompts for a bare CLI. On
+  pyrite a Nix-built `curl` to the cache failed from a user agent and from
+  a daemon with `UserName` set, and succeeded as root; `/usr/bin/curl` and
+  anything started over SSH succeeded either way. `attic watch-store` was
+  tried first and never picked up new store paths on macOS, even when run
+  by hand.
 
 ## SMB shares
 

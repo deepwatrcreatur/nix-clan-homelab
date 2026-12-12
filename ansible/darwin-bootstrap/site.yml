@@ -84,10 +84,3 @@
         - name: Remove passwordless sudo
           ansible.builtin.import_tasks: tasks/sudo_end.yml
           tags: [always]
-
-  handlers:
-    # The agent idles until the token exists (modules/_darwin/attic-cache.nix).
-    - name: Start the cache push agent
-      ansible.builtin.command: launchctl kickstart -k gui/{{ mac_uid }}/org.nix-community.home.attic-watch-store
-      changed_when: true
-      failed_when: false
