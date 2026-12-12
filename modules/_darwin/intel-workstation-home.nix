@@ -12,6 +12,7 @@ let
   system = pkgs.stdenv.hostPlatform.system;
   agents = pkgs.llm-agents;
   intelBinaries = pkgs.callPackage ./intel-agent-binaries.nix { };
+  beadsRust = pkgs.callPackage ../_packages/beads-rust.nix { };
   fnoxLib = import (inputs.fnox + "/lib/default.nix") { inherit lib pkgs; };
   # WHY: claude and opencode come from Homebrew here; fnox wrappers need a
   # package, so these hand fnox the Homebrew binaries.
@@ -176,5 +177,11 @@ in
       inputs.nix-cmux-tui.packages.${system}.default
       inputs.leaf.packages.${system}.default
       inputs.nix-markit.packages.${system}.default
+      # The repo's work queue (AGENTS.md); same wrapper as the Linux homes.
+      beadsRust
+      (pkgs.callPackage ../_packages/beads-queue.nix {
+        beads-rust = beadsRust;
+        script = ../../scripts/beads-queue.sh;
+      })
     ];
 }

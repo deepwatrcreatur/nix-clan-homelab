@@ -24,7 +24,9 @@
       # WHY: pyrite runs upstream Nix; nix-darwin's nix.conf validation fails
       # the switch on Determinate-only settings, and Linux CI cannot build it.
       determinateOnly = [ "max-open-files" "lazy-trees" "eval-cores" "parallel-eval" "external-builders" ];
-      homeNames = map (p: p.pname or p.name) darwin.home-manager.users.${darwin.system.primaryUser}.home.packages;
+      home = darwin.home-manager.users.${darwin.system.primaryUser};
+      homeNames = map (p: p.pname or p.name) home.home.packages;
+      beadsQ = lib.findFirst (p: (p.name or "") == "beads-q") null home.home.packages;
       brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
       expected = [ "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" ];
@@ -39,6 +41,9 @@
         assert darwin.system.defaults.NSGlobalDomain.KeyRepeat == 2;
         # WHY: macminim4's tools, each from a source with current Intel builds.
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
+        # WHY: macOS has no flock(1); beads-q must carry its own or every call fails.
+        assert beadsQ != null && lib.hasInfix "flock" beadsQ.text && lib.elem "beads-rust" homeNames;
+        assert home.home.sessionVariables.NH_FLAKE == "/Users/deepwatrcreatur/Projects/worktrees/nix-clan-homelab/main";
         assert lib.all (b: lib.elem b brews) [ "bitwarden-cli" "mole" "ccat" "anomalyco/tap/opencode-v2" ];
         assert !(lib.elem "mactop" brews);
         assert lib.hasInfix "@tobilu/qmd@"
