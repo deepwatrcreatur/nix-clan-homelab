@@ -51,6 +51,10 @@
         assert darwin.system.defaults.NSGlobalDomain.KeyRepeat == 2;
         # WHY: macminim4's tools, each from a source with current Intel builds.
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
+        # WHY: herdr-app/herdr-core come from llm-agents' overlay on Intel, and
+        # herdr-core's autostart is a systemd unit Home Manager rejects on macOS.
+        assert lib.elem "herdr-app" homeNames && lib.elem "herdr-core" homeNames;
+        assert !(home.systemd.user.services ? herdr-core);
         # WHY: macOS has no flock(1); beads-q must carry its own or every call fails.
         assert beadsQ != null && lib.hasInfix "flock" beadsQ.text && lib.elem "beads-rust" homeNames;
         assert home.home.sessionVariables.NH_FLAKE == "/Users/deepwatrcreatur/Projects/worktrees/nix-clan-homelab/main";

@@ -19,7 +19,17 @@ in
   nixpkgs.config.allowUnfree = true;
   # WHY: builds llm-agents' packages against this nixpkgs; its own
   # package set has no x86_64-darwin.
-  nixpkgs.overlays = [ inputs.llm-agents.overlays.shared-nixpkgs ];
+  nixpkgs.overlays = [
+    inputs.llm-agents.overlays.shared-nixpkgs
+    # UPSTREAM: llm-agents' herdr and herdr-core take installAgentSkills, a
+    # setup hook newer than nixpkgs 26.05; build it here from llm-agents'
+    # own nixpkgs until 26.05 has it.
+    (final: prev: {
+      installAgentSkills =
+        prev.installAgentSkills or (final.makeSetupHook { name = "install-agent-skills"; }
+          "${inputs.llm-agents.inputs.nixpkgs}/pkgs/by-name/in/installAgentSkills/setup-hook.sh");
+    })
+  ];
   services.tailscale.enable = true;
   networking.hostName = name;
   system.primaryUser = sshUser;
@@ -88,7 +98,7 @@ in
       ../_hm/emerald-shell/tmux-enhanced.nix
       ../_hm/workstation-desktop/fastfetch.nix
       # WHY: herdr's install script rejects Intel Macs, but its flake
-      # builds x86_64-darwin from source; herdr-app has no Intel build.
+      # builds x86_64-darwin from source; herdr-app comes from the overlay.
       (import ./intel-workstation-home.nix { inherit inputs; })
       (import ../_hm/emerald-shell/ssh.nix { inherit domain hosts; })
     ];

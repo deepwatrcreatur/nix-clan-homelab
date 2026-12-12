@@ -43,6 +43,20 @@ in
   options.programs.herdr = {
     enable = lib.mkEnableOption "herdr - a terminal-native agent multiplexer";
     desktopApp.enable = lib.mkEnableOption "the herdr desktop app (herdr-app)";
+    # WHY: llm-agents' flake has no x86_64-darwin outputs; the Intel Macs pass
+    # the builds from its shared-nixpkgs overlay instead (intel-workstation-home.nix).
+    desktopApp.package = lib.mkOption {
+      type = lib.types.package;
+      default = desktopPackages.herdr-app;
+      defaultText = lib.literalExpression "llm-agents-herdr-app.packages.\${system}.herdr-app";
+      description = "herdr-app package.";
+    };
+    core.package = lib.mkOption {
+      type = lib.types.package;
+      default = desktopPackages.herdr-core;
+      defaultText = lib.literalExpression "llm-agents-herdr-app.packages.\${system}.herdr-core";
+      description = "herdr-core package (`hc`).";
+    };
     core.enable = lib.mkOption {
       type = lib.types.bool;
       default = cfg.desktopApp.enable;
@@ -55,8 +69,9 @@ in
     };
     core.autostart = lib.mkOption {
       type = lib.types.bool;
-      default = cfg.core.enable;
-      defaultText = lib.literalExpression "config.programs.herdr.core.enable";
+      # GOTCHA: systemd user units exist only on Linux; Home Manager rejects them on macOS.
+      default = cfg.core.enable && pkgs.stdenv.hostPlatform.isLinux;
+      defaultText = lib.literalExpression "config.programs.herdr.core.enable && pkgs.stdenv.hostPlatform.isLinux";
       description = ''
         Start herdr-core when the systemd user manager starts. Pair with
         `users.users.<name>.linger = true` on NixOS so that happens at boot,
@@ -67,8 +82,8 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf cfg.enable { home.packages = [ herdr.packages.${system}.default herdrPreflight ]; })
-    (lib.mkIf cfg.desktopApp.enable { home.packages = [ desktopPackages.herdr-app ]; })
-    (lib.mkIf cfg.core.enable { home.packages = [ desktopPackages.herdr-core ]; })
+    (lib.mkIf cfg.desktopApp.enable { home.packages = [ cfg.desktopApp.package ]; })
+    (lib.mkIf cfg.core.enable { home.packages = [ cfg.core.package ]; })
     (lib.mkIf (cfg.core.enable && cfg.core.autostart) {
       # `hc server start` launches the core as its own transient user unit
       # (systemd-run) and returns, so this unit is a oneshot trigger.
@@ -80,7 +95,7 @@ in
         Service = {
           Type = "oneshot";
           RemainAfterExit = true;
-          ExecStart = "${desktopPackages.herdr-core}/bin/hc server start";
+          ExecStart = "${cfg.core.package}/bin/hc server start";
         };
         Install.WantedBy = [ "default.target" ];
       };
