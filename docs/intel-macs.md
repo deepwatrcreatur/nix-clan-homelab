@@ -21,7 +21,9 @@ Macs keep nixpkgs-26.05-darwin. Host-only additions go in
    see its README). It installs Nix, clones the repo, runs the first
    switch, sets up SSH, and installs the cache token and fnox secrets.
 3. Register its SSH key as `keys/deepwatrcreatur-<name>.pub`, the way
-   pyrite's is, and redeploy the hosts it should reach.
+   pyrite's is, and redeploy the hosts it should reach. Add the same key on
+   GitHub twice, as an authentication key and as a signing key: git on the
+   Macs reaches GitHub over SSH and signs commits with it.
 4. Join the Clan vars: pin its macOS host key as
    `keys/legacy-hosts/<name>-host-ed25519.pub` (from
    `/etc/ssh/ssh_host_ed25519_key.pub`), set `migrated = true` in its

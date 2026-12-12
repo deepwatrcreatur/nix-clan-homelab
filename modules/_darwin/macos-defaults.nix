@@ -141,7 +141,10 @@
         springboard-hide-duration = 0.0;
         springboard-page-duration = 0.0;
         launchanim = 0;
-        wvous-tr-corner = 0;
+        # WHY: pyrite has no trackpad or Mission Control key, so a hot corner
+        # is how it reaches Mission Control (ctrl+up also works).
+        wvous-tr-corner = 2;
+        wvous-tr-modifier = 0;
         wvous-br-corner = 0;
         # Ctrl + top-left: disable screen saver; ctrl + bottom-left: Launchpad.
         wvous-tl-corner = 6;
