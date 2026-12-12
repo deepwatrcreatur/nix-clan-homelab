@@ -212,30 +212,34 @@ in
         fi
       '';
 
-      # WHY: render the tokenized template only after Home Manager links it and
-      # userSecretsActivation has materialized the token; keep 0600 permissions
-      # and preserve any prior config if no token is available yet.
+      # GOTCHA: the rendered config is a regular file, so a linked home.file
+      # made every later activation stop at checkLinkTargets ("would be
+      # clobbered", nch-oyl8). Keep the template, but never link it.
+      home.file.".config/attic/config.toml".enable = false;
+
+      # WHY: render the tokenized template after userSecretsActivation has
+      # materialized the token; keep 0600 permissions and preserve any prior
+      # config if no token is available yet.
       home.activation.attic-config = lib.mkForce (
         lib.hm.dag.entryAfter [ "linkGeneration" "userSecretsActivation" ] ''
           config_dir=${lib.escapeShellArg "${config.home.homeDirectory}/.config/attic"}
           config_file="$config_dir/config.toml"
           config_template=${lib.escapeShellArg (toString atticTemplate)}
 
-          if [[ -f "$config_file" ]]; then
-            umask 077
-            missing_token=0
-            temp_file="$(${pkgs.coreutils}/bin/mktemp "$config_dir/config.toml.tmp.XXXXXX")"
-            trap '${pkgs.coreutils}/bin/rm -f "$temp_file" "$temp_file.rendered"' EXIT
-            ${pkgs.coreutils}/bin/cp "$config_template" "$temp_file"
-            ${atticTokenSubstitutions}
-            if [[ "$missing_token" -eq 0 ]]; then
-              ${pkgs.coreutils}/bin/chmod 600 "$temp_file"
-              ${pkgs.coreutils}/bin/mv "$temp_file" "$config_file"
-            else
-              ${pkgs.coreutils}/bin/rm -f "$temp_file"
-            fi
-            trap - EXIT
+          ${pkgs.coreutils}/bin/mkdir -p "$config_dir"
+          umask 077
+          missing_token=0
+          temp_file="$(${pkgs.coreutils}/bin/mktemp "$config_dir/config.toml.tmp.XXXXXX")"
+          trap '${pkgs.coreutils}/bin/rm -f "$temp_file" "$temp_file.rendered"' EXIT
+          ${pkgs.coreutils}/bin/cp "$config_template" "$temp_file"
+          ${atticTokenSubstitutions}
+          if [[ "$missing_token" -eq 0 ]]; then
+            ${pkgs.coreutils}/bin/chmod 600 "$temp_file"
+            ${pkgs.coreutils}/bin/mv "$temp_file" "$config_file"
+          else
+            ${pkgs.coreutils}/bin/rm -f "$temp_file"
           fi
+          trap - EXIT
         ''
       );
 
