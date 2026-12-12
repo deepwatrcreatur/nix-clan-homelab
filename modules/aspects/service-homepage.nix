@@ -18,6 +18,12 @@ let
 in
 {
   den.aspects.service-homepage.nixos = {
+    # WHY: the status dots exec ping as homepage's DynamicUser. homeserver is
+    # an unprivileged LXC with no setuid/cap ping wrapper, so ping needs
+    # unprivileged ICMP sockets for that group (nch-f46h). The range must stay within
+    # the container's mapped gids: "0 2147483647" is rejected with EINVAL.
+    boot.kernel.sysctl."net.ipv4.ping_group_range" = "0 65535";
+
     services.homepage-dashboard = {
       enable = true;
       listenPort = 8082;
