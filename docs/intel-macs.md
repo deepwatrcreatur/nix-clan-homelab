@@ -166,6 +166,8 @@ A migrated Mac gets the shared `workstation-user-secrets` vars in
 `/run/secrets/vars/workstation-user-secrets/` (owned by its user, mode
 0400). fnox seeds its store from them exactly as on the Linux workstations
 (`modules/_hm/workstation-developer/fnox-seed-files.nix`), into
-`fnox/clan-defaults.toml`. A Mac that has not joined the vars yet starts
+`fnox/clan-defaults.toml`. The secrets are installed at the start of
+nix-darwin's `postActivation` as well, before Home Manager seeds fnox
+(sops-nix itself installs them only after it). A Mac that has not joined the vars yet starts
 with an empty store: use the bootstrap playbook (`--tags secrets`) or
 `fnox set` by hand.
