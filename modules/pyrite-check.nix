@@ -34,6 +34,8 @@
     {
       checks.pyrite-darwin =
         assert darwin.homebrew.enable && darwin.nix-homebrew.enable;
+        # WHY: modules/darwin-hosts.nix names each configuration after its host.
+        assert darwin.networking.hostName == "pyrite";
         assert lib.all (c: lib.elem c casks) expected;
         assert !(lib.elem "raycast" casks);
         assert darwin.system.defaults.dock.orientation == "left";

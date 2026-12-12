@@ -33,7 +33,7 @@ in
     inputs.fnox.homeManagerModules.default
   ];
 
-  # GOTCHA: pyrite is not a clan machine, so no clan vars reach it. fnox
+  # GOTCHA: the Intel Macs are not clan machines, so no clan vars reach it. fnox
   # starts empty; store GITHUB_TOKEN and other keys with `fnox set`.
   programs.fnox = {
     enable = true;
