@@ -83,8 +83,14 @@
       largesize = 64;
       magnification = true;
       enable-spring-load-actions-on-all-items = true;
-      # GOTCHA: entries are paths, so the casks must already be installed.
-      persistent-apps = lib.optionals config.homebrew.enable (
+      # GOTCHA: persistent-apps replaces the whole Dock on every switch, so
+      # macOS's own items must be listed too. macOS 26 renamed Launchpad Apps.
+      # Cask entries are paths, so the casks must already be installed.
+      persistent-apps = [
+        { app = "/System/Applications/Apps.app"; }
+        { app = "/System/Applications/Mission Control.app"; }
+      ]
+      ++ lib.optionals config.homebrew.enable (
         lib.optional (lib.elem "zen" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Zen.app"; }
         ++ lib.optional (lib.elem "ghostty" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Ghostty.app"; }
       );
