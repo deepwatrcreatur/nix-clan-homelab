@@ -179,6 +179,13 @@ in
           "/storage"
         ];
         assert candidate.networking.networkmanager.enable;
+        # WHY: phoenix's NICs share one /16 and the firewall's reverse-path check
+        # is strict, so only the port holding the reservation may be managed
+        # (machines/phoenix-networking.nix): onboard RTL8125 out, 10G port in.
+        assert lib.elem "mac:d8:5e:d3:0a:1b:db" clanCandidate.networking.networkmanager.unmanaged;
+        assert
+          !(lib.elem "mac:${lib.toLower config.homelab.hosts.phoenix.dhcpReservation.macAddress}"
+            clanCandidate.networking.networkmanager.unmanaged);
         assert
           candidate.networking.firewall.allowedTCPPorts == [
             22
