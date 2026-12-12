@@ -12,6 +12,7 @@ in
     (import ./homebrew.nix { inherit (inputs) nix-homebrew; })
     ./macos-defaults.nix
     ./rsync-enhanced.nix
+    ./attic-cache.nix
   ];
   nixpkgs.hostPlatform = system;
   nixpkgs.config.allowDeprecatedx86_64Darwin = true;

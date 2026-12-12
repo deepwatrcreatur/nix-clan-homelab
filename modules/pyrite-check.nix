@@ -36,6 +36,14 @@
         assert darwin.homebrew.enable && darwin.nix-homebrew.enable;
         # WHY: modules/darwin-hosts.nix names each configuration after its host.
         assert darwin.networking.hostName == "pyrite";
+        # WHY: emerald's cache adds to cache.nixos.org rather than replacing it,
+        # and the push config names a token file instead of carrying a token.
+        assert lib.elem "https://cache.nixos.org/" darwin.nix.settings.substituters;
+        assert lib.elem "http://attic-cache:5001/cache-local" darwin.nix.settings.substituters;
+        assert lib.length (lib.filter (u: u == "https://cache.nixos.org/") darwin.nix.settings.substituters) == 1;
+        assert lib.elem "cache-local:pTXNNDRUFiGxQZmx7SAN4Pl82mDrZcbVq7H5nyFXfM8=" darwin.nix.settings.trusted-public-keys;
+        assert home.launchd.agents.attic-watch-store.enable;
+        assert lib.hasInfix "token-file" home.xdg.configFile."attic/config.toml".text;
         assert lib.all (c: lib.elem c casks) expected;
         assert !(lib.elem "raycast" casks);
         assert darwin.system.defaults.dock.orientation == "left";
