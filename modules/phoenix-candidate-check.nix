@@ -211,6 +211,9 @@ in
         assert candidate.programs.strata.enable;
         assert home.programs.firefox.enable;
         assert home.programs.google-chrome.enable;
+        assert home.programs.youtube-tv.enable && home.xdg.desktopEntries ? youtube-tv;
+        assert lib.hasInfix "--user-agent=Mozilla/5.0 (SMART-TV;" home.xdg.desktopEntries.youtube-tv.exec
+          || lib.hasInfix "SMART-TV" (builtins.readFile (lib.getExe (lib.findFirst (p: (p.name or "") == "youtube-tv") null home.home.packages)));
         assert home.programs.linuxbrew.enable;
         assert home.programs.herdr.desktopApp.enable;
         assert home.programs.noctalia.enable;

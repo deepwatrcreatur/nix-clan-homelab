@@ -17,6 +17,7 @@
         ../_hm/workstation-desktop/fastfetch.nix
         ../_hm/workstation-desktop/ghostty
         ../_hm/workstation-desktop/rclone-scripts.nix
+        ../_hm/workstation-desktop/youtube-tv.nix
         ../_hm/workstation-desktop/zed.nix
       ];
       options.programs.bitwarden-cli.enable = lib.mkEnableOption "Bitwarden CLI";
