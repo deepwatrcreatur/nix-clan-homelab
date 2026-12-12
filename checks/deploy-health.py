@@ -35,6 +35,51 @@ def answer(system=OLD, state="running", failed=""):
     return f"system={system}\nstate={state}\nfailed={failed}\n"
 
 
+LAUNCHCTL_SYSTEM = """system = {
+\tservices = {
+\t\t       0      0 \torg.nixos.darwin-store
+\t\t     349      - \torg.nixos.nix-daemon
+\t\t       0      1 \torg.nixos.rsync-backup
+\t\t       0      78 \tcom.apple.unrelated
+\t}
+}
+"""
+LAUNCHCTL_GUI = """gui/501 = {
+\tservices = {
+\t\t       0      2 \torg.nix-community.home.mount-homelab-shares
+\t\t       0      0 \torg.nix-community.home.atuin
+\t}
+}
+"""
+
+
+def darwin_stub():
+    """A PATH directory where uname reports Darwin and launchctl lists jobs."""
+    stub = tempfile.mkdtemp()
+    files = {
+        "uname": "#!/bin/sh\necho Darwin\n",
+        "launchctl": (
+            "#!/bin/sh\ncase $2 in system) cat <<'EOF'\n" + LAUNCHCTL_SYSTEM
+            + "EOF\n;; gui/*) cat <<'EOF'\n" + LAUNCHCTL_GUI + "EOF\n;; esac\n"
+        ),
+        "readlink": "#!/bin/sh\necho /nix/store/" + "c" * 32 + "-darwin-system-26.05\n",
+        "stat": "#!/bin/sh\necho 999000\n",
+    }
+    for name, text in files.items():
+        with open(os.path.join(stub, name), "w") as handle:
+            handle.write(text)
+        os.chmod(os.path.join(stub, name), 0o755)
+    return stub
+
+
+def run_darwin(remote):
+    stub = darwin_stub()
+    # GOTCHA: the darwin branch sets its own PATH; prepend the stub to it.
+    remote = remote.replace("PATH=/run/current-system/sw/bin:/usr/bin:/bin", f"PATH={stub}:$PATH")
+    env = {**os.environ, "PATH": stub + os.pathsep + os.environ["PATH"]}
+    return subprocess.run(["sh", "-c", remote], capture_output=True, text=True, env=env).stdout
+
+
 class VerdictTests(unittest.TestCase):
     def test_healthy(self):
         self.assertEqual(health["verdict"](snap(), snap(NEW)), (True, []))
@@ -66,6 +111,22 @@ class VerdictTests(unittest.TestCase):
             "ssh -o HostKeyAlias=spike.example deepwatrcreatur@10.0.0.5 "
             f"'sudo nix-env -p /nix/var/nix/profiles/system --set {OLD}"
             f" && sudo {OLD}/bin/switch-to-configuration switch'",
+        )
+
+    def test_rollback_command_darwin(self):
+        command = health["rollback_command"]("u@10.0.0.6", "mac.example", OLD, "darwin")
+        self.assertEqual(
+            command,
+            "ssh -o HostKeyAlias=mac.example u@10.0.0.6 "
+            f"'sudo nix-env -p /nix/var/nix/profiles/system --set {OLD} && sudo {OLD}/activate'",
+        )
+
+    def test_remote_darwin_launchd_failures(self):
+        out = run_darwin(health["REMOTE"])
+        self.assertIn("os=darwin\n", out)
+        self.assertIn("state=running\n", out)
+        self.assertIn(
+            "failed=org.nix-community.home.mount-homelab-shares,org.nixos.rsync-backup\n", out
         )
 
     def test_remote_is_read_only(self):

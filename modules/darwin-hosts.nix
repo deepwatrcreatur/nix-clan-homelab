@@ -1,7 +1,11 @@
-# nix-darwin configurations, one per Intel Mac in inventory/hosts.nix.
+# nix-darwin machines, one per Intel Mac in inventory/hosts.nix.
 # WHY: the Intel hackintoshes share one configuration
 # (modules/_darwin/intel-hackintosh.nix), so a new one needs only an
 # inventory entry; per-host additions go in modules/_darwin/hosts/<name>.nix.
+# Each is a clan machine (machineClass "darwin"): clan builds
+# darwinConfigurations.<name> from this flake's nix-darwin input, deploys it
+# with `clan machines update` (darwin-rebuild on the Mac itself) and
+# delivers its vars.
 { config, inputs, lib, ... }:
 let
   intelMacs = lib.filterAttrs (
@@ -10,16 +14,30 @@ let
   hostModule = name: ./_darwin/hosts + "/${name}.nix";
 in
 {
-  flake.darwinConfigurations = lib.mapAttrs (
-    name: _:
-    inputs.nix-darwin.lib.darwinSystem {
-      modules = [
+  flake.clan.inventory.machines = lib.mapAttrs (_: host: {
+    machineClass = "darwin";
+    tags = host.roles;
+    # WHY: same certificate-free pin as the known_hosts entry
+    # (modules/_hm/emerald-shell/ssh.nix): macOS keeps its own host key.
+    deploy.targetHost = "${host.sshUser}@${host.deployTarget}?HostKeyAlias=${host.sshHostKeyAlias}";
+  }) intelMacs;
+
+  flake.clan.machines = lib.mapAttrs (
+    name: host: {
+      imports = [
         (import ./_darwin/intel-hackintosh.nix {
           inherit inputs name;
           inherit (config) homelab;
         })
       ]
+      # GOTCHA: a Mac joins the vars only once `migrated`: its first
+      # `clan-admin vars generate <name>` creates the machine key the shared
+      # secrets are encrypted to (docs/intel-macs.md).
+      ++ lib.optional host.migrated ./_nixos/workstation-user-secrets.nix
       ++ lib.optional (builtins.pathExists (hostModule name)) (hostModule name);
+      # WHY: as for the NixOS machines (modules/clan.nix): encrypt to both
+      # operator keys, not only the admin running the command.
+      clan.core.sops.defaultGroups = [ "admins" ];
     }
   ) intelMacs;
 }

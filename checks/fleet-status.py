@@ -31,6 +31,51 @@ def facts(**changes):
     return {**base, **changes}
 
 
+LAUNCHCTL_SYSTEM = """system = {
+\tservices = {
+\t\t       0      0 \torg.nixos.darwin-store
+\t\t     349      - \torg.nixos.nix-daemon
+\t\t       0      1 \torg.nixos.rsync-backup
+\t\t       0      78 \tcom.apple.unrelated
+\t}
+}
+"""
+LAUNCHCTL_GUI = """gui/501 = {
+\tservices = {
+\t\t       0      2 \torg.nix-community.home.mount-homelab-shares
+\t\t       0      0 \torg.nix-community.home.atuin
+\t}
+}
+"""
+
+
+def darwin_stub():
+    """A PATH directory where uname reports Darwin and launchctl lists jobs."""
+    stub = tempfile.mkdtemp()
+    files = {
+        "uname": "#!/bin/sh\necho Darwin\n",
+        "launchctl": (
+            "#!/bin/sh\ncase $2 in system) cat <<'EOF'\n" + LAUNCHCTL_SYSTEM
+            + "EOF\n;; gui/*) cat <<'EOF'\n" + LAUNCHCTL_GUI + "EOF\n;; esac\n"
+        ),
+        "readlink": "#!/bin/sh\necho /nix/store/" + "c" * 32 + "-darwin-system-26.05\n",
+        "stat": "#!/bin/sh\necho 999000\n",
+    }
+    for name, text in files.items():
+        with open(os.path.join(stub, name), "w") as handle:
+            handle.write(text)
+        os.chmod(os.path.join(stub, name), 0o755)
+    return stub
+
+
+def run_darwin(remote):
+    stub = darwin_stub()
+    # GOTCHA: the darwin branch sets its own PATH; prepend the stub to it.
+    remote = remote.replace("PATH=/run/current-system/sw/bin:/usr/bin:/bin", f"PATH={stub}:$PATH")
+    env = {**os.environ, "PATH": stub + os.pathsep + os.environ["PATH"]}
+    return subprocess.run(["sh", "-c", remote], capture_output=True, text=True, env=env).stdout
+
+
 class AssessTests(unittest.TestCase):
     def test_healthy(self):
         self.assertEqual(
@@ -90,6 +135,37 @@ class AssessTests(unittest.TestCase):
         remote = status["REMOTE"].replace("PATH=/run/current-system/sw/bin", f"PATH={stub}:$PATH")
         out = subprocess.run(["sh", "-c", remote], capture_output=True, text=True).stdout
         self.assertIn("failed=\n", out)
+
+    def test_darwin_has_no_reboot_fact(self):
+        darwin = {"os": "darwin", "current": SYSTEM, "switched": str(NOW - 60), "failed": ""}
+        self.assertEqual(
+            status["assess"](darwin, SYSTEM, NOW),
+            (["current", "n/a (darwin)", "1m ago", "none"], False),
+        )
+
+    def test_remote_darwin_launchd_failures(self):
+        out = run_darwin(status["REMOTE"])
+        self.assertIn("os=darwin\n", out)
+        self.assertIn("switched=999000\n", out)
+        self.assertIn(
+            "failed=org.nix-community.home.mount-homelab-shares,org.nixos.rsync-backup\n", out
+        )
+        self.assertNotIn("booted_kernel", out)
+
+    def test_darwin_host_evaluates_darwin_configurations(self):
+        calls = []
+
+        def fake_run(command, **_):
+            calls.append(command[3])
+            return subprocess.CompletedProcess(command, 0, stdout=json.dumps({"m": "x"}), stderr="")
+
+        real_run = status["subprocess"].run
+        status["subprocess"].run = fake_run
+        try:
+            status["expected_toplevels"](["m"], {"m": {"deployFlake": None, "class": "darwin"}})
+        finally:
+            status["subprocess"].run = real_run
+        self.assertEqual(calls, [".#darwinConfigurations"])
 
     def test_container_never_needs_reboot(self):
         # nch-gdw: LXC containers run the Proxmox host's kernel.

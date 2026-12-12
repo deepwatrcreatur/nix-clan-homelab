@@ -14,6 +14,9 @@ let
   intelBinaries = pkgs.callPackage ./intel-agent-binaries.nix { };
   beadsRust = pkgs.callPackage ../_packages/beads-rust.nix { };
   fnoxLib = import (inputs.fnox + "/lib/default.nix") { inherit lib pkgs; };
+  # Set by modules/_nixos/workstation-user-secrets.nix once the Mac is a
+  # migrated clan machine; null before that.
+  credentialsDirectory = config.home.sessionVariables.WORKSTATION_CREDENTIALS_DIRECTORY or null;
   # WHY: claude comes from Homebrew here; fnox wrappers need a
   # package, so these hand fnox the Homebrew binaries.
   brewBin =
@@ -33,12 +36,20 @@ in
     inputs.fnox.homeManagerModules.default
   ];
 
-  # GOTCHA: the Intel Macs are not clan machines, so no clan vars reach it. fnox
-  # starts empty; store GITHUB_TOKEN and other keys with `fnox set`.
+  # WHY: same seeding as the Linux workstations
+  # (../_hm/workstation-developer/fnox.nix): clan vars restore the store's
+  # values; a Mac outside the vars starts empty (`fnox set` by hand).
   programs.fnox = {
     enable = true;
     package = inputs.fnox.packages.${system}.default;
     recipients = [ ];
+    # WHY: the operator may have a writable fnox config with other credentials.
+    configRelativePath = lib.mkIf (credentialsDirectory != null) "fnox/clan-defaults.toml";
+    seedSecretSources = lib.optionalAttrs (credentialsDirectory != null) (
+      lib.mapAttrs (_: file: [ "${credentialsDirectory}/${file}" ]) (
+        import ../_hm/workstation-developer/fnox-seed-files.nix
+      )
+    );
     sshIdentity.enable = true;
     gitCredentialHelper.enable = true;
     # WHY: fnox's defaults wrap nixpkgs 26.05 builds, months behind; build
