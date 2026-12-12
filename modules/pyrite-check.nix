@@ -39,7 +39,7 @@
         assert home.programs.git.settings.user.email == "deepwatrcreatur@gmail.com";
         assert home.programs.ssh.settings."github.com".data.IdentityFile == "~/.ssh/id_ed25519";
         assert darwin.system.defaults.CustomUserPreferences."com.apple.dock".wvous-tr-corner == 2;
-        assert !(darwin.system.defaults.CustomSystemPreferences ? "com.apple.dock");
+        assert darwin.system.defaults.CustomSystemPreferences == { };
         assert darwin.homebrew.enable && darwin.nix-homebrew.enable;
         # WHY: modules/darwin-hosts.nix names each configuration after its host.
         assert darwin.networking.hostName == "pyrite";
