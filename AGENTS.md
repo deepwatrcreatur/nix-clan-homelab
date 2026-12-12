@@ -30,7 +30,8 @@ beads-q close <id> --reason "<what, PR link>" --actor <you>   # after the PR mer
   `modules/inventory.nix` defines the typed `homelab.hosts` option.
 - `modules/` is imported wholesale (import-tree; paths with a component
   starting `_` are skipped): `den.nix` (migrated hosts, users), `clan.nix` (den host ->
-  clan machine, `x86_64-linux` hosts only), `aspects/`, `hosts/`.
+  clan machine, `x86_64-linux` hosts only), `darwin-hosts.nix` (Intel Macs
+  as clan darwin machines), `aspects/`, `hosts/`.
   `machines/<name>/` holds per-machine files (disko, facter.json).
 - Validate on an `x86_64-linux` machine (the flake exports nothing else):
   `nix flake check`, then

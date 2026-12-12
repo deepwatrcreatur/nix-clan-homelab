@@ -226,6 +226,9 @@
     sshUser = "deepwatrcreatur";
     dhcpReservation = { macAddress = "04:42:1a:ef:25:10"; scope = "LAN"; };
     description = "Pyrite macOS workstation (ASUS PRIME Z590-A)";
+    # WHY: a clan darwin machine (modules/darwin-hosts.nix); macOS keeps its
+    # own SSH host key, pinned in keys/legacy-hosts/pyrite-host-ed25519.pub.
+    migrated = true;
   };
 
   phoenix-hp-m477 = {

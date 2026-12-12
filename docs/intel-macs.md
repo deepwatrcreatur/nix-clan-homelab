@@ -1,13 +1,14 @@
 # Intel Macs (hackintoshes, nix-darwin)
 
 The Intel hackintoshes run macOS 26 with upstream Nix (not Determinate).
-pyrite (ASUS PRIME Z590-A) is the first. Each one is a standalone
-`darwinConfigurations.<name>`, not a Clan machine: `modules/clan.nix` maps
-only x86_64-linux den hosts. Making them Clan machines is bead nch-sny.74.
+pyrite (ASUS PRIME Z590-A) is the first. Each one is a Clan machine with
+`machineClass = "darwin"` (nch-sny.74), not a den host.
 
-`modules/darwin-hosts.nix` builds one configuration for every inventory
-host with `kind = "darwin"` and `system = "x86_64-darwin"`, all from
-`modules/_darwin/intel-hackintosh.nix`. Host-only additions go in
+`modules/darwin-hosts.nix` registers every inventory host with
+`kind = "darwin"` and `system = "x86_64-darwin"` as a Clan machine, all from
+`modules/_darwin/intel-hackintosh.nix`; Clan builds
+`darwinConfigurations.<name>` from this flake's `nix-darwin` input, so the
+Macs keep nixpkgs-26.05-darwin. Host-only additions go in
 `modules/_darwin/hosts/<name>.nix`, which is loaded if it exists.
 
 ## Adding another Intel hackintosh
@@ -21,6 +22,26 @@ host with `kind = "darwin"` and `system = "x86_64-darwin"`, all from
    switch, sets up SSH, and installs the cache token and fnox secrets.
 3. Register its SSH key as `keys/deepwatrcreatur-<name>.pub`, the way
    pyrite's is, and redeploy the hosts it should reach.
+4. Join the Clan vars: pin its macOS host key as
+   `keys/legacy-hosts/<name>-host-ed25519.pub` (from
+   `/etc/ssh/ssh_host_ed25519_key.pub`), set `migrated = true` in its
+   inventory entry, then run `nix develop -c clan-admin vars generate <name>`.
+   That creates the machine's age key and re-encrypts the shared
+   `workstation-user-secrets` to it (clan commits both). Open the PR; after
+   it merges, `fleet-deploy <name>` uploads the key and switches the Mac.
+
+## Deploying
+
+`nix develop -c fleet-deploy <name>` runs `clan machines update`, which
+uploads the machine's age key to `/var/lib/sops-nix/key.txt` and runs
+`darwin-rebuild switch` on the Mac itself (phoenix cannot build
+x86_64-darwin). SSH goes to `deepwatrcreatur@<ip>` with
+`HostKeyAlias=<name>.deepwatercreature.com`, which the generated
+known_hosts pins to the macOS host key (no Clan host certificate on
+macOS). The health check reads launchd instead of systemd: a nix-darwin or
+Home Manager job whose last run exited non-zero counts as failed.
+`--diff` refuses a Mac and prints the command to diff on the Mac.
+`fleet-status` reports the Macs with REBOOT `n/a (darwin)`.
 
 ## Why the Intel Macs have their own package pins
 
@@ -141,6 +162,10 @@ whole-disk FAT32 volume). The three internal EFI partitions (`disk0s1`,
 
 ## Secrets
 
-The Intel Macs get no Clan vars, so their fnox stores start empty. Store
-the GitHub token and API keys with the bootstrap playbook (`--tags
-secrets`) or `fnox set` by hand, until nch-sny.74 lands.
+A migrated Mac gets the shared `workstation-user-secrets` vars in
+`/run/secrets/vars/workstation-user-secrets/` (owned by its user, mode
+0400). fnox seeds its store from them exactly as on the Linux workstations
+(`modules/_hm/workstation-developer/fnox-seed-files.nix`), into
+`fnox/clan-defaults.toml`. A Mac that has not joined the vars yet starts
+with an empty store: use the bootstrap playbook (`--tags secrets`) or
+`fnox set` by hand.

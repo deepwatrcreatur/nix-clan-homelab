@@ -70,6 +70,14 @@
         assert lib.hasPrefix "/Users/" sampleAgent.StandardOutPath;
         assert lib.hasInfix "AutomaticallyInstallMacOSUpdates -bool false"
           darwin.system.activationScripts.postActivation.text;
+        # WHY: pyrite is a clan darwin machine (nch-sny.74): its vars decrypt with
+        # the uploaded machine key, and fnox seeds from the user-owned files.
+        assert config.flake.clan.inventory.machines.pyrite.machineClass == "darwin";
+        assert darwin.sops.age.keyFile == "/var/lib/sops-nix/key.txt";
+        assert darwin.sops.secrets."vars/workstation-user-secrets/github-token".owner == "deepwatrcreatur";
+        assert home.programs.fnox.seedSecretSources.GITHUB_TOKEN
+          == [ "/run/secrets/vars/workstation-user-secrets/github-token" ];
+        assert home.programs.fnox.configRelativePath == "fnox/clan-defaults.toml";
         pkgs.runCommand "pyrite-darwin" { } "touch $out";
     };
 }

@@ -15,17 +15,7 @@ let
   };
   fnoxPackage = config.programs.fnox.package;
   credentialsDirectory = config.home.sessionVariables.WORKSTATION_CREDENTIALS_DIRECTORY or null;
-  seedFiles = {
-    ANTHROPIC_API_KEY = "anthropic-api-key";
-    DEEPSEEK_API_KEY = "deepseek-api-key";
-    GEMINI_API_KEY = "gemini-api-key";
-    GITHUB_TOKEN = "github-token";
-    GROK_API_KEY = "grok-api-key";
-    OPENAI_API_KEY = "openai-api-key";
-    OPENCODE_ZEN_API_KEY = "opencode-zen-api-key";
-    OPENROUTER_API_KEY = "openrouter-api-key";
-    Z_AI_API_KEY = "z-ai-api-key";
-  };
+  seedFiles = import ./fnox-seed-files.nix;
   seedSecretSources = lib.optionalAttrs (credentialsDirectory != null) (
     lib.mapAttrs (_: file: [ "${credentialsDirectory}/${file}" ]) seedFiles
   );

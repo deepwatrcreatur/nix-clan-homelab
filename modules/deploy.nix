@@ -31,8 +31,11 @@ let
       target = "${host.sshUser}@${host.deployTarget}";
       alias = host.sshHostKeyAlias;
       deployFlake = host.deployFlake;
+      # WHY: selects darwinConfigurations and the launchd facts (scripts/fleet-status.py).
+      class = if host.kind == "darwin" then "darwin" else "nixos";
     }) deployableHosts
   );
+  darwinHostNames = lib.attrNames (lib.filterAttrs (_: host: host.kind == "darwin") deployableHosts);
   # VRRP router pair members for `fleet-deploy --pair` (nch-sny.54).
   vrrpPairHosts = builtins.toJSON (
     lib.mapAttrs
@@ -122,6 +125,15 @@ in
             ${backendCases}
             *) printf 'Host %s is not a migrated Clan machine.\n' "$host" >&2; exit 1 ;;
           esac
+
+          # GOTCHA: --diff builds the system here, and an x86_64-linux machine
+          # cannot build nix-darwin; clan builds the Macs on the Mac itself.
+          darwin_hosts=" ${lib.concatStringsSep " " darwinHostNames} "
+          if "$diff" && [[ $darwin_hosts == *" $host "* ]]; then
+            printf -- '--diff cannot build %s (nix-darwin) on this machine; on the Mac run:\n' "$host" >&2
+            printf '  nix build .#darwinConfigurations.%s.system && nix store diff-closures /run/current-system ./result\n' "$host" >&2
+            exit 1
+          fi
 
           # WHY: resolve repo-relative sub-flakes from the git root so invoking
           # fleet-deploy outside the repo root cannot silently miss a sub-flake.
@@ -253,6 +265,17 @@ in
           ${lib.getExe config.packages.fleet-deploy}
         touch $out
       '';
+
+      # INVARIANT: deploy-health and fleet-status judge launchd jobs alike.
+      checks.launchd-failed-rule =
+        pkgs.runCommand "launchd-failed-rule" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+          python3 - ${../scripts/deploy-health.py} ${../scripts/fleet-status.py} <<'EOF'
+          import runpy, sys
+          rules = [runpy.run_path(p, run_name="check")["DARWIN_FAILED"] for p in sys.argv[1:]]
+          assert rules[0] == rules[1], "DARWIN_FAILED differs between deploy-health and fleet-status"
+          EOF
+          touch $out
+        '';
 
       checks.closure-diff = pkgs.runCommand "closure-diff" { nativeBuildInputs = [ pkgs.python3 ]; } ''
         python3 ${../checks/closure-diff.py} ${../scripts/closure-diff.py}

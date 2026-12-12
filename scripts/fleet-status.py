@@ -6,14 +6,17 @@ Read-only. For each host it compares the running system with the one this
 checkout evaluates to (no build), and reads the booted kernel and initrd, the
 time of the last switch and the failed units over one SSH connection.
 FLEET_STATUS_HOSTS (set by the Nix wrapper) is a JSON object
-{host: {"target": "user@addr", "alias": "host key alias", "flake": "."}};
+{host: {"target": "user@addr", "alias": "host key alias", "flake": ".",
+"class": "nixos" | "darwin"}};
 "flake" is the flake fleet-deploy builds the host from (emerald's is
 ./nix-ci-worker).
 
 Exit status: 0 when every host is current, booted into its current kernel,
 and has no failed units; 1 otherwise; 2 on bad usage. Containers (LXC) run
 their host's kernel, so their REBOOT column reads "n/a (container)" and never
-counts toward exit 1.
+counts toward exit 1. nix-darwin hosts ("class": "darwin") have no booted
+kernel to compare, so theirs reads "n/a (darwin)"; their failed units are
+launchd jobs whose last run exited non-zero.
 """
 
 import json
@@ -23,9 +26,35 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+
+# WHY: launchd has no failed state; a nix-darwin or Home Manager job whose
+# last run exited non-zero (launchctl's second column) is the nearest match.
+# INVARIANT: identical in scripts/deploy-health.py (checks.launchd-failed-rule).
+DARWIN_FAILED = r"""
+launchd_failed() {
+  { launchctl print system; launchctl print "gui/$(id -u)" 2>/dev/null; } |
+    awk '/^\tservices = \{/ { f = 1; next } f && /^\t\}/ { f = 0 }
+      f && $3 ~ /^org\.(nixos|nix-community\.home)\./ && $2 != "0" && $2 != "-" { print $3 }' |
+    sort -u | paste -sd, -
+}
+"""
 # WHY: one connection per host, printing key=value lines, so a slow or
 # half-broken host cannot leave the output half-parsed.
-REMOTE = r"""
+# WHY: macOS has no booted-system, kernel or systemd; it reports its system,
+# last switch and launchd failures (the same rule as deploy-health).
+REMOTE = DARWIN_FAILED + r"""
+if [ "$(uname -s)" = Darwin ]; then
+  PATH=/run/current-system/sw/bin:/usr/bin:/bin
+  echo "os=darwin"
+  echo "current=$(readlink /run/current-system)"
+  echo "switched=$(stat -f %m /nix/var/nix/profiles/system)"
+  if launchctl print system >/dev/null 2>&1; then
+    echo "failed=$(launchd_failed)"
+  else
+    echo "failed_query=error"
+  fi
+  exit 0
+fi
 PATH=/run/current-system/sw/bin
 echo "current=$(readlink -f /run/current-system)"
 echo "booted_kernel=$(readlink -f /run/booted-system/kernel)"
@@ -45,6 +74,7 @@ else
 fi
 """
 SSH_TIMEOUT = 20
+DARWIN = "n/a (darwin)"
 BOOT_FACTS = ("booted_kernel", "current_kernel", "booted_initrd", "current_initrd")
 CONTAINER = "n/a (container)"
 
@@ -56,11 +86,14 @@ def read_host(name, host):
         "-o", "BatchMode=yes",
         "-o", "ConnectTimeout=5",
         "-o", f"HostKeyAlias={host['alias']}",
+        # WHY: the script goes to sh on stdin; the login shell may be fish (the Macs).
         host["target"],
-        REMOTE,
+        "sh", "-s",
     ]
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=SSH_TIMEOUT)
+        done = subprocess.run(
+            command, input=REMOTE, capture_output=True, text=True, timeout=SSH_TIMEOUT
+        )
     except subprocess.TimeoutExpired:
         return {"error": f"no answer in {SSH_TIMEOUT}s"}
     if done.returncode != 0:
@@ -87,21 +120,24 @@ def repo_root():
 
 def expected_toplevels(names, hosts_map=None):
     """Evaluate (not build) each host's system in this checkout (or its deployFlake)."""
-    groups: dict[str | None, list[str]] = {}
+    groups: dict[tuple[str | None, str], list[str]] = {}
     for n in names:
-        sub = (hosts_map or {}).get(n, {}).get("deployFlake") or None
-        groups.setdefault(sub, []).append(n)
+        entry = (hosts_map or {}).get(n, {})
+        sub = entry.get("deployFlake") or None
+        # WHY: nix-darwin machines are darwinConfigurations (clan machineClass).
+        attr = "darwinConfigurations" if entry.get("class") == "darwin" else "nixosConfigurations"
+        groups.setdefault((sub, attr), []).append(n)
 
-    root = repo_root() if any(sub is not None for sub in groups) else "."
+    root = repo_root() if any(sub is not None for sub, _ in groups) else "."
     result = {}
-    for sub, group_names in groups.items():
+    for (sub, attr), group_names in groups.items():
         hosts = " ".join(json.dumps(n) for n in group_names)
         apply = (
             "cs: builtins.listToAttrs (map (n: { name = n; "
             "value = cs.${n}.config.system.build.toplevel.outPath; }) [ " + hosts + " ])"
         )
         if sub is None:
-            cmd = ["nix", "eval", "--json", ".#nixosConfigurations", "--apply", apply]
+            cmd = ["nix", "eval", "--json", f".#{attr}", "--apply", apply]
         else:
             flake_dir = os.path.join(root, sub)
             if not os.path.isfile(os.path.join(flake_dir, "flake.nix")):
@@ -112,7 +148,7 @@ def expected_toplevels(names, hosts_map=None):
             cmd = [
                 "nix", "eval", "--json",
                 "--override-input", "homelab", f"path:{root}",
-                f"{flake_dir}#nixosConfigurations", "--apply", apply,
+                f"{flake_dir}#{attr}", "--apply", apply,
             ]
         done = subprocess.run(cmd, capture_output=True, text=True)
         if done.returncode != 0:
@@ -135,7 +171,9 @@ def assess(facts, expected, now):
         return ["unreachable", "-", "-", facts["error"]], True
     state = "current" if facts["current"] == expected else "behind"
     boot = [facts.get(k, "") for k in BOOT_FACTS]
-    if facts.get("container", "") not in ("", "none"):
+    if facts.get("os") == "darwin":
+        reboot = DARWIN
+    elif facts.get("container", "") not in ("", "none"):
         reboot = CONTAINER
     elif not all(boot):
         reboot = "unknown"
@@ -153,7 +191,7 @@ def assess(facts, expected, now):
     else:
         failed = facts["failed"] or "none"
     cells = [state, reboot, switched, failed]
-    return cells, state != "current" or reboot not in ("no", CONTAINER) or failed != "none"
+    return cells, state != "current" or reboot not in ("no", CONTAINER, DARWIN) or failed != "none"
 
 
 def table(rows):
