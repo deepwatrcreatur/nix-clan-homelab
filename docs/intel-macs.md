@@ -1,12 +1,28 @@
-# pyrite (Intel hackintosh, nix-darwin)
+# Intel Macs (hackintoshes, nix-darwin)
 
-pyrite is an Intel (x86_64-darwin) hackintosh running macOS 26 with
-upstream Nix (not Determinate). It is a standalone
-`darwinConfigurations.pyrite` (`modules/hosts/pyrite.nix`), not a Clan
-machine: `modules/clan.nix` maps only x86_64-linux den hosts. Making it
-one is bead nch-sny.74.
+The Intel hackintoshes run macOS 26 with upstream Nix (not Determinate).
+pyrite (ASUS PRIME Z590-A) is the first. Each one is a standalone
+`darwinConfigurations.<name>`, not a Clan machine: `modules/clan.nix` maps
+only x86_64-linux den hosts. Making them Clan machines is bead nch-sny.74.
 
-## Why it has its own package pins
+`modules/darwin-hosts.nix` builds one configuration for every inventory
+host with `kind = "darwin"` and `system = "x86_64-darwin"`, all from
+`modules/_darwin/intel-hackintosh.nix`. Host-only additions go in
+`modules/_darwin/hosts/<name>.nix`, which is loaded if it exists.
+
+## Adding another Intel hackintosh
+
+1. Add an entry to `inventory/hosts.nix`, modelled on pyrite: `kind`,
+   `system`, `addresses.ip`, and a `dhcpReservation` with the MAC of the
+   NIC it boots on. The reservation reaches the routers with
+   `fleet-deploy --pair`.
+2. Run the bootstrap playbook on the new Mac (`ansible/darwin-bootstrap/`,
+   nch-sny.80; see its README). It installs Nix, clones the repo, runs the first
+   switch, sets up SSH, and installs the cache token and fnox secrets.
+3. Register its SSH key as `keys/deepwatrcreatur-<name>.pub`, the way
+   pyrite's is, and redeploy the hosts it should reach.
+
+## Why the Intel Macs have their own package pins
 
 - **nixpkgs `nixpkgs-26.05-darwin`** (`nixpkgs-darwin` input) and
   **nix-darwin 26.05**: 26.05 is the last nixpkgs release that builds
@@ -26,9 +42,9 @@ one is bead nch-sny.74.
 - **No Determinate-only nix settings** (`max-open-files`, `lazy-trees`,
   ...): nix-darwin's nix.conf validation fails the switch on them.
 
-`checks.pyrite-darwin` (`modules/pyrite-check.nix`) evaluates the
+`checks.pyrite-darwin` (`modules/pyrite-check.nix`) evaluates pyrite's
 configuration on Linux CI and asserts the pieces above. CI cannot build
-darwin, so build on pyrite before switching.
+darwin, so build on the Mac before switching.
 
 ## Build and activate
 
@@ -41,16 +57,15 @@ git clone --bare git@github.com:deepwatrcreatur/nix-clan-homelab ~/Projects/flak
 git -C ~/Projects/flakes/nix-clan-homelab config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
 git -C ~/Projects/flakes/nix-clan-homelab fetch origin
 git -C ~/Projects/flakes/nix-clan-homelab worktree add ~/Projects/worktrees/nix-clan-homelab/main main
-sudo darwin-rebuild switch --flake ~/Projects/worktrees/nix-clan-homelab/main#pyrite
+sudo darwin-rebuild switch --flake ~/Projects/worktrees/nix-clan-homelab/main#<name>
 ```
 
-Cloning over SSH needs pyrite's key (`keys/deepwatrcreatur-pyrite.pub`)
-added to GitHub; until then use
+Cloning over SSH needs the Mac's key added to GitHub; until then use
 `https://github.com/deepwatrcreatur/nix-clan-homelab`.
 
-Later switches: `sudo darwin-rebuild switch --flake "$NH_FLAKE#pyrite"`.
+Later switches: `sudo darwin-rebuild switch --flake "$NH_FLAKE#$(hostname -s)"`.
 
-To build from phoenix without activating, copy the derivation over and
+To build pyrite from phoenix without activating, copy the derivation over and
 build it there:
 
 ```sh
@@ -75,5 +90,5 @@ retry without logging out.
 
 ## Secrets
 
-pyrite gets no Clan vars, so its fnox store starts empty. Store the
-GitHub token and API keys with `fnox set` by hand until nch-sny.74 lands.
+The Intel Macs get no Clan vars, so its fnox store starts empty. Store the
+GitHub token and API keys with `fnox set` by hand, or with the bootstrap playbook, until nch-sny.74 lands.
