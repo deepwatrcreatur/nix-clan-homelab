@@ -31,6 +31,7 @@ in
     (import ../_hm/workstation-developer/hunk.nix { hunk = inputs.hunk-darwin; })
     (import ../_hm/workstation-developer/rtk-hooks.nix { inherit (agents) rtk; })
     ../_hm/workstation-developer/agent-guards.nix
+    ../_hm/workstation-desktop/youtube-tv.nix
     ../_hm/workstation-developer/cass-session-search.nix
     ../_hm/workstation-desktop/rclone-scripts.nix
     inputs.fnox.homeManagerModules.default
@@ -89,6 +90,8 @@ in
   programs.cass-session-search.enable = true;
   programs.rclone-scripts.enable = true;
   programs.agent-guards.enable = true;
+  # WHY: every Intel Mac is a candidate TV box (docs/youtube-tv.md).
+  programs.youtube-tv.enable = true;
   programs.rtk-hooks = {
     enable = true;
     integrations = {

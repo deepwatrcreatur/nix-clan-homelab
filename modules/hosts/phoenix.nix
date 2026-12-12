@@ -80,6 +80,9 @@
 
     provides.deepwatrcreatur.homeManager.home.stateVersion = "25.11";
 
+    # WHY: phoenix doubles as the living-room HTPC (docs/youtube-tv.md).
+    provides.deepwatrcreatur.homeManager.programs.youtube-tv.enable = true;
+
     provides.deepwatrcreatur.homeManager.home.file.".config/wezterm/wezterm.lua".text = ''
       local wezterm = require 'wezterm'
       local config = wezterm.config_builder()

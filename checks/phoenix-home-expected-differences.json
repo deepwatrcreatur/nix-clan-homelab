@@ -13,13 +13,17 @@
       "fnox-check",
       "git-credential-fnox",
       "git-ssh-doctor",
-      "vivaldi"
+      "vivaldi",
+      "youtube-tv",
+      "youtube-tv.desktop"
     ]
   },
   "programs": {
     "missing": [
       "ssh-known-hosts-manager"
     ],
-    "extra": []
+    "extra": [
+      "youtube-tv"
+    ]
   }
 }

@@ -62,6 +62,8 @@
         assert darwin.system.defaults.NSGlobalDomain.KeyRepeat == 2;
         # WHY: macminim4's tools, each from a source with current Intel builds.
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
+        # WHY: the shared Intel Mac home enables the YouTube TV app (docs/youtube-tv.md).
+        assert home.programs.youtube-tv.enable && lib.elem "youtube-tv-app" homeNames;
         # WHY: herdr-app/herdr-core come from llm-agents' overlay on Intel, and
         # herdr-core's autostart is a systemd unit Home Manager rejects on macOS.
         assert lib.elem "herdr-app" homeNames && lib.elem "herdr-core" homeNames;
