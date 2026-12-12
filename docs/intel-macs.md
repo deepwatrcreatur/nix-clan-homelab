@@ -77,6 +77,35 @@ ssh pyrite nix build --no-link "$drv^*"
 The first switch installs Homebrew and every cask and brew; brews such as
 mole and ccat compile from source, with go, so it takes a while.
 
+## Binary cache
+
+emerald (x86_64-linux) cannot build darwin derivations, so each Intel Mac
+builds its own system. `modules/_darwin/attic-cache.nix` makes them share
+the results through emerald's attic cache:
+
+- **Substitute**: `http://attic-cache:5001/cache-local` (public read) is
+  added to nix-darwin's cache.nixos.org (which wins ties: priority 40
+  against 41), with its key
+  `cache-local:pTXN…` (from `GET /_api/v1/cache-config/cache-local`).
+  `connect-timeout = 5` and `fallback = true` keep builds going when the
+  LAN is out of reach.
+- **Push**: the `attic-watch-store` launchd agent runs
+  `attic watch-store cache-local:cache-local` and uploads every new store
+  path. Paths cache.nixos.org already has are skipped (the cache's
+  upstream key is `cache.nixos.org-1`). Log:
+  `~/Library/Logs/attic-watch-store.log`.
+- **Token**: the agent reads `~/.config/attic/push-token` through
+  `token-file` in `~/.config/attic/config.toml`, and exits quietly until
+  the file exists. Mint a token per Mac on emerald, then install it with
+  the bootstrap playbook (or write the file with mode 0600 by hand):
+
+  ```sh
+  ssh emerald sudo atticd-atticadm make-token --sub <mac> --validity 1y \
+    --pull cache-local --push cache-local
+  ```
+
+  Then start the agent: `launchctl kickstart -k gui/$(id -u)/org.nix-community.home.attic-watch-store`.
+
 ## SMB shares
 
 The `mount-homelab-shares` launchd agent runs at login (Aqua sessions
