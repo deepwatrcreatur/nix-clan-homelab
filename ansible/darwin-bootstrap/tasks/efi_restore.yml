@@ -25,12 +25,32 @@
   changed_when: false
   failed_when: restore_type.stdout | trim != 'EFI'
 
+# WHY: `is exists` tests the controller's filesystem, not the Mac's; probe
+# the Mac, and refuse to overwrite EFI/ without a backup of it first.
+- name: Check the backup share is mounted on the Mac
+  ansible.builtin.stat:
+    path: "{{ efi_backup_root }}"
+  register: restore_backup_share
+
+- name: Require the backup share before overwriting EFI/
+  ansible.builtin.fail:
+    msg: >-
+      {{ efi_backup_root }} is not mounted on the Mac, so {{ efi_restore_partition }}
+      cannot be backed up before the restore. Run mount-homelab-shares, or pass
+      -e efi_backup_root=<dir>.
+  when: not restore_backup_share.stat.exists
+
+# GOTCHA: a lookup in a task var is evaluated again on every use; fix the
+# stamp once so the archive and the copy name the same file (as efi_backup.yml).
+- name: Fix the pre-restore backup timestamp
+  ansible.builtin.set_fact:
+    restore_stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y%m%dT%H%M%S') }}-pre-restore"
+
 - name: Back up the partition before overwriting it
   ansible.builtin.include_tasks: efi_partition_backup.yml
   vars:
     efi_part: "{{ efi_restore_partition }}"
-    efi_stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y%m%dT%H%M%S') }}-pre-restore"
-  when: efi_backup_root is exists
+    efi_stamp: "{{ restore_stamp }}"
 
 - name: Restore {{ efi_restore_partition }}
   become: true
