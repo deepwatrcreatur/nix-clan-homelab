@@ -28,7 +28,7 @@
     { diskutil list | awk '$2 == "EFI" { print $NF }';
       mount | awk '$4 == "(msdos," { sub("^/dev/", "", $1); print $1 }'; } | sort -u
   args:
-    executable: /bin/bash
+    executable: "{{ efi_bash }}"
   register: efi_partitions
   check_mode: false
   changed_when: false

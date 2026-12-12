@@ -160,9 +160,17 @@ the partition UUID, the OpenCore version (from NVRAM) and the macOS
 version. OpenCore does not record which device it booted from, so every
 copy is kept.
 
-On pyrite, OpenCore REL-105 is on the USB stick `EFI_HACK` (`disk5`, a
-whole-disk FAT32 volume). The three internal EFI partitions (`disk0s1`,
-`disk1s1`, `disk2s1`) are only checked once mounted.
+A partition that will not mount read-only is imaged raw instead
+(`<mac>-<part>-<stamp>.img.gz`, with an `.img.txt` manifest giving its
+UUID, sha256 and the `dd` restore command). macOS refuses a read-only
+mount of a FAT volume marked dirty, and the backup never repairs one.
+
+On pyrite, OpenCore REL-105 boots from the NVMe EFI (`disk2s1`). Its FAT
+is marked dirty, so it is backed up as a raw image. The USB stick
+`EFI_HACK` (`disk5`) and `disk0s1` hold older copies of OpenCore. To tell
+which copy booted, compare a setting that differs between them with the
+running system: on 2026-12-12 only `disk2s1` had
+`Kernel.Quirks.DisableIoMapper` false, and AppleVTD was loaded.
 
 - **SECURITY**: `config.plist` holds the SMBIOS serials (MLB, ROM,
   SystemSerialNumber). Backups stay on the NAS with mode 0600, never in

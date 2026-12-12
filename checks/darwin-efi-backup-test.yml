@@ -1,0 +1,18 @@
+# Runs ansible/darwin-bootstrap's EFI backup tasks against fake disks (see
+# checks/darwin-efi-backup-test.sh): disk1s1 refuses to mount, as pyrite's
+# dirty boot EFI did, and disk2s1 holds OpenCore.
+- name: EFI backup with one unmountable partition
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    mac_name: testmac
+    mac_user: "{{ lookup('ansible.builtin.env', 'USER') }}"
+    efi_backup_root: "{{ lookup('ansible.builtin.env', 'FAKE') }}/nas"
+    efi_backup_dir: "{{ efi_backup_root }}/backups/opencore/{{ mac_name }}"
+    efi_stage_dir: "{{ lookup('ansible.builtin.env', 'FAKE') }}/stage"
+    efi_raw_device_prefix: "{{ lookup('ansible.builtin.env', 'FAKE') }}/dev/r"
+    efi_bash: "{{ lookup('ansible.builtin.env', 'EFI_BASH') }}"
+  tasks:
+    - name: Back up the EFI partitions
+      ansible.builtin.import_tasks: "{{ playbook_dir }}/darwin-bootstrap/tasks/efi_backup.yml"
