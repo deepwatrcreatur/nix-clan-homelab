@@ -47,27 +47,16 @@
     '';
   };
 
-  # Ensure primary 10G SFP+ interface (MAC 24:8a:07:8d:66:86, IP 10.10.11.92) takes
-  # route precedence over secondary onboard NICs that receive dynamic DHCP leases.
-  systemd.services.networkmanager-primary-metric = {
-    description = "Ensure primary 10G interface has highest route priority (metric 50)";
-    after = [ "NetworkManager.service" ];
-    wants = [ "NetworkManager.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig.Type = "oneshot";
-    script = ''
-      for conn in "$(${pkgs.networkmanager}/bin/nmcli -t -f UUID connection show 2>/dev/null)"; do
-        id="$(${pkgs.networkmanager}/bin/nmcli -g connection.id connection show "$conn" 2>/dev/null || true)"
-        if [ "$id" = "Ethernet connection 1" ]; then
-          current_metric="$(${pkgs.networkmanager}/bin/nmcli -g ipv4.route-metric connection show "$conn" 2>/dev/null || true)"
-          if [ "$current_metric" != "50" ]; then
-            ${pkgs.networkmanager}/bin/nmcli connection modify "$conn" ipv4.route-metric 50
-            ${pkgs.networkmanager}/bin/nmcli connection up "$conn" || true
-          fi
-        fi
-      done
-    '';
-  };
+  # WHY: phoenix had three NICs on the one 10.10.0.0/16 LAN (onboard enp78s0,
+  # the 10G SFP+ port with the reserved 10.10.11.92, and Wi-Fi). The NixOS
+  # firewall's strict reverse-path check drops packets that arrive on any
+  # interface other than the one the reply route uses, so only whichever NIC
+  # held the lowest metric answered, and that flipped with link-up order.
+  # Leaving the onboard port unmanaged makes the reserved 10G port the only
+  # wired LAN address. Wi-Fi stays as a fallback; NetworkManager gives it
+  # metric 600, so it only carries traffic when the wired link is down.
+  # GOTCHA: matched by MAC, not name, so a renamed interface stays unmanaged.
+  networking.networkmanager.unmanaged = [ "mac:d8:5e:d3:0a:1b:db" ];
 
   services.tailscale.enable = true;
 }
