@@ -98,5 +98,16 @@ in
           && lib.elem ../keys/herdr-mobile-2.pub operator.openssh.authorizedKeys.keyFiles
         then pkgs.runCommand "emerald-herdr-mobile" { } "touch $out"
         else throw "Emerald Herdr mobile requires hc, its autostart unit, user linger, Bash for SSH, and both mobile public keys";
+      checks.emerald-amdgpu-stability =
+        let
+          emerald = config.flake.nixosConfigurations.emerald.config;
+          vivaldiPolicy = builtins.fromJSON emerald.environment.etc."vivaldi/policies/managed/disable-gpu.json".text;
+        in
+        if emerald.boot.kernelPackages.kernel.version == pkgs.linuxPackages_latest.kernel.version
+          && emerald.programs.chromium.enable
+          && emerald.programs.chromium.extraOpts.HardwareAccelerationModeEnabled == false
+          && vivaldiPolicy.HardwareAccelerationModeEnabled == false
+        then pkgs.runCommand "emerald-amdgpu-stability" { } "touch $out"
+        else throw "Emerald must use linuxPackages_latest and disable GPU acceleration via Chrome and Vivaldi policies";
     };
 }

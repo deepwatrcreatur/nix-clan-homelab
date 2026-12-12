@@ -81,6 +81,24 @@
 
         boot.loader.systemd-boot.enable = lib.mkDefault true;
         boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+
+        # WHY: Newer kernel carries amdgpu Raphael (RDNA2 iGPU) ring-reset fixes;
+        # kernel 6.18.63 deadlocked in amdgpu-reset-dev after a gfx_0.0.0 timeout.
+        boot.kernelPackages = pkgs.linuxPackages_latest;
+
+        # WHY: Chrome/Chromium GPU processes triggered repeated amdgpu UTCL2 SQC
+        # page faults on Raphael iGPU, wedging kwin_wayland. Managed policies
+        # disable GPU acceleration across both system and Home Manager launches;
+        # Vivaldi reads /etc/vivaldi/policies rather than /etc/opt/chrome/policies.
+        programs.chromium = {
+          enable = true;
+          extraOpts = {
+            HardwareAccelerationModeEnabled = false;
+          };
+        };
+        environment.etc."vivaldi/policies/managed/disable-gpu.json".text = builtins.toJSON {
+          HardwareAccelerationModeEnabled = false;
+        };
       };
 
     provides.deepwatrcreatur.includes = with den.aspects; [
