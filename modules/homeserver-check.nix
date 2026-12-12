@@ -21,6 +21,9 @@
         assert host.services.gatus.enable;
         assert !host.systemd.services.gatus.serviceConfig.DynamicUser;
         assert host.services.homepage-dashboard.enable;
+        # nch-f46h: homepage status dots need unprivileged ping inside the LXC,
+        # within the container's mapped gid range.
+        assert host.boot.kernel.sysctl."net.ipv4.ping_group_range" == "0 65535";
         assert networking != null && builtins.length networking.Networking == 7;
         assert lib.any (e: e ? "YuanLey YS100-0008MS (8x 10G SFP+, managed)") networking.Networking;
         assert host.systemd.services ? hbbs;
