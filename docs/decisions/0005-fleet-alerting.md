@@ -108,6 +108,9 @@ them.
    - `FilesystemAlmostFull`: over 85 % for 15 minutes, pseudo filesystems
      and read-only mounts excluded;
    - `DiskSmartFailed`, `DiskCriticalWarning`, `DiskMediaErrors`;
+   - `DiskGrownDefects`, `DiskUncorrectedErrors` (added 2026-12-11): SAS
+     and SCSI disks report wear as remapped sectors and uncorrected errors
+     and keep passing the overall SMART check while they degrade;
    - `TlsCertificateExpiring`: within 14 days.
 4. **Checks:** `checks.fleet-alert-rules` (promtool: each alert fires, and a
    desktop host, a healthy unit, a full tmpfs and a later certificate stay
