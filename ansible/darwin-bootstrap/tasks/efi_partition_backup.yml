@@ -1,0 +1,99 @@
+# One EFI partition (efi_part, e.g. disk2s1). Mounted read-only if it was
+# not mounted, and unmounted again only in that case.
+- name: Find the mount point before backing up {{ efi_part }}
+  ansible.builtin.shell: >-
+    set -o pipefail; diskutil info {{ efi_part }} | awk -F': +' '/Mount Point/ { print $2 }'
+  args:
+    executable: /bin/bash
+  register: efi_mount_before
+  check_mode: false
+  changed_when: false
+
+- name: Back up {{ efi_part }}
+  become: true
+  block:
+    - name: Mount read-only {{ efi_part }}
+      ansible.builtin.command: diskutil mount readOnly {{ efi_part }}
+      when: efi_mount_before.stdout | trim | length == 0
+      changed_when: true
+
+    - name: Find the mount point of {{ efi_part }}
+      ansible.builtin.shell: >-
+        set -o pipefail; diskutil info {{ efi_part }} | awk -F': +' '/Mount Point/ { print $2 }'
+      args:
+        executable: /bin/bash
+      register: efi_mount
+      check_mode: false
+      changed_when: false
+
+    - name: Look for OpenCore on {{ efi_part }}
+      ansible.builtin.stat:
+        path: "{{ efi_mount.stdout | trim }}/EFI/OC/OpenCore.efi"
+      register: opencore_efi
+      when: efi_mount.stdout | trim | length > 0
+
+    # WHY: root reads the EFI volume, but the user's SMB mount refuses
+    # root; stage in /var/tmp, then hand the file to the user.
+    - name: Archive {{ efi_part }}
+      ansible.builtin.command: # noqa: command-instead-of-module (unarchive extracts; this creates)
+        argv:
+          - tar
+          - -C
+          - "{{ efi_mount.stdout | trim }}"
+          - -czf
+          - /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+          - EFI
+      when: opencore_efi.stat.exists | default(false)
+      changed_when: true
+
+    - name: Hand the archive to {{ mac_user }}
+      ansible.builtin.file:
+        path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+        owner: "{{ mac_user }}"
+        mode: "0600"
+      # In --check the archive is only simulated.
+      when: (opencore_efi.stat.exists | default(false)) and not ansible_check_mode
+
+    - name: Describe {{ efi_part }}
+      ansible.builtin.shell: |
+        set -o pipefail
+        echo "host: {{ mac_name }}"
+        echo "partition: {{ efi_part }}"
+        diskutil info {{ efi_part }} | grep -E 'Disk / Partition UUID|Volume Name|Disk Size|Device Location|Device / Media Name'
+        echo "opencore: {{ opencore_version.stdout | default('') | trim }}"
+        sw_vers
+      args:
+        executable: /bin/bash
+      register: efi_describe
+      check_mode: false
+      when: opencore_efi.stat.exists | default(false)
+      changed_when: false
+  always:
+    - name: Unmount {{ efi_part }}
+      ansible.builtin.command: diskutil unmount {{ efi_part }}
+      when: efi_mount_before.stdout | trim | length == 0
+      changed_when: true
+      failed_when: false
+
+- name: Copy the archive to the NAS for {{ efi_part }}
+  ansible.builtin.copy:
+    src: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+    remote_src: true
+    dest: "{{ efi_backup_dir }}/"
+    mode: "0600"
+  # In --check the archive is only simulated.
+  when: (opencore_efi.stat.exists | default(false)) and not ansible_check_mode
+
+- name: Write the manifest for {{ efi_part }}
+  ansible.builtin.copy:
+    content: "{{ efi_describe.stdout }}\n"
+    dest: "{{ efi_backup_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.txt"
+    mode: "0600"
+  # In --check the archive is only simulated.
+  when: (opencore_efi.stat.exists | default(false)) and not ansible_check_mode
+
+- name: Remove the staged archive of {{ efi_part }}
+  ansible.builtin.file:
+    path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+    state: absent
+  become: true

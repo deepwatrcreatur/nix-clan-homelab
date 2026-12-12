@@ -1,0 +1,44 @@
+- name: Check for an earlier switch
+  ansible.builtin.stat:
+    path: /run/current-system
+  register: current_system
+
+# WHY: build as the user with the flake's own nix-darwin pin, then switch
+# with that build's darwin-rebuild; no unpinned `nix run nix-darwin`.
+- name: Build the system (Homebrew-free part; takes a while on Intel)
+  ansible.builtin.command: >-
+    /nix/var/nix/profiles/default/bin/nix --extra-experimental-features 'nix-command flakes'
+    build --no-link --print-out-paths {{ repo_main }}#darwinConfigurations.{{ mac_name }}.system
+  register: system_build
+  changed_when: false
+  async: 14400
+  poll: 30
+
+# GOTCHA: nix-darwin refuses to activate over unmanaged /etc files; the Nix
+# installer wrote these, and nix-darwin's own versions replace them.
+- name: Move installer-written /etc files aside
+  ansible.builtin.shell: |
+    for f in /etc/nix/nix.conf /etc/bashrc /etc/zshrc; do
+      if [ -e "$f" ] && [ ! -L "$f" ] && [ ! -e "$f.before-nix-darwin" ]; then
+        mv "$f" "$f.before-nix-darwin"
+        echo "moved $f"
+      fi
+    done
+  become: true
+  when: not current_system.stat.exists
+  register: etc_moved
+  changed_when: etc_moved.stdout | length > 0
+
+# The first switch installs Homebrew and every cask and brew; Intel brews
+# compile from source.
+- name: Switch to the system
+  ansible.builtin.command: >-
+    {{ system_build.stdout | trim }}/sw/bin/darwin-rebuild switch
+    --flake {{ repo_main }}#{{ mac_name }}
+  become: true
+  environment:
+    NIX_CONFIG: "extra-experimental-features = nix-command flakes"
+  async: 14400
+  poll: 30
+  when: not current_system.stat.exists or (switch_again | default(false) | bool)
+  changed_when: true

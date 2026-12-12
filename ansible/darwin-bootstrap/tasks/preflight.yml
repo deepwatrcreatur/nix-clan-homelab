@@ -1,0 +1,52 @@
+# Runs with `raw` until the Command Line Tools exist: before that,
+# /usr/bin/python3 is only a stub that opens an install dialog.
+- name: Require mac_name
+  ansible.builtin.assert:
+    that: mac_name | length > 0
+    fail_msg: "Pass -e mac_name=<name>, the host's entry in inventory/hosts.nix."
+
+- name: Check the platform
+  ansible.builtin.raw: echo "$(uname -s) $(uname -m) $(id -un) $(id -u)"
+  register: platform
+  changed_when: false
+  check_mode: false
+
+- name: Require an Intel Mac
+  ansible.builtin.assert:
+    that: platform.stdout.split()[0:2] == ['Darwin', 'x86_64']
+    fail_msg: "This playbook targets Intel Macs (Darwin x86_64), got: {{ platform.stdout | trim }}"
+
+- name: Record the login user
+  ansible.builtin.set_fact:
+    mac_user: "{{ platform.stdout.split()[2] }}"
+    mac_uid: "{{ platform.stdout.split()[3] }}"
+    mac_home: "/Users/{{ platform.stdout.split()[2] }}"
+
+- name: Check for the Command Line Tools
+  ansible.builtin.raw: xcode-select -p >/dev/null 2>&1 && echo present || echo missing
+  register: clt
+  changed_when: false
+  check_mode: false
+
+# GOTCHA: `xcode-select --install` needs a click in a GUI dialog; this
+# marker file makes softwareupdate list the tools for a headless install.
+- name: Install the Command Line Tools
+  ansible.builtin.raw: |
+    set -e
+    marker=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
+    touch "$marker"
+    label=$(softwareupdate -l 2>/dev/null | sed -n 's/^\* Label: \(Command Line Tools.*\)$/\1/p' | sort -V | tail -1)
+    if [ -z "$label" ]; then
+      rm -f "$marker"
+      echo "softwareupdate lists no Command Line Tools; run xcode-select --install" >&2
+      exit 1
+    fi
+    softwareupdate -i "$label" --verbose
+    rm -f "$marker"
+  become: true
+  when: "'missing' in clt.stdout"
+  changed_when: true
+
+- name: Use the system Python
+  ansible.builtin.set_fact:
+    ansible_python_interpreter: /usr/bin/python3

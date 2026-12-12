@@ -1,0 +1,93 @@
+# Bootstrap a fresh Intel hackintosh into the fleet. README.md here has the
+# run commands; docs/intel-macs.md has the background.
+#
+# Order matters: the SSH key must exist before the first switch (fnox uses
+# it as its identity), and secrets need the fnox the switch installs.
+- name: Bootstrap an Intel Mac
+  hosts: all
+  gather_facts: false
+  vars:
+    # Configuration name in darwinConfigurations (the inventory host name).
+    mac_name: ""
+    repo_url: https://github.com/deepwatrcreatur/nix-clan-homelab.git
+    repo_ref: main
+    # GOTCHA: keep in step with nix.package in modules/_darwin/intel-hackintosh.nix;
+    # 2.34.9 dies with SIGILL evaluating this flake on Intel macOS.
+    nix_version: "2.35.6"
+    keys_dir: "{{ playbook_dir }}/../../keys"
+    # INVARIANT: the names the Linux homes seed (modules/_hm/workstation-developer/fnox.nix).
+    fnox_secrets:
+      - GITHUB_TOKEN
+      - ANTHROPIC_API_KEY
+      - DEEPSEEK_API_KEY
+      - GEMINI_API_KEY
+      - GROK_API_KEY
+      - OPENAI_API_KEY
+      - OPENCODE_ZEN_API_KEY
+      - OPENROUTER_API_KEY
+      - Z_AI_API_KEY
+    # Ask for secrets missing from the controller's environment.
+    secrets_prompt: true
+    # SECURITY: OpenCore's config.plist holds the SMBIOS serials (MLB, ROM,
+    # SystemSerialNumber); backups go to the NAS, never into git.
+    efi_backup_root: /Volumes/storage
+    efi_backup_dir: "{{ efi_backup_root }}/backups/opencore/{{ mac_name }}"
+    efi_restore_archive: ""
+    efi_restore_partition: ""
+    efi_restore_confirm: ""
+
+  tasks:
+    - name: Preflight and Command Line Tools
+      ansible.builtin.import_tasks: tasks/preflight.yml
+      tags: [always]
+
+    # GOTCHA: tag the sudo imports, not the block: a block's tags reach every
+    # task inside it, so `always` there would defeat --tags.
+    - name: Bootstrap with passwordless sudo
+      block:
+        - name: Allow passwordless sudo for the run
+          ansible.builtin.import_tasks: tasks/sudo_begin.yml
+          tags: [always]
+
+        - name: Hostname
+          ansible.builtin.import_tasks: tasks/hostname.yml
+          tags: [hostname]
+
+        - name: SSH access
+          ansible.builtin.import_tasks: tasks/ssh.yml
+          tags: [ssh]
+
+        - name: Nix
+          ansible.builtin.import_tasks: tasks/nix.yml
+          tags: [nix]
+
+        - name: Repository checkout
+          ansible.builtin.import_tasks: tasks/repo.yml
+          tags: [repo, switch]
+
+        - name: First switch
+          ansible.builtin.import_tasks: tasks/switch.yml
+          tags: [switch]
+
+        - name: Cache token and fnox secrets
+          ansible.builtin.import_tasks: tasks/secrets.yml
+          tags: [secrets]
+
+        - name: OpenCore EFI backup
+          ansible.builtin.import_tasks: tasks/efi_backup.yml
+          tags: [efi_backup]
+
+        - name: OpenCore EFI restore (explicit only)
+          ansible.builtin.import_tasks: tasks/efi_restore.yml
+          tags: [never, efi_restore]
+      always:
+        - name: Remove passwordless sudo
+          ansible.builtin.import_tasks: tasks/sudo_end.yml
+          tags: [always]
+
+  handlers:
+    # The agent idles until the token exists (modules/_darwin/attic-cache.nix).
+    - name: Start the cache push agent
+      ansible.builtin.command: launchctl kickstart -k gui/{{ mac_uid }}/org.nix-community.home.attic-watch-store
+      changed_when: true
+      failed_when: false

@@ -1,0 +1,66 @@
+- name: Check Remote Login
+  ansible.builtin.command: launchctl print system/com.openssh.sshd
+  register: sshd
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  become: true
+
+# GOTCHA: `systemsetup -setremotelogin on` needs Full Disk Access for the
+# terminal on current macOS; launchctl does not.
+- name: Enable Remote Login
+  ansible.builtin.shell: |
+    launchctl enable system/com.openssh.sshd
+    launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist
+  become: true
+  when: sshd.rc != 0
+  register: sshd_enable
+  changed_when: true
+  failed_when: false
+
+- name: Recheck Remote Login
+  ansible.builtin.command: launchctl print system/com.openssh.sshd
+  register: sshd_after
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  become: true
+  when: sshd.rc != 0
+
+- name: Ask for Remote Login by hand
+  ansible.builtin.fail:
+    msg: >-
+      Could not enable Remote Login ({{ sshd_enable.stderr | default('') | trim }}).
+      Turn it on in System Settings > General > Sharing, then rerun.
+  when: sshd.rc != 0 and sshd_after.rc != 0
+
+- name: Create ~/.ssh
+  ansible.builtin.file:
+    path: "{{ mac_home }}/.ssh"
+    state: directory
+    mode: "0700"
+
+# WHY: fnox (sshIdentity) encrypts to this key, and the fleet authorizes it
+# once it is in keys/; no passphrase, as fnox cannot prompt for one.
+- name: Generate the login key
+  ansible.builtin.command: >-
+    ssh-keygen -q -t ed25519 -N "" -C "{{ mac_user }}@{{ mac_name }}"
+    -f {{ mac_home }}/.ssh/id_ed25519
+  args:
+    creates: "{{ mac_home }}/.ssh/id_ed25519"
+
+- name: Copy the public key into the repo's keys/
+  ansible.builtin.fetch:
+    src: "{{ mac_home }}/.ssh/id_ed25519.pub"
+    dest: "{{ keys_dir }}/{{ mac_user }}-{{ mac_name }}.pub"
+    flat: true
+
+# Mirrors the operator keys modules/clan.nix authorizes on the fleet.
+- name: Authorize the fleet's operator keys
+  ansible.builtin.lineinfile:
+    path: "{{ mac_home }}/.ssh/authorized_keys"
+    line: "{{ lookup('ansible.builtin.file', item) }}"
+    create: true
+    mode: "0600"
+  with_fileglob: "{{ keys_dir }}/{{ mac_user }}-*.pub"
+  when: item | basename != mac_user ~ '-' ~ mac_name ~ '.pub'
