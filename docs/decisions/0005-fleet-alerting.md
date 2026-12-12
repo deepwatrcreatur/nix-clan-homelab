@@ -133,3 +133,30 @@ clear rather than fire.
 - Option B.
 - Fleet alerts use the same ntfy topic as router alerts.
 - Build now; deploy after the VRRP drill.
+
+## Addendum (2026-12-11): Proxmox disks and the Synology VM (nch-489m)
+
+The DSM VM on pve-rog sees its four passed-through SAS disks only as QEMU
+virtual disks, so DSM's own disk health and temperature readings are not
+real. Disk health comes from the Proxmox host instead:
+
+- **pve-rog runs the smartctl exporter** as a systemd user service of root,
+  from root's Home Manager (`smartctlHome` in `fleet-alerting.nix`). The
+  host opts in with the inventory role `smartctlExporter`.
+  - Proxmox's firewall is off, so the unit itself filters with
+    `IPAddressDeny=any` and allows only the routers' scrape addresses and
+    loopback.
+  - Activation enables lingering for root, so the exporter runs at boot
+    without a login.
+  - `fleet-smartctl` scrapes it like a fleet host, and the existing `Disk*`
+    rules apply.
+  - pve-strix is left out on purpose: it is being rebuilt as bare metal.
+- **The routers poll DSM over SNMP v2c** (job `snmp-synology`, modules
+  `if_mib` and `synology`) for the values that are real inside a VM: volume
+  space and pool state. Rules in `router-primary-edge.nix`:
+  - `SynologyUnreachable`: no SNMP answer for 15 minutes;
+  - `SynologyVolumeAlmostFull`: a volume over 90 % full for 30 minutes;
+  - `SynologyStorageDegraded`: a pool or volume degraded (11) or crashed
+    (12), per Synology's MIB guide;
+  - `SynologySystemFailed`: DSM's system status is not normal.
+- `checks.storage-alerting` keeps both in place.
