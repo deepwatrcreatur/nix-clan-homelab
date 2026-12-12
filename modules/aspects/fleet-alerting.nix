@@ -104,6 +104,21 @@ let
             labels.severity = "warning";
             annotations.summary = "new media errors on {{ $labels.device }}";
           }
+          # WHY: SAS/SCSI disks report wear as remapped sectors and
+          # uncorrected errors, not NVMe media errors, and keep passing the
+          # overall SMART check while they degrade (pve-rog sde, nch-v26j).
+          {
+            alert = "DiskGrownDefects";
+            expr = "increase(smartctl_scsi_grown_defect_list[1h]) > 0";
+            labels.severity = "warning";
+            annotations.summary = "{{ $labels.device }} remapped new bad sectors";
+          }
+          {
+            alert = "DiskUncorrectedErrors";
+            expr = "increase(smartctl_read_total_uncorrected_errors[1h]) > 0 or increase(smartctl_write_total_uncorrected_errors[1h]) > 0";
+            labels.severity = "warning";
+            annotations.summary = "new uncorrected read or write errors on {{ $labels.device }}";
+          }
           {
             alert = "TlsCertificateExpiring";
             expr = "ssl_certificate_expiry_seconds < ${days14}";
@@ -431,6 +446,10 @@ in
                   { series = ''node_filesystem_readonly{host="spike",mountpoint="/run",fstype="tmpfs"}''; values = "0x20"; }
                   { series = ''smartctl_device_smart_status{host="spike",device="sda"}''; values = "1 0x10"; }
                   { series = ''smartctl_device_media_errors{host="spike",device="nvme0"}''; values = "0 0 0 2 2 2"; }
+                  { series = ''smartctl_scsi_grown_defect_list{host="pve",device="sde"}''; values = "35 35 35 36 36 36"; }
+                  { series = ''smartctl_scsi_grown_defect_list{host="pve",device="sdb"}''; values = "0x5"; }
+                  { series = ''smartctl_read_total_uncorrected_errors{host="pve",device="sde"}''; values = "9 9 9 10 10 10"; }
+                  { series = ''smartctl_read_total_uncorrected_errors{host="pve",device="sdb"}''; values = "0x5"; }
                   { series = ''ssl_certificate_expiry_seconds{host="r",path="/c/soon.crt"}''; values = "${toString (10 * day)}x70"; }
                   { series = ''ssl_certificate_expiry_seconds{host="r",path="/c/later.crt"}''; values = "${toString (60 * day)}x70"; }
                 ];
@@ -476,6 +495,26 @@ in
                       {
                         exp_labels = { severity = "critical"; host = "spike"; device = "sda"; };
                         exp_annotations.summary = "SMART health check failed on sda";
+                      }
+                    ];
+                  }
+                  {
+                    eval_time = "4m";
+                    alertname = "DiskGrownDefects";
+                    exp_alerts = [
+                      {
+                        exp_labels = { severity = "warning"; host = "pve"; device = "sde"; };
+                        exp_annotations.summary = "sde remapped new bad sectors";
+                      }
+                    ];
+                  }
+                  {
+                    eval_time = "4m";
+                    alertname = "DiskUncorrectedErrors";
+                    exp_alerts = [
+                      {
+                        exp_labels = { severity = "warning"; host = "pve"; device = "sde"; };
+                        exp_annotations.summary = "new uncorrected read or write errors on sde";
                       }
                     ];
                   }
