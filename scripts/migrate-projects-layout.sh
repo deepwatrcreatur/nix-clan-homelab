@@ -134,7 +134,11 @@ for repo in "$old_repos"/*/; do
       "worktree "*)
         path=${line#worktree }
         # The first entry is the main worktree (or the bare repo itself).
-        if [ "$first" = 1 ]; then first=0; continue; fi
+        # GOTCHA: repair must run from it, not from $repo: $repo may be a
+        # linked worktree that also sits in $old_repos (phoenix's
+        # nch-darwin-bootstrap sorts before nix-clan-homelab), and the move
+        # breaks a linked worktree's .git file before the repairs run.
+        if [ "$first" = 1 ]; then first=0; main=$path; continue; fi
         # GOTCHA: repair matches a worktree to the repo it runs in by the
         # admin entry's name, so pointing it at another repo's worktree would
         # rewrite that worktree's .git; only plan worktrees whose .git is ours.
@@ -167,7 +171,7 @@ for repo in "$old_repos"/*/; do
           fi
           printf '  keep: %s -> %s (outside the beads-q reset path)\n' "$path" "$dest"
         fi
-        printf '%s\t%s\t%s\n' "$(new_path "$repo")" "$path" "$dest" >>"$plan"
+        printf '%s\t%s\t%s\n' "$(new_path "$main")" "$path" "$dest" >>"$plan"
         ;;
     esac
   done < <(git -C "$repo" worktree list --porcelain)
