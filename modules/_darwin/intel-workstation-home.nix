@@ -34,7 +34,21 @@ in
     ../_hm/workstation-developer/cass-session-search.nix
     ../_hm/workstation-desktop/rclone-scripts.nix
     inputs.fnox.homeManagerModules.default
+    # WHY: same GitHub key use as phoenix and emerald: the Mac's
+    # ~/.ssh/id_ed25519 signs commits and carries git push/pull, so it must be
+    # registered on GitHub as both a signing and an authentication key.
+    ../_hm/emerald-shell/git-ssh-signing.nix
+    ../_hm/emerald-shell/ssh-agent.nix
   ];
+
+  programs.git.settings = {
+    user.name = "Anwer Khan";
+    user.email = "deepwatrcreatur@gmail.com";
+    url."ssh://git@github.com/".insteadOf = "https://github.com/";
+    # GOTCHA: as on phoenix, keep Homebrew's own GitHub fetches on HTTPS
+    # (the longest matching insteadOf wins).
+    url."https://github.com/Homebrew/".insteadOf = "https://github.com/Homebrew/";
+  };
 
   # WHY: same seeding as the Linux workstations
   # (../_hm/workstation-developer/fnox.nix): clan vars restore the store's
