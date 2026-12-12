@@ -48,7 +48,10 @@
         assert lib.elem "http://attic-cache:5001/cache-local" darwin.nix.settings.substituters;
         assert lib.length (lib.filter (u: u == "https://cache.nixos.org/") darwin.nix.settings.substituters) == 1;
         assert lib.elem "cache-local:pTXNNDRUFiGxQZmx7SAN4Pl82mDrZcbVq7H5nyFXfM8=" darwin.nix.settings.trusted-public-keys;
-        assert home.launchd.agents.attic-watch-store.enable;
+        # WHY: watch-store misses new store paths on macOS, and only root may
+        # reach the LAN cache from a Nix-built binary (Local Network privacy).
+        assert lib.hasInfix "attic-post-build-push" darwin.nix.settings.post-build-hook;
+        assert !(darwin.launchd.daemons ? attic-watch-store) && !(home.launchd.agents ? attic-watch-store);
         assert lib.hasInfix "token-file" home.xdg.configFile."attic/config.toml".text;
         assert lib.all (c: lib.elem c casks) expected;
         assert !(lib.elem "raycast" casks);

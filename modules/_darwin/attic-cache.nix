@@ -6,17 +6,27 @@
 { config, lib, pkgs, ... }:
 let
   user = config.system.primaryUser;
-  home = config.users.users.${user}.home;
+  # GOTCHA: not users.users.<user>.home; nix.settings reads this, and that
+  # option depends on nix settings (infinite recursion).
+  home = "/Users/${user}";
   endpoint = "http://attic-cache:5001";
   # SECURITY: the push token never enters the store; the bootstrap playbook
   # writes it here with mode 0600 (docs/intel-macs.md#binary-cache).
   tokenFile = "${home}/.config/attic/push-token";
-  pushAgent = pkgs.writeShellScript "attic-watch-store" ''
-    if [ ! -s ${lib.escapeShellArg tokenFile} ]; then
-      echo "attic-watch-store: no push token at ${tokenFile}; not pushing" >&2
-      exit 0
-    fi
-    exec ${lib.getExe pkgs.attic-client} watch-store cache-local:cache-local
+  # WHY: nix-daemon runs this as root after each local build, with the new
+  # paths in $OUT_PATHS. Root matters: macOS Local Network privacy blocks a
+  # Nix-built binary running as the user from the LAN cache. `attic
+  # watch-store` was tried first and never saw new store paths on macOS.
+  # INVARIANT: always exit 0 and upload in the background; a failing or slow
+  # post-build hook stalls every build on this Mac.
+  pushHook = pkgs.writeShellScript "attic-post-build-push" ''
+    [ -s ${lib.escapeShellArg tokenFile} ] || exit 0
+    [ -n "''${OUT_PATHS:-}" ] || exit 0
+    # shellcheck disable=SC2086
+    HOME=${lib.escapeShellArg home} ${pkgs.coreutils}/bin/timeout 600 \
+      ${lib.getExe pkgs.attic-client} push cache-local:cache-local $OUT_PATHS \
+      >>/var/log/attic-post-build-push.log 2>&1 </dev/null &
+    exit 0
   '';
 in
 {
@@ -29,6 +39,7 @@ in
     # WHY: away from the LAN, a dead substituter must not stall every build.
     connect-timeout = 5;
     fallback = true;
+    post-build-hook = "${pushHook}";
   };
 
   home-manager.users.${user} = {
@@ -40,18 +51,5 @@ in
       endpoint = "${endpoint}"
       token-file = "${tokenFile}"
     '';
-    # INVARIANT: exits 0 without a token, so launchd does not restart it;
-    # after writing the token, `launchctl kickstart gui/$UID/org.nix-community.home.attic-watch-store`.
-    launchd.agents.attic-watch-store = {
-      enable = true;
-      config = {
-        ProgramArguments = [ "${pushAgent}" ];
-        RunAtLoad = true;
-        KeepAlive.SuccessfulExit = false;
-        ThrottleInterval = 60;
-        StandardErrorPath = "${home}/Library/Logs/attic-watch-store.log";
-        StandardOutPath = "${home}/Library/Logs/attic-watch-store.log";
-      };
-    };
   };
 }
