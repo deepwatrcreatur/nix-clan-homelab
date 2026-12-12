@@ -82,6 +82,11 @@
         assert home.programs.fnox.seedSecretSources.GITHUB_TOKEN
           == [ "/run/secrets/vars/workstation-user-secrets/github-token" ];
         assert home.programs.fnox.configRelativePath == "fnox/clan-defaults.toml";
+        # WHY: fnox seeds during Home Manager's activation; the secrets must be
+        # installed before it, or a first switch seeds nothing.
+        assert lib.hasInfix "Setting up secrets" (
+          lib.head (lib.splitString "home-manager" darwin.system.activationScripts.postActivation.text)
+        );
         pkgs.runCommand "pyrite-darwin" { } "touch $out";
     };
 }

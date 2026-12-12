@@ -33,7 +33,21 @@ in
       # GOTCHA: a Mac joins the vars only once `migrated`: its first
       # `clan-admin vars generate <name>` creates the machine key the shared
       # secrets are encrypted to (docs/intel-macs.md).
-      ++ lib.optional host.migrated ./_nixos/workstation-user-secrets.nix
+      ++ lib.optionals host.migrated [
+        ./_nixos/workstation-user-secrets.nix
+        (
+          { config, lib, ... }:
+          {
+            # GOTCHA: sops-nix installs secrets with mkAfter in postActivation,
+            # after Home Manager's activation in the same script, so a first
+            # switch seeded fnox from files that did not exist yet. Install
+            # them before Home Manager too (the later run is a no-op).
+            system.activationScripts.postActivation.text = lib.mkBefore ''
+              ${config.launchd.daemons.sops-install-secrets.command}
+            '';
+          }
+        )
+      ]
       ++ lib.optional (builtins.pathExists (hostModule name)) (hostModule name);
       # WHY: as for the NixOS machines (modules/clan.nix): encrypt to both
       # operator keys, not only the admin running the command.
