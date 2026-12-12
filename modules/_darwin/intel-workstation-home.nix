@@ -63,7 +63,14 @@ in
     };
   };
 
-  programs.herdr.enable = true;
+  programs.herdr = {
+    enable = true;
+    desktopApp = {
+      enable = true;
+      package = agents.herdr-app;
+    };
+    core.package = agents.herdr-core;
+  };
   programs.hunk-custom.enable = true;
   programs.cass-session-search.enable = true;
   programs.rclone-scripts.enable = true;
