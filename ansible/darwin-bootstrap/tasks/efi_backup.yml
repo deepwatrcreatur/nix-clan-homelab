@@ -1,0 +1,53 @@
+# Backs up every EFI partition or FAT volume that holds OpenCore. OpenCore does not
+# expose which one it booted from (no boot-path in NVRAM), and pyrite has
+# three EFI partitions, so take them all.
+- name: Check the backup share is mounted
+  ansible.builtin.stat:
+    path: "{{ efi_backup_root }}"
+  register: efi_backup_share
+
+- name: Explain a missing backup share
+  ansible.builtin.fail:
+    msg: >-
+      {{ efi_backup_root }} is not mounted. Run mount-homelab-shares, or pass
+      -e efi_backup_root=<dir> (or efi_backup_dir=<dir>).
+  when: not efi_backup_share.stat.exists
+
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ efi_backup_dir }}"
+    state: directory
+    mode: "0700"
+
+# GOTCHA: an OpenCore USB stick is often a whole-disk FAT volume with no
+# EFI partition (pyrite's EFI_HACK is disk5), so add every mounted msdos
+# volume to the GPT EFI partitions; only those holding EFI/OC are archived.
+- name: List EFI partitions and FAT volumes
+  ansible.builtin.shell: >-
+    set -o pipefail;
+    { diskutil list | awk '$2 == "EFI" { print $NF }';
+      mount | awk '$4 == "(msdos," { sub("^/dev/", "", $1); print $1 }'; } | sort -u
+  args:
+    executable: /bin/bash
+  register: efi_partitions
+  check_mode: false
+  changed_when: false
+
+- name: Read the OpenCore version
+  ansible.builtin.command: nvram 4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102:opencore-version
+  register: opencore_version
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+# GOTCHA: set_fact, not vars: a lookup in vars re-runs on every use, so the
+# archive name would change between the tasks that write and copy it.
+- name: Fix the backup timestamp
+  ansible.builtin.set_fact:
+    efi_stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y%m%dT%H%M%S') }}"
+
+- name: Back up each EFI partition
+  ansible.builtin.include_tasks: efi_partition_backup.yml
+  loop: "{{ efi_partitions.stdout_lines }}"
+  loop_control:
+    loop_var: efi_part

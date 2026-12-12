@@ -1,0 +1,12 @@
+# WHY: the Nix installer and the first switch (Homebrew casks) call sudo
+# themselves, outside Ansible's become, and would stop at a password prompt.
+# sudo_end.yml removes this file even when a task fails.
+- name: Allow passwordless sudo for the bootstrap
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/zz-ansible-bootstrap
+    content: "{{ mac_user }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: wheel
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  become: true

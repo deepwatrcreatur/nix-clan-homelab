@@ -1,0 +1,62 @@
+# The fleet layout (modules/_hm/emerald-shell/project-layout.nix): a bare
+# repo in ~/Projects/flakes and the main worktree NH_FLAKE points at.
+- name: Set checkout paths
+  ansible.builtin.set_fact:
+    repo_bare: "{{ mac_home }}/Projects/flakes/nix-clan-homelab"
+    repo_main: "{{ mac_home }}/Projects/worktrees/nix-clan-homelab/main"
+
+- name: Create the layout directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ mac_home }}/Projects/flakes"
+    - "{{ mac_home }}/Projects/worktrees/nix-clan-homelab"
+    - "{{ mac_home }}/Projects/beads"
+
+# WHY: plain git, not the git module: it cannot add worktrees or set the
+# fetch refspec, and one tool for all four steps is easier to follow.
+- name: Clone the bare repository
+  ansible.builtin.command: git clone --bare {{ repo_url }} {{ repo_bare }} # noqa: command-instead-of-module
+  args:
+    creates: "{{ repo_bare }}/HEAD"
+
+# GOTCHA: a bare clone has no fetch refspec, so `git fetch` would never
+# update origin/* and worktrees could not track remote branches.
+- name: Track remote branches
+  ansible.builtin.command: git -C {{ repo_bare }} config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' # noqa: command-instead-of-module
+  changed_when: false
+
+- name: Fetch
+  ansible.builtin.command: git -C {{ repo_bare }} fetch -q origin # noqa: command-instead-of-module
+  changed_when: false
+
+- name: Add the main worktree
+  ansible.builtin.command: git -C {{ repo_bare }} worktree add {{ repo_main }} {{ repo_ref }} # noqa: command-instead-of-module
+  args:
+    creates: "{{ repo_main }}/.git"
+
+- name: Check for the main worktree
+  ansible.builtin.stat:
+    path: "{{ repo_main }}/flake.nix"
+  register: repo_main_flake
+
+# In --check the clone is only simulated, so there is nothing to evaluate.
+- name: List the flake's darwin configurations
+  ansible.builtin.command: >-
+    /nix/var/nix/profiles/default/bin/nix --extra-experimental-features 'nix-command flakes'
+    eval --json {{ repo_main }}#darwinConfigurations --apply builtins.attrNames
+  register: darwin_hosts
+  check_mode: false
+  changed_when: false
+  when: repo_main_flake.stat.exists
+
+- name: Require an inventory entry
+  when: repo_main_flake.stat.exists
+  ansible.builtin.assert:
+    that: mac_name in (darwin_hosts.stdout | from_json)
+    fail_msg: >-
+      {{ repo_ref }} has no darwinConfigurations.{{ mac_name }} (has: {{ darwin_hosts.stdout }}).
+      Add {{ mac_name }} to inventory/hosts.nix (kind = "darwin", system = "x86_64-darwin"),
+      push it, and pass -e repo_ref=<branch> if it is not on main yet.

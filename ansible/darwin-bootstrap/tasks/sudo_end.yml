@@ -1,0 +1,5 @@
+- name: Remove passwordless sudo
+  ansible.builtin.file:
+    path: /etc/sudoers.d/zz-ansible-bootstrap
+    state: absent
+  become: true

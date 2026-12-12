@@ -17,7 +17,7 @@ host with `kind = "darwin"` and `system = "x86_64-darwin"`, all from
    NIC it boots on. The reservation reaches the routers with
    `fleet-deploy --pair`.
 2. Run the bootstrap playbook on the new Mac (`ansible/darwin-bootstrap/`,
-   nch-sny.80; see its README). It installs Nix, clones the repo, runs the first
+   see its README). It installs Nix, clones the repo, runs the first
    switch, sets up SSH, and installs the cache token and fnox secrets.
 3. Register its SSH key as `keys/deepwatrcreatur-<name>.pub`, the way
    pyrite's is, and redeploy the hosts it should reach.
@@ -117,7 +117,30 @@ from the login Keychain: mount each share once by hand and tick
 "Remember this password in my keychain". Run `mount-homelab-shares` to
 retry without logging out.
 
+## OpenCore EFI
+
+The bootloader lives outside Nix, so `ansible/darwin-bootstrap` backs it
+up (`--tags efi_backup`). It scans every GPT EFI partition plus every
+mounted FAT volume, and archives each one holding `EFI/OC/OpenCore.efi`
+to `/Volumes/storage/backups/opencore/<mac>/`, with a manifest recording
+the partition UUID, the OpenCore version (from NVRAM) and the macOS
+version. OpenCore does not record which device it booted from, so every
+copy is kept.
+
+On pyrite, OpenCore REL-105 is on the USB stick `EFI_HACK` (`disk5`, a
+whole-disk FAT32 volume). The three internal EFI partitions (`disk0s1`,
+`disk1s1`, `disk2s1`) are only checked once mounted.
+
+- **SECURITY**: `config.plist` holds the SMBIOS serials (MLB, ROM,
+  SystemSerialNumber). Backups stay on the NAS with mode 0600, never in
+  git.
+- A new board needs its own `config.plist` (ACPI, kexts, quirks). The
+  backup is a starting point for it, not a drop-in. `--tags efi_restore`
+  writes an archive onto one partition only with an exact confirmation
+  (`tasks/efi_restore.yml`), and backs that partition up first.
+
 ## Secrets
 
-The Intel Macs get no Clan vars, so its fnox store starts empty. Store the
-GitHub token and API keys with `fnox set` by hand, or with the bootstrap playbook, until nch-sny.74 lands.
+The Intel Macs get no Clan vars, so their fnox stores start empty. Store
+the GitHub token and API keys with the bootstrap playbook (`--tags
+secrets`) or `fnox set` by hand, until nch-sny.74 lands.
