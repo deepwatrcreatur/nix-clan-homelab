@@ -24,6 +24,9 @@
               invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
               mode: forward_single
               external_host: https://homelab.deepwatercreature.com
+              # WHY: an open dashboard polls the API; with the 1 h default its
+              # checks hit the login redirect and every host shows down (nch-k9hf).
+              access_token_validity: days=7
           - model: authentik_core.application
             identifiers:
               slug: homelab
@@ -40,6 +43,9 @@
               invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
               mode: forward_single
               external_host: https://status.deepwatercreature.com
+              # WHY: an open dashboard polls the API; with the 1 h default its
+              # checks hit the login redirect and every host shows down (nch-k9hf).
+              access_token_validity: days=7
           - model: authentik_core.application
             identifiers:
               slug: status

@@ -12,6 +12,7 @@
       userVars = host.clan.core.vars.generators.authentik-users.files;
       paperless = host.services.authentik.applications.oidc.paperless;
       buildbot = host.services.authentik.applications.oidc.buildbot;
+      proxyScript = pkgs.writeText "proxy-script" host.services.authentik.blueprints.rendered.proxy-forward-auth.script;
     in
     {
       checks.authentik-host-candidate =
@@ -29,6 +30,12 @@
         assert buildbot.clientSecretFile == buildbotOidcVars.client-secret.path;
         assert host.services.authentik.blueprints.rendered ? proxy-forward-auth;
         assert host.services.authentik.blueprints.rendered ? users;
-        pkgs.runCommand "authentik-host-candidate" { } "touch $out";
+        pkgs.runCommand "authentik-host-candidate" { } ''
+          # nch-k9hf: both dashboard proxies keep sessions longer than an open
+          # tab's polling, or its status checks hit the login redirect.
+          yaml=$(cat ${proxyScript} | grep -o '/nix/store/[^ ]*proxy-forward-auth.yaml')
+          test "$(grep -c 'access_token_validity: days=7' "$yaml")" -eq 2
+          touch $out
+        '';
     };
 }
