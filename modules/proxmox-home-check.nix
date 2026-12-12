@@ -15,6 +15,10 @@
           secretsActivation = home.home.activation.userSecretsActivation;
           atticActivation = home.home.activation.attic-config;
           remoteBuilderActivation = home.home.activation.setupRemoteBuilder;
+          # WHY: run the shipped snippet against a scratch $HOME.
+          atticScript = pkgs.writeText "${hostName}-attic-config.sh" (
+            builtins.replaceStrings [ "/root/" ] [ "$HOME/" ] atticActivation.data
+          );
         in
         assert lib.assertMsg (home.home.username == "root") "${hostName}: username must be root";
         assert lib.assertMsg (home.home.homeDirectory == "/root") "${hostName}: homeDirectory must be /root";
@@ -34,6 +38,10 @@
           "${hostName}: attic-config must render from config_template";
         assert lib.assertMsg (lib.hasInfix "umask 077" atticActivation.data && lib.hasInfix "chmod 600" atticActivation.data)
           "${hostName}: attic-config must restrict permissions to 0600";
+        # nch-oyl8: a linked config.toml made every activation after the first
+        # stop at checkLinkTargets; activation alone owns the rendered file.
+        assert lib.assertMsg (!home.home.file.".config/attic/config.toml".enable)
+          "${hostName}: attic config.toml must not be linked by Home Manager";
         assert lib.assertMsg (lib.hasInfix emeraldIp remoteBuilderActivation.data)
           "${hostName}: setupRemoteBuilder must target emerald (${emeraldIp})";
         assert lib.assertMsg (lib.hasInfix "nix-daemon.sh" home.programs.bash.initExtra)
@@ -46,6 +54,41 @@
           }
           ''
             test -x ${activationPackage}/activate
+
+            # Exercise the real attic-config snippet against scratch homes.
+            render() {
+              HOME="$1" bash -eu ${atticScript}
+            }
+            cfg=.config/attic/config.toml
+
+            # Fresh host, no token: nothing is written.
+            mkdir -p fresh
+            render "$PWD/fresh"
+            test ! -e "fresh/$cfg"
+
+            # Missing token: the prior config survives untouched.
+            mkdir -p kept/.config/attic
+            echo prior > "kept/$cfg"
+            render "$PWD/kept"
+            test "$(cat "kept/$cfg")" = prior
+            test -z "$(ls kept/.config/attic | grep tmp || true)"
+
+            # Dry run with a token: nothing is created.
+            mkdir -p dry/.config/sops
+            printf 'sekret' > dry/.config/sops/attic-client-token
+            DRY_RUN=1 render "$PWD/dry"
+            test ! -e dry/.config/attic
+
+            # Token present: a regular 0600 file with no placeholders left.
+            mkdir -p tok/.config/attic tok/.config/sops
+            echo prior > "tok/$cfg"
+            printf 'sekret' > tok/.config/sops/attic-client-token
+            render "$PWD/tok"
+            test -f "tok/$cfg" && test ! -L "tok/$cfg"
+            test "$(stat -c %a "tok/$cfg")" = 600
+            grep -q sekret "tok/$cfg"
+            ! grep -q '@NIX_ATTIC' "tok/$cfg"
+
             touch "$out"
           '';
     in
