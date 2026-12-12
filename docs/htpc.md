@@ -1,15 +1,30 @@
-# YouTube TV
+# HTPC: Plex HTPC and YouTube TV
 
-`programs.youtube-tv` (`modules/_hm/workstation-desktop/youtube-tv.nix`)
-opens YouTube's 10-foot TV interface, `https://www.youtube.com/tv`, in stock
-Google Chrome. It is driven entirely by the arrow keys, `Enter` and
-`Esc`/`Backspace`, so a keyboard or remote works without a mouse.
+Two 10-foot apps turn a desktop into a TV box driven by the arrow keys,
+`Enter` and `Esc`/`Backspace`, with no mouse:
 
-It is enabled on phoenix (`modules/hosts/phoenix.nix`) and on every Intel
-Mac (`modules/_darwin/intel-workstation-home.nix`), so a new hackintosh
-gets it on its first switch.
+- **Plex HTPC** (`programs.plex-htpc`) for the Plex library.
+- **YouTube TV** (`programs.youtube-tv`), YouTube's TV interface in Chrome.
 
-## How it works
+Both are enabled on phoenix (`modules/hosts/phoenix.nix`) and on every
+Intel Mac (`modules/_darwin/intel-workstation-home.nix`), so a new
+hackintosh gets them on its first switch. Switch between them with
+`Cmd+Tab` (macOS) or `Alt+Tab` (Linux).
+
+## Plex HTPC
+
+`modules/_hm/workstation-desktop/plex-htpc.nix`. On Linux it installs
+nixpkgs' `plex-htpc` (unfree, x86_64-linux only). On macOS, Home Manager
+cannot install casks, so `modules/_darwin/homebrew.nix` adds the
+`plex-htpc` Homebrew cask (a universal build) whenever the option is on.
+Sign in to Plex once on each machine.
+
+## YouTube TV
+
+`modules/_hm/workstation-desktop/youtube-tv.nix` opens
+`https://www.youtube.com/tv` in stock Google Chrome.
+
+### How it works
 
 YouTube serves `youtube.com/tv` only to TVs. Chrome is started with a
 Samsung Smart-TV user agent, which gets the official TV interface:
@@ -27,7 +42,7 @@ Samsung Smart-TV user agent, which gets the official TV interface:
 Compared with VacuumTube, this gives up adblocking, SponsorBlock, DeArrow,
 gamepad-to-key mapping and DIAL discovery.
 
-## Launching
+### Launching
 
 - **macOS**: *YouTube TV* in Spotlight, Launchpad or `~/Applications/Home
   Manager Apps`; drag it to the Dock if wanted. The app runs
@@ -37,14 +52,14 @@ gamepad-to-key mapping and DIAL discovery.
 - **Linux**: *YouTube TV* in the application launcher, or `youtube-tv` in a
   shell. It uses `programs.google-chrome.package`.
 
-## Window mode
+### Window mode
 
 By default Chrome opens a fullscreen app window (`--app=<url>
 --start-fullscreen`), so `Cmd+Tab` (macOS) or `Alt+Tab` (Linux) switches
 to Plex HTPC and back. Set `programs.youtube-tv.kiosk = true` for `--kiosk`
 instead, which keeps the screen on YouTube until Chrome quits (`Cmd+Q`).
 
-## Options
+### YouTube TV options
 
 | Option | Default |
 |---|---|

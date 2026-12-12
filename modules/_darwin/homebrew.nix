@@ -77,6 +77,11 @@ in
       "zoom"
     ]
     # WHY: the raycast cask requires arm64 since Raycast dropped Intel Macs.
-    ++ lib.optionals (!isIntel) [ "raycast" ];
+    ++ lib.optionals (!isIntel) [ "raycast" ]
+    # WHY: programs.plex-htpc lives in Home Manager, which cannot install
+    # casks (modules/_hm/workstation-desktop/plex-htpc.nix).
+    ++ lib.optional
+      (config.home-manager.users.${config.system.primaryUser}.programs.plex-htpc.enable or false)
+      "plex-htpc";
   };
 }
