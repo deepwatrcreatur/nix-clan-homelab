@@ -23,9 +23,9 @@
   boot.kernelModules = [ "kvm-amd" ];
   boot.extraModulePackages = [ ];
   boot.initrd.supportedFilesystems = [ "btrfs" ];
-  boot.supportedFilesystems = [ "btrfs" "zfs" "xfs" ];
-  boot.zfs.forceImportRoot = false;
-  boot.zfs.forceImportAll = false;
+  # WHY: emerald uses btrfs/vfat/ext4 with no ZFS pools; omitting zfs keeps
+  # linuxPackages_latest buildable when out-of-tree zfs lags behind new kernels.
+  boot.supportedFilesystems = [ "btrfs" "xfs" ];
 
   fileSystems."/big" = {
     device = "/dev/disk/by-label/big";
