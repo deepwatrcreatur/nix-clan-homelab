@@ -12,8 +12,9 @@
 - name: Back up {{ efi_part }}
   become: true
   block:
-    # GOTCHA: an empty or never-formatted EFI partition refuses to mount even
-    # read-only (pyrite's disk1s1); skip it rather than abort the other backups.
+    # GOTCHA: macOS refuses a read-only mount of a FAT volume marked dirty
+    # (pyrite's boot EFI, disk2s1) or never formatted (disk1s1). Image those
+    # raw instead: skipping them lost the partition pyrite boots from.
     - name: Mount read-only {{ efi_part }}
       ansible.builtin.command: diskutil mount readOnly {{ efi_part }}
       when: efi_mount_before.stdout | trim | length == 0
@@ -23,8 +24,25 @@
 
     - name: Report a partition that would not mount, {{ efi_part }}
       ansible.builtin.debug:
-        msg: "{{ efi_part }} did not mount ({{ efi_mount_cmd.stdout | default('') | trim }}); skipped"
+        msg: "{{ efi_part }} did not mount ({{ efi_mount_cmd.stdout | default('') | trim }}); imaging it raw instead"
       when: (efi_mount_cmd.rc | default(0)) != 0
+
+    - name: Image the unmountable partition, {{ efi_part }}
+      ansible.builtin.shell: >-
+        set -o pipefail;
+        dd if=/dev/r{{ efi_part }} bs=1m 2>/dev/null | gzip -c
+        > /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+      args:
+        executable: /bin/bash
+      when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
+      changed_when: true
+
+    - name: Hand the image to {{ mac_user }}
+      ansible.builtin.file:
+        path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+        owner: "{{ mac_user }}"
+        mode: "0600"
+      when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
 
     - name: Find the mount point of {{ efi_part }}
       ansible.builtin.shell: >-
@@ -100,6 +118,36 @@
     mode: "0600"
   # In --check the archive is only simulated.
   when: (opencore_efi.stat.exists | default(false)) and not ansible_check_mode
+
+- name: Copy the raw image to the NAS for {{ efi_part }}
+  ansible.builtin.copy:
+    src: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+    remote_src: true
+    dest: "{{ efi_backup_dir }}/"
+    mode: "0600"
+  when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
+
+- name: Write the raw image manifest for {{ efi_part }}
+  ansible.builtin.shell: |
+    set -o pipefail
+    img=/var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+    {
+      echo "host: {{ mac_name }}"
+      echo "partition: {{ efi_part }} (raw image: it would not mount read-only)"
+      diskutil info {{ efi_part }} | grep -E 'Volume Name|Partition UUID|Disk Size|Device Location'
+      echo "image sha256: $(shasum -a 256 "$img" | cut -d' ' -f1)"
+      echo "restore: gunzip -c <file> | sudo dd of=/dev/rdiskNsM bs=1m"
+    } > "{{ efi_backup_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.txt"
+  args:
+    executable: /bin/bash
+  when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
+  changed_when: true
+
+- name: Remove the staged image of {{ efi_part }}
+  ansible.builtin.file:
+    path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+    state: absent
+  become: true
 
 - name: Remove the staged archive of {{ efi_part }}
   ansible.builtin.file:
