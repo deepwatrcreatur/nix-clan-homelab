@@ -279,10 +279,77 @@ in
       # store path; this is upstream's own generated config.
       enableConfigCheck = false;
     };
+    # WHY: the DSM VM sees its disks as virtual (QEMU) ones, so only volume
+    # space and pool state are real; disk health comes from pve-rog's smartctl
+    # exporter (fleet-alerting.nix). Status codes per Synology's MIB guide.
+    services.prometheus.ruleFiles = [
+      (pkgs.writeText "synology.rules.json" (
+        builtins.toJSON {
+          groups = [
+            {
+              name = "synology";
+              rules = [
+                {
+                  alert = "SynologyUnreachable";
+                  expr = ''up{job="snmp-synology"} == 0'';
+                  for = "15m";
+                  labels.severity = "warning";
+                  annotations.summary = "DSM has not answered SNMP for 15 minutes";
+                }
+                {
+                  alert = "SynologyVolumeAlmostFull";
+                  expr = ''1 - raidFreeSize{job="snmp-synology",raidName=~"Volume.*"} / raidTotalSize{job="snmp-synology",raidName=~"Volume.*"} > 0.9'';
+                  for = "30m";
+                  labels.severity = "warning";
+                  annotations.summary = "{{ $labels.raidName }} is {{ $value | humanizePercentage }} full";
+                }
+                {
+                  # 11 = Degrade, 12 = Crashed.
+                  alert = "SynologyStorageDegraded";
+                  expr = ''raidStatus{job="snmp-synology"} == 11 or raidStatus{job="snmp-synology"} == 12'';
+                  for = "5m";
+                  labels.severity = "critical";
+                  annotations.summary = "{{ $labels.raidName }} is degraded or crashed";
+                }
+                {
+                  alert = "SynologySystemFailed";
+                  expr = ''systemStatus{job="snmp-synology"} != 1'';
+                  for = "5m";
+                  labels.severity = "critical";
+                  annotations.summary = "DSM reports its system status as failed";
+                }
+              ];
+            }
+          ];
+        }
+      ))
+    ];
     services.prometheus.scrapeConfigs = [
       {
         job_name = "aruba-instant-on";
         static_configs = [ { targets = [ "10.10.11.69:9590" ]; } ];
+      }
+      {
+        job_name = "snmp-synology";
+        metrics_path = "/snmp";
+        params = {
+          module = [ "if_mib,synology" ];
+          auth = [ "public_v2" ];
+        };
+        static_configs = [
+          {
+            targets = [ hosts.synology-dsm.addresses.ip ];
+            labels.host = "synology-dsm";
+          }
+        ];
+        relabel_configs = [
+          { source_labels = [ "__address__" ]; target_label = "__param_target"; }
+          { source_labels = [ "__param_target" ]; target_label = "instance"; }
+          {
+            target_label = "__address__";
+            replacement = "127.0.0.1:${toString config.services.prometheus.exporters.snmp.port}";
+          }
+        ];
       }
       {
         job_name = "snmp-switches";

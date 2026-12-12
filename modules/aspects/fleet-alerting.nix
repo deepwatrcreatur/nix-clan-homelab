@@ -17,6 +17,11 @@ let
     _: host: host.kind == "nixos" && host.includeSsh && host.migrated && !host.archived
   ) fleet.hosts;
   routers = lib.filterAttrs (_: host: host.router != null) live;
+  # WHY: non-NixOS hosts (Proxmox) whose physical disks need SMART alerts run
+  # only the smartctl exporter, from root's Home Manager (smartctlHome below).
+  smartctlOnly = lib.filterAttrs (
+    _: host: host.kind == "proxmox" && !host.archived && lib.elem "smartctlExporter" host.roles
+  ) fleet.hosts;
   fleetHosts = lib.filterAttrs (_: host: host.router == null) live;
   # WHY: a router scrapes from its node address, or from the gateway address
   # while it is VRRP MASTER (both sit on the LAN interface).
@@ -213,7 +218,15 @@ let
         }
         {
           job_name = "fleet-smartctl";
-          static_configs = fleetTargets ports.smartctl;
+          static_configs =
+            fleetTargets ports.smartctl
+            ++ lib.mapAttrsToList (name: host: {
+              targets = [ "${target host}:${toString ports.smartctl}" ];
+              labels = {
+                host = name;
+                always_on = "true";
+              };
+            }) smartctlOnly;
         }
         {
           job_name = "smartctl";
@@ -259,11 +272,47 @@ let
         ip saddr { ${lib.concatStringsSep ", " peerIps} } udp dport ${clusterPort} accept comment "Alertmanager cluster"
       '';
     };
+  # smartctl exporter for a smartctlOnly host, as a systemd user service of
+  # root (Proxmox has no NixOS module system; root's Home Manager is ours).
+  smartctlHome =
+    host:
+    { lib, pkgs, ... }:
+    {
+      systemd.user.services.smartctl-exporter = {
+        Unit.Description = "Prometheus smartctl exporter (fleet alerting)";
+        Service = {
+          ExecStart = "${lib.getExe pkgs.prometheus-smartctl-exporter} --web.listen-address=${host.addresses.ip}:${toString ports.smartctl}";
+          Restart = "always";
+          RestartSec = 10;
+          # SECURITY: Proxmox's firewall is off; only the routers (and local
+          # tools) may reach the exporter. Root's user manager can attach the
+          # BPF filter, verified on pve-rog.
+          IPAddressDeny = "any";
+          IPAddressAllow = [ "127.0.0.1" ] ++ scraperAddresses;
+        };
+        Install.WantedBy = [ "default.target" ];
+      };
+      # GOTCHA: without lingering, root's user manager (and the exporter)
+      # stops when the last root session ends and never starts at boot.
+      home.activation.lingerForExporters = lib.hm.dag.entryBefore [ "reloadSystemd" ] ''
+        run /usr/bin/loginctl enable-linger root
+      '';
+    };
 in
 {
-  den.aspects.fleet-metrics.nixos = hostExporters;
-  den.aspects.fleet-alerting-router.nixos = routerAlerting;
-  den.aspects.router-role.includes = [ den.aspects.fleet-alerting-router ];
+  den.aspects = lib.mkMerge (
+    [
+      {
+        fleet-metrics.nixos = hostExporters;
+        fleet-alerting-router.nixos = routerAlerting;
+        router-role.includes = [ den.aspects.fleet-alerting-router ];
+      }
+    ]
+    ++ lib.mapAttrsToList (name: host: {
+      "smartctl-exporter-${name}".homeManager = smartctlHome host;
+      "root@${name}".includes = [ den.aspects."smartctl-exporter-${name}" ];
+    }) smartctlOnly
+  );
 
   perSystem =
     { pkgs, ... }:

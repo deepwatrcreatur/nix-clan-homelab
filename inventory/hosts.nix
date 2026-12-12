@@ -249,9 +249,12 @@
     sshUser = "root";
     description = "Proxmox node - ROG laptop";
     migrated = true;
+    # WHY: smartctlExporter: holds the SAS disks passed through to the DSM VM,
+    # which sees them only as virtual disks (nch-489m).
     roles = [
       "remoteBuilderClient"
       "proxmoxNode"
+      "smartctlExporter"
     ];
   };
 
