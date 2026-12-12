@@ -5,8 +5,11 @@
 {
   beads-rust,
   coreutils,
+  flock,
   git,
+  lib,
   script,
+  stdenv,
   util-linux,
   writeShellApplication,
 }:
@@ -16,7 +19,10 @@ writeShellApplication {
     beads-rust
     coreutils
     git
-    util-linux
-  ];
+  ]
+  # WHY: macOS has no flock(1); the standalone flock takes the same
+  # `flock <fd>` form the script uses.
+  ++ lib.optional stdenv.hostPlatform.isLinux util-linux
+  ++ lib.optional stdenv.hostPlatform.isDarwin flock;
   text = builtins.readFile script;
 }

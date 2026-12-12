@@ -7,6 +7,14 @@
     clan-core.url = "git+https://git.clan.lol/clan/clan-core?ref=26.05";
     nixpkgs.follows = "clan-core/nixpkgs";
 
+    # WHY: 26.05 is the final Nixpkgs release for Intel macOS.
+    nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+    nix-homebrew.url = "github:zhaofengli/nix-homebrew";
+
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
 
@@ -167,6 +175,15 @@
       url = "github:modem-dev/hunk";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # WHY: hunk evaluates only the systems in its `systems` input, and
+    # x86_64-darwin needs a Nixpkgs that still supports it (pyrite).
+    hunk-darwin = {
+      url = "github:modem-dev/hunk";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+      inputs.systems.follows = "systems-x86_64-darwin";
+    };
+    systems-x86_64-darwin.url = "github:nix-systems/x86_64-darwin";
 
     jj-starship = {
       url = "github:dmmulroy/jj-starship/v0.7.1";

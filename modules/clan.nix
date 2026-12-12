@@ -47,6 +47,7 @@ in
       roles.server.settings.authorizedKeys = {
         deepwatrcreatur = lib.fileContents ../keys/deepwatrcreatur-phoenix.pub;
         deepwatrcreatur-stable = lib.fileContents ../keys/deepwatrcreatur-stable.pub;
+        deepwatrcreatur-pyrite = lib.fileContents ../keys/deepwatrcreatur-pyrite.pub;
       };
       roles.client.tags.all = { };
     };
