@@ -96,6 +96,31 @@
       TrackpadRightClick = true;
     };
 
+    # GOTCHA: nix-darwin writes CustomSystemPreferences as root, into
+    # /var/root's preferences; per-user settings such as the Dock's belong
+    # in CustomUserPreferences, which it writes as the primary user.
+    CustomUserPreferences = {
+      "com.apple.dock" = {
+        autohide-time-modifier = 0.0;
+        autohide-delay = 0.0;
+        expose-animation-duration = 0.0;
+        springboard-show-duration = 0.0;
+        springboard-hide-duration = 0.0;
+        springboard-page-duration = 0.0;
+        launchanim = 0;
+        # WHY: pyrite has no trackpad or Mission Control key, so a hot corner
+        # is how it reaches Mission Control (ctrl+up also works).
+        wvous-tr-corner = 2;
+        wvous-tr-modifier = 0;
+        wvous-br-corner = 0;
+        # Ctrl + top-left: disable screen saver; ctrl + bottom-left: Launchpad.
+        wvous-tl-corner = 6;
+        wvous-tl-modifier = 262144;
+        wvous-bl-corner = 11;
+        wvous-bl-modifier = 262144;
+      };
+    };
+
     CustomSystemPreferences = {
       "com.apple.screensaver" = {
         askForPassword = 0;
@@ -133,25 +158,6 @@
         WarnOnEmptyTrash = false;
       };
 
-      "com.apple.dock" = {
-        autohide-time-modifier = 0.0;
-        autohide-delay = 0.0;
-        expose-animation-duration = 0.0;
-        springboard-show-duration = 0.0;
-        springboard-hide-duration = 0.0;
-        springboard-page-duration = 0.0;
-        launchanim = 0;
-        # WHY: pyrite has no trackpad or Mission Control key, so a hot corner
-        # is how it reaches Mission Control (ctrl+up also works).
-        wvous-tr-corner = 2;
-        wvous-tr-modifier = 0;
-        wvous-br-corner = 0;
-        # Ctrl + top-left: disable screen saver; ctrl + bottom-left: Launchpad.
-        wvous-tl-corner = 6;
-        wvous-tl-modifier = 262144;
-        wvous-bl-corner = 11;
-        wvous-bl-modifier = 262144;
-      };
 
       "org.hammerspoon.Hammerspoon".MJConfigFile = "~/.config/hammerspoon/init.lua";
 
