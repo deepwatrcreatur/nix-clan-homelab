@@ -12,10 +12,19 @@
 - name: Back up {{ efi_part }}
   become: true
   block:
+    # GOTCHA: an empty or never-formatted EFI partition refuses to mount even
+    # read-only (pyrite's disk1s1); skip it rather than abort the other backups.
     - name: Mount read-only {{ efi_part }}
       ansible.builtin.command: diskutil mount readOnly {{ efi_part }}
       when: efi_mount_before.stdout | trim | length == 0
-      changed_when: true
+      register: efi_mount_cmd
+      failed_when: false
+      changed_when: efi_mount_cmd.rc == 0
+
+    - name: Report a partition that would not mount, {{ efi_part }}
+      ansible.builtin.debug:
+        msg: "{{ efi_part }} did not mount ({{ efi_mount_cmd.stdout | default('') | trim }}); skipped"
+      when: (efi_mount_cmd.rc | default(0)) != 0
 
     - name: Find the mount point of {{ efi_part }}
       ansible.builtin.shell: >-
