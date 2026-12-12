@@ -73,6 +73,12 @@
             test "$(cat "kept/$cfg")" = prior
             test -z "$(ls kept/.config/attic | grep tmp || true)"
 
+            # Dry run with a token: nothing is created.
+            mkdir -p dry/.config/sops
+            printf 'sekret' > dry/.config/sops/attic-client-token
+            DRY_RUN=1 render "$PWD/dry"
+            test ! -e dry/.config/attic
+
             # Token present: a regular 0600 file with no placeholders left.
             mkdir -p tok/.config/attic tok/.config/sops
             echo prior > "tok/$cfg"

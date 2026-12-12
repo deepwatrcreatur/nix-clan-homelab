@@ -226,20 +226,25 @@ in
           config_file="$config_dir/config.toml"
           config_template=${lib.escapeShellArg (toString atticTemplate)}
 
-          ${pkgs.coreutils}/bin/mkdir -p "$config_dir"
-          umask 077
-          missing_token=0
-          temp_file="$(${pkgs.coreutils}/bin/mktemp "$config_dir/config.toml.tmp.XXXXXX")"
-          trap '${pkgs.coreutils}/bin/rm -f "$temp_file" "$temp_file.rendered"' EXIT
-          ${pkgs.coreutils}/bin/cp "$config_template" "$temp_file"
-          ${atticTokenSubstitutions}
-          if [[ "$missing_token" -eq 0 ]]; then
-            ${pkgs.coreutils}/bin/chmod 600 "$temp_file"
-            ${pkgs.coreutils}/bin/mv "$temp_file" "$config_file"
+          # WHY: dry runs log changes without making them (HM contract).
+          if [[ -n "''${DRY_RUN:-}" ]]; then
+            echo "Would render $config_file from $config_template"
           else
-            ${pkgs.coreutils}/bin/rm -f "$temp_file"
+            ${pkgs.coreutils}/bin/mkdir -p "$config_dir"
+            umask 077
+            missing_token=0
+            temp_file="$(${pkgs.coreutils}/bin/mktemp "$config_dir/config.toml.tmp.XXXXXX")"
+            trap '${pkgs.coreutils}/bin/rm -f "$temp_file" "$temp_file.rendered"' EXIT
+            ${pkgs.coreutils}/bin/cp "$config_template" "$temp_file"
+            ${atticTokenSubstitutions}
+            if [[ "$missing_token" -eq 0 ]]; then
+              ${pkgs.coreutils}/bin/chmod 600 "$temp_file"
+              ${pkgs.coreutils}/bin/mv "$temp_file" "$config_file"
+            else
+              ${pkgs.coreutils}/bin/rm -f "$temp_file"
+            fi
+            trap - EXIT
           fi
-          trap - EXIT
         ''
       );
 
