@@ -4,7 +4,7 @@
   ansible.builtin.shell: >-
     set -o pipefail; diskutil info {{ efi_part }} | awk -F': +' '/Mount Point/ { print $2 }'
   args:
-    executable: /bin/bash
+    executable: "{{ efi_bash }}"
   register: efi_mount_before
   check_mode: false
   changed_when: false
@@ -30,16 +30,16 @@
     - name: Image the unmountable partition, {{ efi_part }}
       ansible.builtin.shell: >-
         set -o pipefail;
-        dd if=/dev/r{{ efi_part }} bs=1m 2>/dev/null | gzip -c
-        > /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+        dd if={{ efi_raw_device_prefix }}{{ efi_part }} bs=1m 2>/dev/null | gzip -c
+        > {{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
       args:
-        executable: /bin/bash
+        executable: "{{ efi_bash }}"
       when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
       changed_when: true
 
     - name: Hand the image to {{ mac_user }}
       ansible.builtin.file:
-        path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+        path: "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz"
         owner: "{{ mac_user }}"
         mode: "0600"
       when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
@@ -48,7 +48,7 @@
       ansible.builtin.shell: >-
         set -o pipefail; diskutil info {{ efi_part }} | awk -F': +' '/Mount Point/ { print $2 }'
       args:
-        executable: /bin/bash
+        executable: "{{ efi_bash }}"
       register: efi_mount
       check_mode: false
       changed_when: false
@@ -68,14 +68,14 @@
           - -C
           - "{{ efi_mount.stdout | trim }}"
           - -czf
-          - /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+          - "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz"
           - EFI
       when: opencore_efi.stat.exists | default(false)
       changed_when: true
 
     - name: Hand the archive to {{ mac_user }}
       ansible.builtin.file:
-        path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+        path: "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz"
         owner: "{{ mac_user }}"
         mode: "0600"
       # In --check the archive is only simulated.
@@ -90,7 +90,7 @@
         echo "opencore: {{ opencore_version.stdout | default('') | trim }}"
         sw_vers
       args:
-        executable: /bin/bash
+        executable: "{{ efi_bash }}"
       register: efi_describe
       check_mode: false
       when: opencore_efi.stat.exists | default(false)
@@ -104,7 +104,7 @@
 
 - name: Copy the archive to the NAS for {{ efi_part }}
   ansible.builtin.copy:
-    src: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+    src: "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz"
     remote_src: true
     dest: "{{ efi_backup_dir }}/"
     mode: "0600"
@@ -121,7 +121,7 @@
 
 - name: Copy the raw image to the NAS for {{ efi_part }}
   ansible.builtin.copy:
-    src: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+    src: "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz"
     remote_src: true
     dest: "{{ efi_backup_dir }}/"
     mode: "0600"
@@ -130,7 +130,7 @@
 - name: Write the raw image manifest for {{ efi_part }}
   ansible.builtin.shell: |
     set -o pipefail
-    img=/var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+    img={{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
     {
       echo "host: {{ mac_name }}"
       echo "partition: {{ efi_part }} (raw image: it would not mount read-only)"
@@ -139,18 +139,18 @@
       echo "restore: gunzip -c <file> | sudo dd of=/dev/rdiskNsM bs=1m"
     } > "{{ efi_backup_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.txt"
   args:
-    executable: /bin/bash
+    executable: "{{ efi_bash }}"
   when: (efi_mount_cmd.rc | default(0)) != 0 and not ansible_check_mode
   changed_when: true
 
 - name: Remove the staged image of {{ efi_part }}
   ansible.builtin.file:
-    path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz
+    path: "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.img.gz"
     state: absent
   become: true
 
 - name: Remove the staged archive of {{ efi_part }}
   ansible.builtin.file:
-    path: /var/tmp/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz
+    path: "{{ efi_stage_dir }}/opencore-{{ mac_name }}-{{ efi_part }}-{{ efi_stamp }}.tar.gz"
     state: absent
   become: true

@@ -32,6 +32,10 @@
     # SystemSerialNumber); backups go to the NAS, never into git.
     efi_backup_root: /Volumes/storage
     efi_backup_dir: "{{ efi_backup_root }}/backups/opencore/{{ mac_name }}"
+    # Overridden only by checks/darwin-efi-backup-test.yml, which fakes the disks.
+    efi_stage_dir: /var/tmp
+    efi_raw_device_prefix: /dev/r
+    efi_bash: /bin/bash
     efi_restore_archive: ""
     efi_restore_partition: ""
     efi_restore_confirm: ""

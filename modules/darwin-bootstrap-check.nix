@@ -1,5 +1,6 @@
 # Lints the Intel Mac bootstrap playbook (ansible/darwin-bootstrap), which
-# runs only by hand, before a new hackintosh needs it.
+# runs only by hand, before a new hackintosh needs it, and runs its EFI
+# backup against fake disks (checks/darwin-efi-backup-test.sh).
 {
   perSystem =
     { pkgs, ... }:
@@ -19,6 +20,8 @@
             cd playbook
             ansible-playbook site.yml -i localhost, --syntax-check
             ansible-lint --offline --nocolor --profile production site.yml
+            cd ..
+            bash ${../checks/darwin-efi-backup-test.sh} ${../ansible/darwin-bootstrap} ${../checks/darwin-efi-backup-test.yml}
             touch $out
           '';
     };
