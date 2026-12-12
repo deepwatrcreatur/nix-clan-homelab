@@ -45,6 +45,7 @@
         assert beadsQ != null && lib.hasInfix "flock" beadsQ.text && lib.elem "beads-rust" homeNames;
         assert home.home.sessionVariables.NH_FLAKE == "/Users/deepwatrcreatur/Projects/worktrees/nix-clan-homelab/main";
         assert lib.all (b: lib.elem b brews) [ "mole" "ccat" "anomalyco/tap/opencode-v2" ];
+        assert lib.versionAtLeast darwin.nix.package.version "2.35";
         assert !(lib.elem "bitwarden-cli" brews) && lib.elem "bitwarden-cli" homeNames;
         # WHY: Homebrew 6 aborts the switch on formulae from untrusted taps.
         assert lib.all (t: t.trusted) darwin.homebrew.taps;

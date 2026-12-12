@@ -22,6 +22,10 @@ in
         system.primaryUser = sshUser;
         system.stateVersion = 7;
         nix.settings.experimental-features = [ "nix-command" "flakes" ];
+        # GOTCHA: Nix 2.34.9 (the 26.05 default) dies with SIGILL evaluating this
+        # flake on Intel macOS (hardened libc++ trap in LRUCache, from
+        # position-to-line lookups); its daemon workers crash too.
+        nix.package = pkgs.nixVersions.nix_2_35;
         nix.registry.nixpkgs.flake = inputs.nixpkgs-darwin;
         nix.nixPath = [ "nixpkgs=${inputs.nixpkgs-darwin}" ];
 
