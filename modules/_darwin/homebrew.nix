@@ -30,9 +30,8 @@ in
     };
     # GOTCHA: Homebrew 6 refuses formulae and casks from untrusted taps
     # (HOMEBREW_REQUIRE_TAP_TRUST); without `trusted` the first switch failed
-    # on opencode-v2 and flux-markdown.
+    # on flux-markdown.
     taps = map (name: { inherit name; trusted = true; }) [
-      "anomalyco/tap"
       "manaflow-ai/cmux"
       "xykong/tap"
     ];
@@ -46,9 +45,6 @@ in
     brews = [
       "ccat"
       "mole"
-      # WHY: prebuilt darwin-x64 binary at the current 2.x line; the core
-      # opencode formula builds from source with bun, rust and zig.
-      "anomalyco/tap/opencode-v2"
     ];
     casks = [
       "applite"

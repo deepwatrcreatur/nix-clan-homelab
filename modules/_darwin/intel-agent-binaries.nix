@@ -2,7 +2,7 @@
 # no x86_64-darwin entries; upstream does publish Intel builds. Versions are
 # pinned here (not read from llm-agents) so a bump there cannot pair a new
 # version with these hashes. Refresh with nix-prefetch-url when updating.
-{ lib, stdenvNoCC, fetchurl }:
+{ lib, stdenvNoCC, fetchurl, unzip, makeWrapper, ripgrep }:
 let
   single =
     { pname, version, url, hash, bin, description, homepage, license }:
@@ -95,6 +95,37 @@ in
       homepage = "https://kilocode.ai/cli";
       license = lib.licenses.asl20;
       mainProgram = "kilocode";
+      platforms = [ "x86_64-darwin" ];
+      sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    };
+  };
+
+  # WHY: the binary anomalyco/tap's opencode-v2 formula installs. Homebrew
+  # has to build its ripgrep dependency from source on Intel, and that
+  # failed in Homebrew's patch step; ripgrep comes from nixpkgs here.
+  opencode = stdenvNoCC.mkDerivation rec {
+    pname = "opencode";
+    version = "2.5.1";
+    src = fetchurl {
+      url = "https://opencode.ai/files/bin/${version}/opencode-darwin-x64-baseline.zip";
+      hash = "sha256-cinH0iIzE2DdZH7IrbFYhmpT9+6JGN/s/xLnLxyktDc=";
+    };
+    nativeBuildInputs = [ unzip makeWrapper ];
+    sourceRoot = ".";
+    # GOTCHA: a bun-compiled binary; stripping drops the embedded app.
+    dontStrip = true;
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 opencode $out/libexec/opencode/opencode
+      makeWrapper $out/libexec/opencode/opencode $out/bin/opencode \
+        --suffix PATH : ${lib.makeBinPath [ ripgrep ]}
+      runHook postInstall
+    '';
+    meta = {
+      description = "AI coding agent for the terminal";
+      homepage = "https://opencode.ai";
+      license = lib.licenses.mit;
+      mainProgram = "opencode";
       platforms = [ "x86_64-darwin" ];
       sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     };

@@ -14,7 +14,7 @@ let
   intelBinaries = pkgs.callPackage ./intel-agent-binaries.nix { };
   beadsRust = pkgs.callPackage ../_packages/beads-rust.nix { };
   fnoxLib = import (inputs.fnox + "/lib/default.nix") { inherit lib pkgs; };
-  # WHY: claude and opencode come from Homebrew here; fnox wrappers need a
+  # WHY: claude comes from Homebrew here; fnox wrappers need a
   # package, so these hand fnox the Homebrew binaries.
   brewBin =
     name:
@@ -47,7 +47,7 @@ in
       pkgs = pkgs // {
         claude-code = brewBin "claude";
         gemini-cli = agents.gemini-cli;
-        opencode = brewBin "opencode";
+        opencode = intelBinaries.opencode;
       };
     };
   };
@@ -117,6 +117,7 @@ in
       flow-control
       forgecode
       kilocode-cli
+      opencode
       workmux
     ])
     # 4. nixpkgs 26.05.
