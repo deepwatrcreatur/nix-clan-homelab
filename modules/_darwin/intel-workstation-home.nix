@@ -126,6 +126,7 @@ in
       ansible
       bandwhich
       beads
+      bitwarden-cli
       bun
       cargo
       cargo-binstall

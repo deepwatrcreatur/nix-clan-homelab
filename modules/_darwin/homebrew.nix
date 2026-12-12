@@ -16,7 +16,7 @@ in
   nix-homebrew = {
     enable = true;
     user = config.system.primaryUser;
-    # WHY: taps are plain strings in homebrew.taps, so brew must manage them.
+    # WHY: homebrew.taps installs the taps, so brew must be able to change them.
     mutableTaps = true;
   };
 
@@ -28,7 +28,10 @@ in
       # is uninstalled on the next switch.
       cleanup = "uninstall";
     };
-    taps = [
+    # GOTCHA: Homebrew 6 refuses formulae and casks from untrusted taps
+    # (HOMEBREW_REQUIRE_TAP_TRUST); without `trusted` the first switch failed
+    # on opencode-v2 and flux-markdown.
+    taps = map (name: { inherit name; trusted = true; }) [
       "anomalyco/tap"
       "manaflow-ai/cmux"
       "xykong/tap"
@@ -38,8 +41,9 @@ in
     # formulae with an `all` bottle, a prebuilt Intel download, or no Nix
     # equivalent belong in this list; macminim4's cmake, fish, doxx and bd
     # come from Nix on Intel instead, and mactop is Apple Silicon only.
+    # bitwarden-cli comes from Nix: its Intel source build pulls LLVM, Rust,
+    # Node and Python, and broke in Homebrew's python@3.15 formula.
     brews = [
-      "bitwarden-cli"
       "ccat"
       "mole"
       # WHY: prebuilt darwin-x64 binary at the current 2.x line; the core
