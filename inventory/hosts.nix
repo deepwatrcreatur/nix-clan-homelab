@@ -244,7 +244,8 @@
     system = "x86_64-linux";
     addresses.ip = "10.10.11.84";
     sshUser = "deepwatrcreatur";
-    aliases = [ "plex" ];
+    # WHY: plex.* is the DSM VM's Plex, through the router's Caddy
+    # (modules/_nixos/router-primary-edge.nix); podman's Plex is reached by IP.
     description = "Podman container host (Plex)";
     migrated = true;
     dhcpReservation = { macAddress = "BC:24:11:51:F9:5B"; scope = "LAN"; };

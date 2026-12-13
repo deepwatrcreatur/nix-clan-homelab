@@ -80,6 +80,7 @@ let
     "graylog"
     "netalertx"
     "netdata"
+    "plex"
     "prometheus"
     "synology"
     "technitium"
