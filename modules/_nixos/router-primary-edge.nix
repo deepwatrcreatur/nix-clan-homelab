@@ -91,6 +91,12 @@ let
     "${fqdn "prometheus"}".extraConfig = restricted "reverse_proxy 127.0.0.1:9090";
     "${fqdn "evebox"}".extraConfig = restricted "reverse_proxy 127.0.0.1:5636";
     "${fqdn "synology"}".extraConfig = restricted (insecureHttps "${hosts.synology-dsm.addresses.ip}:5001");
+    # WHY: Plex on DSM answers the bare path with API XML; send browsers to
+    # its web app. Remote clients reach it directly (WAN 32400, below).
+    "${fqdn "plex"}".extraConfig = restricted ''
+      redir / /web/index.html 302
+      reverse_proxy ${hosts.synology-dsm.addresses.ip}:32400
+    '';
     # WHY: Keep pve-rog.* and pve-strix.* pointing at their host IPs for direct SSH access;
     # expose their Proxmox web UIs over HTTPS via Caddy (LAN/Tailscale-only).
     "${fqdn "proxmox"}".extraConfig = restricted (insecureHttps "${hosts.pve-rog.addresses.ip}:8006");

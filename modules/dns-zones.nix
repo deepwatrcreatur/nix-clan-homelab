@@ -80,6 +80,7 @@ in
         "proxmox"
         "pve-strix-ui"
         "standby-grafana"
+        "plex"
         "synology"
         "technitium"
       ];

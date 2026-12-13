@@ -4,6 +4,12 @@ Plex Media Server runs as a DSM package on `synology-dsm` (VM 210 on
 pve-rog). Its library database lives at
 `/volume1/PlexMediaServer/AppData/Plex Media Server/Plug-in Support/Databases/com.plexapp.plugins.library.db`.
 
+On the LAN and the tailnet, `https://plex.deepwatercreature.com` reaches it
+through the router's Caddy (the name is a router service alias, like
+`synology`). Remote Plex clients connect directly: the router forwards WAN TCP
+32400 to the VM. The name exists only in the homelab's DNS, so a browser using
+its own secure DNS (DoH) or a VPN's resolver won't find it.
+
 ## What went wrong in December 2026
 
 - Plex backs the database up every three days, in its overnight maintenance
