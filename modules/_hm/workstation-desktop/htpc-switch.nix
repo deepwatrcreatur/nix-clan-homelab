@@ -79,7 +79,9 @@ in
       xdg.configFile."hammerspoon/init.lua".text = ''
         -- htpc-switch: Plex HTPC <-> YouTube TV (docs/htpc.md#switching)
         local function htpcYouTubeApp()
-          local pid = tonumber(hs.execute("/usr/bin/pgrep -o -f 'user-data-dir=.*/YouTubeTV'"))
+          -- GOTCHA: hs.execute returns (output, status, type, rc); the extra
+          -- parentheses pass only the output, not status as a number base.
+          local pid = tonumber((hs.execute("/usr/bin/pgrep -o -f 'user-data-dir=.*/YouTubeTV'")))
           return pid and hs.application.applicationForPID(pid)
         end
         hs.hotkey.bind(${hsMods}, "${cfg.hammerspoonKey.key}", function()
