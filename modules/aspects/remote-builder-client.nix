@@ -1,7 +1,10 @@
 # Offload builds to emerald. Include per host.
 # SECURITY: never on routers: the key logs into emerald, and routers hold no
 # outbound SSH keys.
-{ ... }:
+{ config, ... }:
+let
+  emeraldAddress = config.homelab.hosts.emerald.addresses.ip;
+in
 {
   den.aspects.remote-builder-client.nixos =
     { config, ... }:
@@ -22,9 +25,7 @@
       nix.settings.builders-use-substitutes = true;
       nix.buildMachines = [
         {
-          # TODO(nch-sny.8): take emerald's address from homelab.hosts once
-          # the inventory PR is merged.
-          hostName = "10.10.11.55";
+          hostName = emeraldAddress;
           system = "x86_64-linux";
           maxJobs = 8;
           speedFactor = 2;
