@@ -5,7 +5,7 @@
 }:
 let
   backendFor = host: host.deployBackend;
-  routerBackend = config.homelab.hosts.router.deployBackend;
+  routerBackend = config.homelab.hosts.elitedesk.deployBackend;
   workstationBackend = config.homelab.hosts.lattitude.deployBackend;
   emeraldDeployFlake = config.homelab.hosts.emerald.deployFlake;
   deployableHosts = lib.filterAttrs (
@@ -36,7 +36,8 @@ let
     }) deployableHosts
   );
   darwinHostNames = lib.attrNames (lib.filterAttrs (_: host: host.kind == "darwin") deployableHosts);
-  # VRRP router pair members for `fleet-deploy --pair` (nch-sny.54).
+  # VRRP members for `fleet-deploy --pair` (nch-sny.54); ha-rollout refuses
+  # anything but exactly two, so a lone member deploys with plain fleet-deploy.
   vrrpPairHosts = builtins.toJSON (
     lib.mapAttrs
       (name: host: {

@@ -35,26 +35,55 @@ let
     lib.mapAttrs (name: _: hostPublicKeyFile name) activeHosts
   );
 
+  gatewayName = fleet.dns.gateway.name;
+
   staticHosts =
+    # INVARIANT: no active host may take the gateway's name; its record
+    # would silently replace the gateway's and every service alias with it.
+    assert lib.assertMsg (!(activeHosts ? ${gatewayName}))
+      "homelab.dns.gateway.name ${gatewayName} is also an active inventory host.";
     {
       "@" = {
         ipAddress = gateway;
         aliases = [ ];
         ssh = false;
       };
+      # WHY: these names follow the gateway (the VRRP MASTER), not a host,
+      # so they outlived the host called router (nch-m0m.1). No SSHFP: the
+      # key behind the gateway changes with the MASTER.
+      ${gatewayName} = {
+        ipAddress = gateway;
+        aliases = fleet.dns.gateway.aliases ++ fleet.dns.serviceAliases;
+        ssh = false;
+      };
     }
     // lib.mapAttrs (
       name: host: {
         ipAddress = host.addresses.ip;
-        aliases =
-          (host.aliases or [ ])
-          ++ lib.optionals (name == "router") fleet.dns.serviceAliases;
+        aliases = host.aliases or [ ];
         ssh = host.includeSsh or false;
       }
     ) (lib.filterAttrs (_: host: (host.addresses.ip or null) != null) activeHosts);
 in
 {
   options.homelab.dns = {
+    gateway = {
+      name = mkOption {
+        type = types.str;
+        default = "router";
+        description = "A record for the gateway address (homelab.gateway).";
+      };
+      aliases = mkOption {
+        type = types.listOf types.str;
+        default = [
+          "dns"
+          "dhcp"
+          "firewall"
+        ];
+        description = "CNAME labels for the gateway's own services (DNS, DHCP, firewall).";
+      };
+    };
+
     serviceAliases = mkOption {
       type = types.listOf types.str;
       default = [
@@ -84,7 +113,7 @@ in
         "synology"
         "technitium"
       ];
-      description = "Reverse-proxy service CNAME labels pointing at the router.";
+      description = "Reverse-proxy service CNAME labels pointing at the gateway name (Caddy on the MASTER).";
     };
 
     externalAliases = mkOption {
@@ -232,8 +261,10 @@ EOF
             && zoneStaticHosts.${name}.ipAddress == expectedIpHosts.${name}.addresses.ip
           ) (builtins.attrNames expectedIpHosts);
           assert zoneStaticHosts."@".ipAddress == gateway;
-          assert builtins.elem "technitium" zoneStaticHosts.router.aliases;
-          assert builtins.elem "homelab" zoneStaticHosts.router.aliases;
+          assert zoneStaticHosts.${gatewayName}.ipAddress == gateway;
+          assert builtins.elem "technitium" zoneStaticHosts.${gatewayName}.aliases;
+          assert builtins.elem "homelab" zoneStaticHosts.${gatewayName}.aliases;
+          assert builtins.elem "dns" zoneStaticHosts.${gatewayName}.aliases;
           assert routerZones.${domain}.aliases."nix-router" == "deepwatrcreatur.github.io";
           pkgs.runCommand "dns-zone-synthesis-check" {
             nativeBuildInputs = [
@@ -255,11 +286,14 @@ EOF
             grep -qE '^technitium	IN	CNAME	router\.${domain}\.$' "$zone"
             grep -qE '^ci	IN	CNAME	router\.${domain}\.$' "$zone"
             grep -qE '^buildbot	IN	CNAME	router\.${domain}\.$' "$zone"
+            grep -qE '^dns	IN	CNAME	router\.${domain}\.$' "$zone"
             grep -qE '^nix-router	IN	CNAME	deepwatrcreatur\.github\.io\.$' "$zone"
+            # The gateway name carries no SSHFP: the MASTER behind it changes.
+            ! grep -qE '^router\.${domain}\. IN SSHFP' "$zone"
 
             # 3. Verify RFC 4255 (SHA-1) and RFC 6594 (SHA-256) SSHFP records for
             # both Clan-managed hosts and legacy-key hosts.
-            for host in elitedesk router lattitude phoenix emerald homeserver pve-strix pve-rog; do
+            for host in elitedesk lattitude phoenix emerald homeserver pve-strix pve-rog; do
               grep -qE "^''${host}\.${domain}\. IN SSHFP 4 1 [0-9a-f]{40}$" "$zone"
               grep -qE "^''${host}\.${domain}\. IN SSHFP 4 2 [0-9a-f]{64}$" "$zone"
               jq -e --arg h "$host" '.[$h] | length == 2' ${dnsSshfpRecords} >/dev/null

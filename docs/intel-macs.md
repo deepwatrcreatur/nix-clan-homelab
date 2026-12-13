@@ -15,8 +15,9 @@ Macs keep nixpkgs-26.05-darwin. Host-only additions go in
 
 1. Add an entry to `inventory/hosts.nix`, modelled on pyrite: `kind`,
    `system`, `addresses.ip`, and a `dhcpReservation` with the MAC of the
-   NIC it boots on. The reservation reaches the routers with
-   `fleet-deploy --pair`.
+   NIC it boots on. The reservation reaches the router with
+   `fleet-deploy elitedesk` (`fleet-deploy --pair` once there are two VRRP
+   members).
 2. Run the bootstrap playbook on the new Mac (`ansible/darwin-bootstrap/`,
    see its README). It installs Nix, clones the repo, runs the first
    switch, sets up SSH, and installs the cache token and fnox secrets.
