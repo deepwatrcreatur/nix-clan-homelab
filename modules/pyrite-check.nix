@@ -65,6 +65,9 @@
         # WHY: the shared Intel Mac home enables the HTPC apps (docs/htpc.md).
         assert home.programs.youtube-tv.enable && lib.elem "youtube-tv-app" homeNames;
         assert home.programs.plex-htpc.enable && lib.elem "plex-htpc" casks;
+        assert home.programs.htpc-switch.enable && lib.elem "hammerspoon" casks;
+        assert lib.hasInfix "hs.hotkey.bind" home.xdg.configFile."hammerspoon/init.lua".text;
+        assert home.launchd.agents.hammerspoon.enable;
         assert lib.drop 4 (map (a: a.tile-data.file-data._CFURLString) darwin.system.defaults.dock.persistent-apps) == [ "/Applications/Plex HTPC.app" "/Users/deepwatrcreatur/Applications/Home Manager Apps/YouTube TV.app" ];
         # WHY: herdr-app/herdr-core come from llm-agents' overlay on Intel, and
         # herdr-core's autostart is a systemd unit Home Manager rejects on macOS.
