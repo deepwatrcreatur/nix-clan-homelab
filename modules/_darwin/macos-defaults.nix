@@ -2,6 +2,9 @@
 # (modules/nix-darwin/default.nix, system-limits.nix, pam.nix and common/).
 # macminim4-only parts (external /nix volume, Determinate Nix) stay out.
 { config, lib, ... }:
+let
+  user = config.system.primaryUser;
+in
 {
   security.pam.services.sudo_local.enable = true;
 
@@ -93,7 +96,12 @@
       ++ lib.optionals config.homebrew.enable (
         lib.optional (lib.elem "zen" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Zen.app"; }
         ++ lib.optional (lib.elem "ghostty" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Ghostty.app"; }
-      );
+        ++ lib.optional (lib.elem "plex-htpc" (map (c: c.name) config.homebrew.casks)) { app = "/Applications/Plex HTPC.app"; }
+      )
+      # WHY: Home Manager copies its apps into the user's ~/Applications.
+      ++ lib.optional (config.home-manager.users.${user}.programs.youtube-tv.enable or false) {
+        app = "${config.users.users.${user}.home}/Applications/Home Manager Apps/YouTube TV.app";
+      };
     };
 
     trackpad = {
