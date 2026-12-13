@@ -2,7 +2,7 @@
 # arrow-key control from the couch. Used by phoenix and every Intel Mac.
 # WHY: YouTube refuses youtube.com/tv to desktop browsers; a Smart-TV user
 # agent gets the official TV UI with no adblockers or injected scripts, so a
-# YouTube Premium account sees an ordinary browser (docs/youtube-tv.md).
+# YouTube Premium account sees an ordinary browser (docs/htpc.md).
 { config, lib, pkgs, ... }:
 let
   cfg = config.programs.youtube-tv;

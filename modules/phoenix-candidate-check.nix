@@ -212,6 +212,7 @@ in
         assert home.programs.firefox.enable;
         assert home.programs.google-chrome.enable;
         assert home.programs.youtube-tv.enable && home.xdg.desktopEntries ? youtube-tv;
+        assert home.programs.plex-htpc.enable && lib.any (p: (p.pname or "") == "plex-htpc") home.home.packages;
         assert lib.hasInfix "--user-agent=Mozilla/5.0 (SMART-TV;" home.xdg.desktopEntries.youtube-tv.exec
           || lib.hasInfix "SMART-TV" (builtins.readFile (lib.getExe (lib.findFirst (p: (p.name or "") == "youtube-tv") null home.home.packages)));
         assert home.programs.linuxbrew.enable;
