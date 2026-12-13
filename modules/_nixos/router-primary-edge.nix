@@ -311,6 +311,15 @@ in
                   labels.severity = "critical";
                   annotations.summary = "{{ $labels.raidName }} is degraded or crashed";
                 }
+                # WHY: Plex on DSM crashed on a corrupt database on Dec 8 and
+                # stayed down unnoticed for four days (nch-sny.94).
+                {
+                  alert = "PlexDown";
+                  expr = ''probe_success{job="blackbox-plex"} == 0'';
+                  for = "10m";
+                  labels.severity = "warning";
+                  annotations.summary = "Plex Media Server on DSM has not answered on port 32400 for 10 minutes";
+                }
                 {
                   alert = "SynologySystemFailed";
                   expr = ''systemStatus{job="snmp-synology"} != 1'';
@@ -324,7 +333,53 @@ in
         }
       ))
     ];
+    # GOTCHA: nix-router-optimized's blackbox config has only an ICMP module;
+    # replace it with the same module plus an HTTP one for Plex.
+    services.prometheus.exporters.blackbox.configFile = lib.mkForce (
+      pkgs.writeText "blackbox.json" (
+        builtins.toJSON {
+          modules = {
+            icmp = {
+              prober = "icmp";
+              timeout = "3s";
+              icmp.preferred_ip_protocol = "ip4";
+            };
+            http_2xx = {
+              prober = "http";
+              timeout = "5s";
+              http.preferred_ip_protocol = "ip4";
+            };
+          };
+        }
+      )
+    );
     services.prometheus.scrapeConfigs = [
+      {
+        job_name = "blackbox-plex";
+        metrics_path = "/probe";
+        params.module = [ "http_2xx" ];
+        static_configs = [
+          {
+            # WHY: /identity answers without a Plex token once the server is up.
+            targets = [ "http://${hosts.synology-dsm.addresses.ip}:32400/identity" ];
+            labels.host = "synology-dsm";
+          }
+        ];
+        relabel_configs = [
+          {
+            source_labels = [ "__address__" ];
+            target_label = "__param_target";
+          }
+          {
+            source_labels = [ "__param_target" ];
+            target_label = "instance";
+          }
+          {
+            target_label = "__address__";
+            replacement = "127.0.0.1:${toString config.router.monitoring.blackbox.port}";
+          }
+        ];
+      }
       {
         job_name = "aruba-instant-on";
         static_configs = [ { targets = [ "10.10.11.69:9590" ]; } ];
