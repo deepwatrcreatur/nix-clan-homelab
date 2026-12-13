@@ -13,6 +13,7 @@
       "fnox-check",
       "git-credential-fnox",
       "git-ssh-doctor",
+      "htpc-switch",
       "plex-htpc",
       "vivaldi",
       "youtube-tv",
@@ -24,6 +25,7 @@
       "ssh-known-hosts-manager"
     ],
     "extra": [
+      "htpc-switch",
       "plex-htpc",
       "youtube-tv"
     ]

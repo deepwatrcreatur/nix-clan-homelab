@@ -28,7 +28,11 @@ let
     "--disable-infobars"
     "--user-data-dir=${profileDir}"
     "--user-agent=${cfg.userAgent}"
-  ] ++ modeFlags;
+  ]
+  # WHY: a stable Wayland app_id, so programs.htpc-switch finds the window
+  # in --kiosk mode too (it is Chrome's own id otherwise).
+  ++ lib.optional (!isDarwin) "--class=youtube-tv"
+  ++ modeFlags;
 
   args = lib.escapeShellArgs chromeArgs;
 
@@ -95,6 +99,14 @@ in
       default = config.programs.google-chrome.package or pkgs.google-chrome;
       defaultText = lib.literalExpression "config.programs.google-chrome.package";
       description = "Chrome to launch on Linux.";
+    };
+
+    launcher = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = if isDarwin then "${darwinApp}/bin/youtube-tv" else lib.getExe linuxCommand;
+      defaultText = lib.literalExpression "<youtube-tv launcher>";
+      description = "Command that starts YouTube TV (used by programs.htpc-switch).";
     };
 
     darwinChromeApp = lib.mkOption {

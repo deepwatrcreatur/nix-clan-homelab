@@ -9,7 +9,27 @@ Two 10-foot apps turn a desktop into a TV box driven by the arrow keys,
 Both are enabled on phoenix (`modules/hosts/phoenix.nix`) and on every
 Intel Mac (`modules/_darwin/intel-workstation-home.nix`), so a new
 hackintosh gets them on its first switch. Switch between them with
-`Cmd+Tab` (macOS) or `Alt+Tab` (Linux).
+`Ctrl+Alt+Tab` ([Switching](#switching)).
+
+## Switching
+
+`programs.htpc-switch` (`modules/_hm/workstation-desktop/htpc-switch.nix`)
+binds `Ctrl+Alt+Tab` on both platforms. With Plex HTPC in front it brings
+up YouTube TV; from anywhere else it brings up Plex HTPC. Whichever is not
+running gets started. `Cmd+Tab` and `Alt+Tab` still work as usual.
+
+- **Linux (niri)**: a niri key binding runs `htpc-switch`, which finds the
+  windows with `niri msg windows`: Plex HTPC by an app ID containing `plex`,
+  YouTube TV by the `youtube-tv` app ID its launcher sets with `--class`.
+  Change the key with `programs.htpc-switch.niriKey`.
+- **macOS (Hammerspoon)**: `~/.config/hammerspoon/init.lua` binds the
+  hotkey, and a login agent starts Hammerspoon (the Homebrew cask). The
+  YouTube TV Chrome shares Chrome's bundle ID, so it is found by its
+  `--user-data-dir`. Change the key with
+  `programs.htpc-switch.hammerspoonKey.{mods,key}`. The first time
+  Hammerspoon starts it may show its preferences window; the hotkey does
+  not need the Accessibility permission. The config reloads itself after a
+  switch.
 
 ## Plex HTPC
 
