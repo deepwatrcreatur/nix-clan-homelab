@@ -474,6 +474,9 @@
     addresses.ip = "10.10.11.88";
     sshUser = "deepwatrcreatur";
     aliases = [ "dsm" ];
+    # WHY: DNS gives synology.* to the router's Caddy (DSM web UI), so
+    # `ssh synology` reached elitedesk; name the VM in SSH config only.
+    sshAliases = [ "synology" ];
     description = "Synology DSM virtual machine on pve-rog";
     roles = [ "vm" ];
     dhcpReservation = { macAddress = "BC:24:11:53:D5:D0"; scope = "LAN"; };

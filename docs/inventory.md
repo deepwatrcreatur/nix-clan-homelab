@@ -14,6 +14,7 @@ the legacy overlap while Unified remains authoritative for unmigrated systems.
 | `inventoryName`, `fqdn`, `sshHostKeyAlias` | Derived from inventory key and `homelab.domain` | Clan target, deploy-rs, fleet deploy/status, managed SSH config |
 | `sshUser` | `inventory/hosts.nix` (default `deepwatrcreatur`) | Clan target, fleet deploy/status, managed SSH config, parity check |
 | `aliases` | `inventory/hosts.nix` | Managed SSH config, cache alias validation, parity check |
+| `sshAliases` | `inventory/hosts.nix` (default `[ ]`) | Managed SSH config only, no DNS record: for a name DNS gives to something else, such as `synology` (the router's Caddy, for DSM's web UI) |
 | `cacheAliases` | `inventory/hosts.nix` | Builder/cache host parity with Unified |
 | `description` | `inventory/hosts.nix` | Inventory parity with Unified |
 | `roles` | `inventory/hosts.nix` | Clan tags, den role composition, deployment backend derivation, router-class and builder grouping checks |

@@ -8,7 +8,7 @@ let
   ) hosts;
   settings = lib.mapAttrs' (
     name: host:
-    lib.nameValuePair (lib.concatStringsSep " " ([ name ] ++ host.aliases)) (
+    lib.nameValuePair (lib.concatStringsSep " " ([ name ] ++ host.aliases ++ host.sshAliases)) (
       {
         HostName = host.sshTarget;
         User = host.sshUser;
@@ -39,7 +39,7 @@ let
         clanKey = ../../../vars/per-machine + "/${name}/openssh/ssh.id_ed25519.pub/value";
         key = if host.migrated && host.kind == "nixos" then clanKey else legacyKey;
         names =
-          if (host.migrated || host.kind == "proxmox") then [ host.fqdn ] else lib.unique ([ host.sshTarget name ] ++ host.aliases);
+          if (host.migrated || host.kind == "proxmox") then [ host.fqdn ] else lib.unique ([ host.sshTarget name ] ++ host.aliases ++ host.sshAliases);
       in
       lib.optionalString (builtins.pathExists key)
         "${lib.concatStringsSep "," names} ${lib.concatStringsSep " " (lib.take 2 (lib.splitString " " (lib.removeSuffix "\n" (builtins.readFile key))))}\n"
