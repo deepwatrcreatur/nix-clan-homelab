@@ -210,6 +210,11 @@ let
           default = [ ];
           description = "Additional names for this host.";
         };
+        sshAliases = mkOption {
+          type = stringList;
+          default = [ ];
+          description = "Extra names for this host in the workstation SSH config only, with no DNS record, for names DNS gives to another host (docs/inventory.md#ssh-options).";
+        };
         dhcpReservation = mkOption {
           type = reservationType;
           default = null;

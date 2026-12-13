@@ -66,6 +66,8 @@ in
     {
       legacyPackages.emeraldHomeInventory = actual;
       checks.emerald-switch-ssh =
+        # WHY: synology.* is the router's Caddy in DNS; ssh must reach the DSM VM.
+        assert (switchSsh "synology-dsm dsm synology").HostName == config.homelab.hosts.synology-dsm.addresses.ip;
         assert (switchSsh "sw-cisco-sg300-52p").KexAlgorithms == "+diffie-hellman-group-exchange-sha1";
         assert (switchSsh "sw-hp-2910al-48g-poe").KexAlgorithms == "+diffie-hellman-group14-sha1";
         assert (switchSsh "sw-yuanley-ys100-0008ms").HostKeyAlgorithms == "+ssh-rsa";
