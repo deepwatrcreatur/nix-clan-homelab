@@ -41,25 +41,64 @@ blackbox config keeps the ICMP module the access-point probes use.
 
 ### Installing the library check on DSM
 
-1. Copy the script and the alert URL into the operator's home (the URL is
-   the router `router-ntfy-url` var; never print it):
+Keep the scheduled script and its ntfy URL in a root-owned directory under
+`/root`. A task running as root must not read its script or configuration
+from a directory the SSH user can write to. The script reads `ntfy-url`
+beside itself.
+
+1. From the homelab checkout, use an SSH account already authorized for
+   non-interactive sudo on DSM. If `ssh dsm 'sudo -n true'` fails, use your
+   existing privileged DSM install method instead. Do not enable root SSH
+   or relax sudo policy just for this task. Use a real root-owned directory,
+   not a symlink into a user's home.
 
    ```sh
-   ssh dsm 'mkdir -p ~/plex-db-check && chmod 700 ~/plex-db-check'
-   scp -O scripts/dsm/plex-db-check.sh dsm:plex-db-check/
-   nix develop -c clan-admin vars get elitedesk router-ntfy-url/value \
-     | ssh dsm 'umask 077 && cat > ~/plex-db-check/ntfy-url'
+   ssh dsm 'sudo -n true' &&
+   ssh dsm 'sudo -n sh -c "umask 077; mkdir -p /root/plex-db-check &&
+     chown 0:0 /root/plex-db-check && chmod 0700 /root/plex-db-check"' &&
+   ssh dsm 'sudo -n sh -c "umask 077; cat > /root/plex-db-check/plex-db-check.sh"' \
+     < scripts/dsm/plex-db-check.sh
    ```
 
-2. In DSM, Control Panel → Task Scheduler → Create → Scheduled Task →
-   User-defined script. User `root`; daily at 07:00 (after Plex's
-   maintenance window); command:
+2. In Bash, stream the alert URL straight into the root-only file. Do not
+   print the URL or paste it into the scheduled command.
+
+   ```bash
+   (
+     set -o pipefail
+     nix develop -c clan-admin vars get elitedesk router-ntfy-url/value |
+       ssh dsm 'sudo -n sh -c "umask 077; cat > /root/plex-db-check/ntfy-url"'
+   ) &&
+   ssh dsm 'sudo -n sh -c "chown 0:0 /root/plex-db-check/plex-db-check.sh /root/plex-db-check/ntfy-url &&
+     chmod 0600 /root/plex-db-check/plex-db-check.sh /root/plex-db-check/ntfy-url &&
+     sh -n /root/plex-db-check/plex-db-check.sh &&
+     test -s /root/plex-db-check/ntfy-url &&
+     ls -ld /root /root/plex-db-check /root/plex-db-check/plex-db-check.sh /root/plex-db-check/ntfy-url"'
+   ```
+
+   Before enabling the task, confirm that `/root` and the install
+   directory are owned by root and are not writable by other users, and
+   that both files are owned by root with mode 0600. If any command fails,
+   stop and fix it before proceeding.
+
+3. In DSM, open Control Panel → Task Scheduler. Edit the existing task
+   rather than creating a duplicate, or create a scheduled user-defined
+   script if none exists. Set the task user to `root` and schedule it
+   daily at 07:00, after Plex's maintenance window. Use:
 
    ```sh
-   sh /volume1/homes/deepwatrcreatur/plex-db-check/plex-db-check.sh
+   sh /root/plex-db-check/plex-db-check.sh
    ```
 
-   Run it once from Task Scheduler to confirm.
+   Run the task once and check the result in Task Scheduler. A healthy
+   run reports `plex-db-check: ok`; a stale backup or failed integrity
+   check reports an error and attempts to alert via ntfy. Separately,
+   confirm that Plex's [backup directory](https://support.plex.tv/articles/202485658-restore-a-database-backed-up-via-scheduled-tasks/)
+   has a recent matching pair of
+   `com.plexapp.plugins.library.db-YYYY-MM-DD` and
+   `com.plexapp.plugins.library.blobs.db-YYYY-MM-DD`. The scheduled
+   check tests the age of the library backup, not the blobs backup.
+   None of these steps requires restarting Plex.
 
 ## Repairing a damaged library database
 
