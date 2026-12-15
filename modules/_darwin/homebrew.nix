@@ -71,6 +71,7 @@ in
       "rustdesk"
       "telegram"
       "visual-studio-code"
+      "vivaldi"
       "vlc"
       "wezterm"
       "zen"
