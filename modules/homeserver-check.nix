@@ -20,6 +20,10 @@
         assert host.services.roundtable.enable;
         assert host.services.gatus.enable;
         assert !host.systemd.services.gatus.serviceConfig.DynamicUser;
+        assert lib.all (n: lib.any (e: e.name == n) host.services.gatus.settings.endpoints) [
+          "attic-cache"
+          "attic-observatory"
+        ];
         assert host.services.homepage-dashboard.enable;
         # nch-f46h: homepage status dots need unprivileged ping inside the LXC,
         # within the container's mapped gid range.

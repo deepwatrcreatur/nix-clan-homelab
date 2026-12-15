@@ -38,7 +38,7 @@ in
         layout = {
           "Status & Infrastructure" = {
             style = "row";
-            columns = 4;
+            columns = 5;
           };
           "Core Applications" = {
             style = "row";
@@ -101,6 +101,14 @@ in
                 href = "https://grafana.${domain}";
                 description = "Telemetry & time-series dashboards";
                 ping = "10.10.10.1";
+              };
+            }
+            {
+              "Attic Observatory" = {
+                icon = "mdi-package-variant-closed";
+                href = "http://attic-cache.${domain}:8082";
+                description = "Nix binary cache contents & usage";
+                ping = hosts.emerald.addresses.ip;
               };
             }
           ];

@@ -95,6 +95,21 @@ let
     "synology"
     "technitium"
   ];
+
+  # WHY: checked directly, as neither is behind Caddy. Observatory reads a
+  # snapshot of Attic's database, so it stays up when the cache itself is down.
+  binaryCacheEndpoints =
+    lib.mapAttrsToList
+      (name: url: {
+        inherit name url;
+        group = "Nix Binary Cache";
+        interval = "60s";
+        conditions = [ "[STATUS] == 200" ];
+      })
+      {
+        attic-cache = "http://attic-cache.${domain}:5001/cache-local/nix-cache-info";
+        attic-observatory = "http://attic-cache.${domain}:8082";
+      };
 in
 {
   den.aspects.service-gatus.nixos = {
@@ -112,7 +127,12 @@ in
           description = "Automated health and reachability checks generated from repository inventory";
           default-sort-by = "group";
         };
-        endpoints = [ gatewayPingEndpoint ] ++ hostPingEndpoints ++ publicServiceEndpoints ++ internalAdminEndpoints;
+        endpoints =
+          [ gatewayPingEndpoint ]
+          ++ hostPingEndpoints
+          ++ publicServiceEndpoints
+          ++ internalAdminEndpoints
+          ++ binaryCacheEndpoints;
       };
     };
 
