@@ -9,6 +9,9 @@
       generators = host.clan.core.vars.generators;
       # nch-uqn: switches with a managementUrl form the Networking section.
       networking = lib.findFirst (s: s ? Networking) null host.services.homepage-dashboard.services;
+      infrastructure =
+        lib.findFirst (s: s ? "Status & Infrastructure") null
+          host.services.homepage-dashboard.services;
     in
     {
       checks.homeserver-candidate =
@@ -28,6 +31,11 @@
         # nch-f46h: homepage status dots need unprivileged ping inside the LXC,
         # within the container's mapped gid range.
         assert host.boot.kernel.sysctl."net.ipv4.ping_group_range" == "0 65535";
+        assert lib.any (
+          e:
+          (e."Attic Observatory".href or null)
+          == "http://attic-cache.${config.homelab.domain}:8082"
+        ) infrastructure."Status & Infrastructure";
         assert networking != null && builtins.length networking.Networking == 7;
         assert lib.any (e: e ? "YuanLey YS100-0008MS (8x 10G SFP+, managed)") networking.Networking;
         assert host.systemd.services ? hbbs;

@@ -12,8 +12,8 @@ Status: **Migrated** (`migrated = true` in `inventory/hosts.nix`; cut over and v
 | `service-semaphore` | Semaphore Ansible UI (`nix-semaphore`) | TCP 3000 | None |
 | `service-roundtable` | Roundtable discussion orchestrator | TCP 4000 | `roundtable-secrets` (shared with `vaglio`) |
 | `service-rustdesk-server` | RustDesk `hbbs` + `hbbr` | TCP 21115–21119, 5443; UDP 21116 | None |
-| `service-gatus` | Fleet Status dashboard (from `config.homelab.hosts`) | TCP 8085 | None |
-| `service-homepage` | Homelab landing dashboard | TCP 8082 | None |
+| `service-gatus` | Fleet Status dashboard (from `config.homelab.hosts`). Checks the Nix cache (`attic-cache`, 5001) apart from Attic Observatory (8082): Observatory reads a snapshot of Attic's database, so it can be up while the cache is down | TCP 8085 | None |
+| `service-homepage` | Homelab landing dashboard; links Attic Observatory on emerald | TCP 8082 | None |
 | `service-aruba-instant-on` | Aruba Instant On Prometheus exporter | TCP 9590 | `aruba-instant-on-credentials` |
 | `iperf3` | Network throughput test server | TCP/UDP 5201 | None |
 | `declarative-runtime` | OpenTofu declarative runtime providers | None | None |
