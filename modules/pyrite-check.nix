@@ -29,7 +29,7 @@
       beadsQ = lib.findFirst (p: (p.name or "") == "beads-q") null home.home.packages;
       brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
-      expected = [ "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" ];
+      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" ];
     in
     {
       checks.pyrite-darwin =
@@ -60,6 +60,10 @@
         assert darwin.system.defaults.dock.orientation == "left";
         assert darwin.system.defaults.finder.ShowPathbar;
         assert darwin.system.defaults.NSGlobalDomain.KeyRepeat == 2;
+        # WHY: OLED burn-in protection and avoiding macOS 26's leaky
+        # Flurry/NeptuneOneWallpaper extensions.
+        assert darwin.system.defaults.CustomUserPreferences."com.apple.screensaver".showClock == 0;
+        assert lib.hasInfix "configure-oled-safe-wallpaper" home.home.activation.oledSafeWallpaper.data;
         # WHY: macminim4's tools, each from a source with current Intel builds.
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
         # WHY: the shared Intel Mac home enables the HTPC apps (docs/htpc.md).

@@ -48,6 +48,9 @@ in
     ];
     casks = [
       "applite"
+      # WHY: manages HiDPI scaling and HDMI display-disconnect protection
+      # (prevents the BenQ blanking loop when the Sony OLED TV sleeps).
+      "betterdisplay"
       "bitwarden"
       "claude-code"
       "cmux"
@@ -71,6 +74,7 @@ in
       "rustdesk"
       "telegram"
       "visual-studio-code"
+      "vivaldi"
       "vlc"
       "wezterm"
       "zen"
