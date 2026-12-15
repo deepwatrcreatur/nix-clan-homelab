@@ -13,9 +13,6 @@
     homeManager =
       { pkgs, ... }:
       {
-        # TODO(nch-sny.11): agenix user secrets (github-token at .config/git/github-token)
-        # TODO(nch-sny.11): user-level netrc for cache authentication if needed
-
         programs.bash.enable = true;
         programs.fish.enable = true;
 
