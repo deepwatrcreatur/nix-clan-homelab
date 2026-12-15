@@ -1,5 +1,5 @@
 # Fleet alerting (nch-a9a.5): exporters on every migrated host, scraped by
-# both routers, alerts delivered by the routers' Alertmanager (ntfy, the
+# every router, alerts delivered by the routers' Alertmanager (ntfy, the
 # healthchecks watchdog). docs/decisions/0005-fleet-alerting.md
 {
   config,
@@ -267,8 +267,8 @@ let
         includeGlobs = [ "*.crt" ];
       };
 
-      # WHY: both routers scrape the fleet; clustered Alertmanagers send each
-      # notification once while they can reach each other.
+      # WHY: every router scrapes the fleet; with a VRRP peer the clustered
+      # Alertmanagers send each notification once while they reach each other.
       services.router-alerting.clusterPeers = map (peerIp: "${peerIp}:${clusterPort}") peerIps;
       services.prometheus.alertmanager.extraFlags = lib.mkIf (peerIps != [ ]) [
         "--cluster.listen-address=${own}:${clusterPort}"

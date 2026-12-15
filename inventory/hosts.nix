@@ -88,9 +88,10 @@
     description = "Bare-metal primary router (HP EliteDesk); replaced router on 2026-11-24";
     migrated = true;
     router = {
-      # WHY: VRRP member (docs/router-vrrp.md), alone until router joins
-      # (nch-sny.36.6); keepalived adds the gateway 10.10.10.1 next to
-      # lanAddress while MASTER.
+      # WHY: lone VRRP member (docs/router-vrrp.md) since router retired on
+      # 2026-12-09 (nch-m0m.1); keepalived adds the gateway 10.10.10.1 next
+      # to lanAddress while MASTER, and a future member pairs without a
+      # mode change.
       mode = "vrrp";
       # ConnectX-4 Lx (mlx5) since 2026-11-20, replacing the X520 that
       # dropped off PCIe twice (nch-sny.31). Port 0 has the LAN DAC, port 1
@@ -121,8 +122,11 @@
         dhcpIaid = 227970921; # 0x0d968f69
       };
       wanBandwidth = "2.5Gbit";
-      # WHY: preferred primary (docs/router-election.md); router gets 100.
+      # WHY: preferred primary (docs/router-election.md).
       vrrpPriority = 110;
+      # INVARIANT: every VRRP member lists the same labels; whichever member
+      # is MASTER runs inadyn for them.
+      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "roundtable" "status" ];
     };
     roles = [
       "router"
@@ -286,24 +290,15 @@
   router = {
     kind = "nixos";
     system = "x86_64-linux";
-    # WHY: the name and its aliases stay on the gateway address, so dns,
-    # dhcp and firewall follow whichever member is VRRP MASTER. The host's
-    # own LAN address is router.lanAddress.
-    addresses.ip = "10.10.10.1";
     addresses.sshHostname = "192.168.100.100";
     sshUser = "deepwatrcreatur";
-    aliases = [
-      "dns"
-      "dhcp"
-      "firewall"
-      "router-management"
-    ];
-    # GOTCHA: must equal unified's description while unified still lists
-    # router (inventory/check.nix). Bare metal, ASRock Z170 Gaming-ITX.
-    description = "Main router/firewall running NixOS";
-    migrated = true;
+    # WHY: retired 2026-12-09 (nch-m0m, ~/HANDOFF-hackintosh-amethyst.md):
+    # the standby VRRP member, powered off and fenced; its hardware becomes
+    # the macOS host amethyst. Kept for history; the gateway's DNS names
+    # (router, dns, dhcp, firewall) now come from homelab.dns.gateway.
+    archived = true;
+    description = "Retired VRRP router (ASRock Z170 Gaming-ITX); hardware becomes amethyst";
     router = {
-      # WHY: second VRRP member (docs/router-vrrp.md, nch-sny.36.6).
       mode = "vrrp";
       # Read on router 2026-11-25 (ip -br link, sysfs): the igc MACs are the
       # cards' own, not overrides.
@@ -323,8 +318,8 @@
       };
       lanAddress = "10.10.10.2/16";
       managementAddress = "192.168.100.100/24";
-      # INVARIANT: identical to elitedesk's; the modem's lease and /56 belong
-      # to this identity, and its MAC is router's own WAN NIC.
+      # WHY: the modem's lease and /56 belong to this identity (its MAC is
+      # this host's WAN NIC); elitedesk keeps presenting it.
       takeover = {
         wanMac = "02:76:c6:01:2a:b0";
         dhcpDuidRawData = "00:00:ab:11:05:d7:c4:8d:af:eb:0b:c9";
@@ -332,12 +327,7 @@
       };
       wanBandwidth = "2.5Gbit";
       vrrpPriority = 100;
-      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "roundtable" "status" ];
     };
-    roles = [
-      "router"
-      "backup"
-    ];
   };
 
   router-bootstrap = {

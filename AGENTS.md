@@ -62,7 +62,11 @@ command that returns the host to the system it ran before, and never runs
 it. It also refuses to deploy a host it cannot read beforehand.
 `--no-check` skips the check.
 
-For the VRRP router pair (`elitedesk` and `router`), run
+elitedesk is today the only VRRP member (`router` was retired on 2026-12-09,
+[`docs/router-vrrp.md`](docs/router-vrrp.md#retiring-router)); deploy it with
+plain `fleet-deploy elitedesk`, which briefly interrupts the gateway when
+keepalived's config changes. `--pair` refuses anything but two members. With
+two members, run
 `nix develop -c fleet-deploy --pair` (or `--pair --dry-run` to preview). It
 discovers live VRRP roles at runtime, deploys the current `BACKUP` first, gates
 on `routerctl ha --pair --json` readiness, performs a planned handover

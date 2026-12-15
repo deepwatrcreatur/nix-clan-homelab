@@ -107,9 +107,9 @@ in
         # The highest-priority member is Kea's HA primary and the only one
         # with Pangolin's state.
         preferred = vrrp && lib.all (peer: peer.vrrpPriority < router.vrrpPriority) (lib.attrValues vrrpPeers);
-        # WHY: Kea HA and zone HA need a peer; a lone member (the first step
-        # of the rollout, docs/router-vrrp.md#rollout) keeps its zones Primary
-        # and runs Kea alone.
+        # WHY: Kea HA, zone HA and conntrack sync need a peer; a lone member
+        # (elitedesk since router retired, docs/router-vrrp.md) keeps its
+        # zones Primary and runs Kea alone.
         paired = vrrp && vrrpPeers != { };
         peerLanIps = map (peer: ip peer.lanAddress) (lib.attrValues vrrpPeers);
         inherit (router.devices) wan lan management;
@@ -420,7 +420,7 @@ in
           // lib.optionalAttrs full {
             cloudflare = {
               zoneName = fleet.domain;
-              labels = fleet.hosts.router.router.ddnsServices;
+              labels = router.ddnsServices;
               apiTokenFile = varPath "cloudflare-api-token";
             };
           };
@@ -599,15 +599,15 @@ in
                 {
                   secondary = {
                     zones = replicatedZones;
-                    # The VRRP virtual IP; today router holds it statically.
+                    # The gateway, which a `primary` holds statically.
                     primaryAddresses = [ gateway ];
                   };
                   # WHY: the zones follow VRRP: the MASTER promotes its copy so
                   # DDNS keeps working after a takeover (nch-sny.30).
                   ha = {
                     enable = true;
-                    # TODO(nch-sny.30): router's own address once it moves off
-                    # the VIP; until VRRP, router answers only on the VIP.
+                    # WHY: a `primary` holds only the gateway on its LAN
+                    # (checks.router-primary), so that is where it answers.
                     peers = [ gateway ];
                   };
                 }
@@ -1033,6 +1033,8 @@ in
                 lib.elem "!/var/lib/router-ha/fenced" (lib.toList (cfg.systemd.services.keepalived.unitConfig.ConditionPathExists or [ ]))
                 && cfg.system.activationScripts ? router-fence-migrate;
               "VRRP password var declared" = cfg.clan.core.vars.generators ? router-vrrp-password;
+              "Cloudflare DDNS labels come from the member's inventory" =
+                cfg.services.router-ddns.cloudflare.labels == node.ddnsServices && node.ddnsServices != [ ];
               "buildbot alias permanently redirects to canonical ci with URI and LAN/Tailscale restriction" =
                 let
                   ciCfg = cfg.services.caddy.virtualHosts."ci.${fleet.domain}".extraConfig or "";

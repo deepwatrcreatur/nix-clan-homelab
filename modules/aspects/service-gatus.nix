@@ -9,7 +9,7 @@ let
     name: host:
     if lib.hasPrefix "pve-" name then
       "Hypervisors (Proxmox)"
-    else if name == "router" || name == "elitedesk" then
+    else if name == "elitedesk" then
       "Core Routing & Firewalls"
     else if lib.hasPrefix "sw-" name || lib.hasPrefix "ap-" name || lib.hasInfix "airport" name then
       "Network Equipment"
@@ -47,6 +47,16 @@ let
     interval = "30s";
     conditions = [ "[CONNECTED] == true" ];
   }) (lib.filterAttrs (_: host: !(host.archived or false) && getHostIp host != null) hosts);
+
+  # WHY: the gateway is no host's own address (the VRRP MASTER holds it), so
+  # no inventory entry pings it since router was archived (nch-m0m.1).
+  gatewayPingEndpoint = {
+    name = "gateway (${config.homelab.gateway})";
+    group = "Hosts: Core Routing & Firewalls";
+    url = "icmp://${config.homelab.gateway}";
+    interval = "30s";
+    conditions = [ "[CONNECTED] == true" ];
+  };
 
   # Public ingress services (excluding "status" to avoid recursive checks through Caddy).
   publicServiceEndpoints = map (svc: {
@@ -102,7 +112,7 @@ in
           description = "Automated health and reachability checks generated from repository inventory";
           default-sort-by = "group";
         };
-        endpoints = hostPingEndpoints ++ publicServiceEndpoints ++ internalAdminEndpoints;
+        endpoints = [ gatewayPingEndpoint ] ++ hostPingEndpoints ++ publicServiceEndpoints ++ internalAdminEndpoints;
       };
     };
 

@@ -12,9 +12,12 @@ the gateway 10.10.10.1, raises the WAN with the modem's MAC and DHCP
 identity, and runs the services that must exist once. The other member keeps
 its WAN down and stays ready to take over without a deploy.
 
-elitedesk has been a lone member since 2026-11-25 (rollout step 2).
-`checks.router-vrrp` evaluates it in three layouts (preferred with a peer,
-backup to a peer, alone) plus its real inventory entry.
+elitedesk is a lone member again since router was retired on 2026-12-09
+([Retiring router](#retiring-router)); it was alone from 2026-11-25 (rollout
+step 2) until router joined the same day. Rows below marked "only when
+paired" are off while it is alone. `checks.router-vrrp` evaluates it in three
+layouts (preferred with a peer, backup to a peer, alone) plus its real
+inventory entry, so the paired code stays checked for the next member.
 
 ## What a member gets
 
@@ -239,6 +242,44 @@ Each live step needs the operator at both consoles and an agreed window
      Both nodes now run their booted generation with no failed units. The
      IPv4 gap was longer than with `systemctl stop keepalived` (3.9 s) or
      the power cut (5.7 s).
+
+## Retiring router
+
+On 2026-12-09 the user retired `router` (the BACKUP, priority 100); its
+hardware becomes the macOS host amethyst (bead `nch-m0m`). It was powered off
+and fenced (`/var/lib/router-failover/demoted`, linked to
+`/var/lib/router-ha/fenced`) first. Its VRRP flapping between 2026-12-07 and
+2026-12-09 came from a LAN loop (Dell N1124T-ON to Cisco SG300), not from
+this design.
+
+`nch-m0m.1` archives the `router` inventory entry (`archived = true`,
+hardware details kept). Every peer-dependent setting comes from the active
+`vrrp` members, so elitedesk evaluates as a lone member with no other change:
+no unicast peers and no peer wait for keepalived, no WAN health check, no
+conntrackd sync, Kea without HA, D2 `single-active`, zones Primary with no
+zone HA, DNS update ACLs back to loopback, and no Alertmanager cluster.
+Gatus, Prometheus scrapes, `fleet-status`, `fleet-deploy` and the borg
+checks no longer list router; `machines/router/` and
+`modules/hosts/router.nix` are removed (see git history).
+
+The names `router`, `dns`, `dhcp`, `firewall` and every service alias stay
+on the gateway: they now come from `homelab.dns.gateway` in
+`modules/dns-zones.nix` rather than from the router host entry, and carry no
+SSHFP record. `router-management` is gone. Gatus pings the gateway as its own
+endpoint. Cloudflare DDNS labels moved to elitedesk's `ddnsServices`.
+
+Deploy elitedesk with the user present: `nix develop -c fleet-deploy --diff
+elitedesk`, then `nix develop -c fleet-deploy elitedesk`. Expect a short
+gateway gap while keepalived restarts with its new config, and Kea
+restarting without HA. Afterwards check that DHCP leases are granted, that a
+DDNS-registered name still resolves on the gateway (the zones become plain
+Primary), and that `routerctl ha` shows elitedesk MASTER.
+
+Left for the operator: pause or delete router's healthchecks.io check; the
+borg repository `/var/lib/borgbackup/router` on emerald is no longer
+configured but still on disk; shared clan vars still list router as a
+recipient until they are re-encrypted (router's age key goes with its disk
+wipe, nch-m0m.2).
 
 ## Abort
 
