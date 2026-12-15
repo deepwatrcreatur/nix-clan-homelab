@@ -21,7 +21,12 @@ in
   imports = [ ./project-layout.nix ];
 
   home = {
-    file.".terminfo".source = ./terminfo;
+    # WHY: recursive lets other modules (such as programs.rex) link entries
+    # under ~/.terminfo without colliding with a directory symlink into /nix/store.
+    file.".terminfo" = {
+      source = ./terminfo;
+      recursive = true;
+    };
     sessionVariables = {
       EDITOR = "hx";
       VISUAL = "hx";

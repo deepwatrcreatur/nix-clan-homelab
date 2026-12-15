@@ -20,6 +20,7 @@
       workstation-user-secrets
       orca-ide
       oxidezap
+      rex
       t3code
       iperf3
       attic-server
