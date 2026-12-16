@@ -32,6 +32,9 @@ in
   ];
   services.tailscale.enable = true;
   networking.hostName = name;
+  # WHY: macOS apps (including Rex and Time Machine) read ComputerName rather
+  # than HostName/LocalHostName, otherwise defaulting to "<User>'s iMac".
+  networking.computerName = name;
   system.primaryUser = sshUser;
   system.stateVersion = 7;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];

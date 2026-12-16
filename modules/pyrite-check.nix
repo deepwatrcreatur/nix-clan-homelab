@@ -44,6 +44,7 @@
         assert darwin.homebrew.enable && darwin.nix-homebrew.enable;
         # WHY: modules/darwin-hosts.nix names each configuration after its host.
         assert darwin.networking.hostName == "pyrite";
+        assert darwin.networking.computerName == "pyrite";
         # WHY: emerald's cache adds to cache.nixos.org rather than replacing it,
         # and the push config names a token file instead of carrying a token.
         assert lib.elem "https://cache.nixos.org/" darwin.nix.settings.substituters;
