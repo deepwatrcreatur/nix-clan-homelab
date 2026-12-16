@@ -1,9 +1,107 @@
 # WHY: the operator's macOS preferences, ported from unified's macminim4
 # (modules/nix-darwin/default.nix, system-limits.nix, pam.nix and common/).
 # macminim4-only parts (external /nix volume, Determinate Nix) stay out.
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   user = config.system.primaryUser;
+  # WHY: macOS 26's NeptuneOneWallpaper.appex and Flurry.appex leak tens of GB
+  # of memory into WallpaperAgent/swap on Intel + AMD Radeon with dual scaled
+  # displays; pointing Index.plist at the bundled static TahoeDark.heic keeps
+  # the Tahoe desktop look without running NeptuneOneWallpaper, and pure black
+  # turns OLED pixels off while keeping HDMI HPD alive (no display-sleep loop).
+  configureWallpaperScript = pkgs.writeScript "configure-oled-safe-wallpaper" ''
+    #!${pkgs.python3}/bin/python3
+    import datetime
+    import os
+    import plistlib
+    import subprocess
+    import urllib.parse
+
+    desktop_path = "/System/Library/ExtensionKit/Extensions/NeptuneOneWallpaper.appex/Contents/Resources/TahoeDark.heic"
+    idle_path = "/System/Library/Desktop Pictures/Solid Colors/Black.png"
+    index_path = os.path.expanduser(
+        "~/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
+    )
+
+    if not os.path.exists(desktop_path):
+        desktop_path = idle_path
+    if not os.path.exists(idle_path):
+        raise SystemExit(0)
+
+    def image_choice(path):
+        url = "file://" + urllib.parse.quote(path)
+        cfg = plistlib.dumps(
+            {"type": "imageFile", "url": {"relative": url}},
+            fmt=plistlib.FMT_BINARY,
+        )
+        return {
+            "Configuration": cfg,
+            "Files": [],
+            "Provider": "com.apple.wallpaper.choice.image",
+        }
+
+    def choice_matches(section, slot, want):
+        choices = section.get(slot, {}).get("Content", {}).get("Choices", [])
+        if len(choices) != 1:
+            return False
+        cur = choices[0]
+        if cur.get("Provider") != want["Provider"]:
+            return False
+        try:
+            return plistlib.loads(cur.get("Configuration", b"")) == plistlib.loads(want["Configuration"])
+        except Exception:
+            return False
+
+    want_desktop = image_choice(desktop_path)
+    want_idle = image_choice(idle_path)
+
+    os.makedirs(os.path.dirname(index_path), exist_ok=True)
+    if os.path.exists(index_path):
+        with open(index_path, "rb") as f:
+            data = plistlib.load(f)
+    else:
+        data = {}
+
+    eov = plistlib.dumps({"values": {}}, fmt=plistlib.FMT_BINARY)
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    changed = False
+
+    def make_entry(choice):
+        return {
+            "Content": {
+                "Choices": [choice],
+                "EncodedOptionValues": eov,
+                "Shuffle": "$null",
+            },
+            "LastSet": now,
+            "LastUse": now,
+        }
+
+    for key in ("AllSpacesAndDisplays", "SystemDefault"):
+        sec = data.get(key)
+        if not isinstance(sec, dict) or sec.get("Type") != "individual" \
+                or not choice_matches(sec, "Desktop", want_desktop) \
+                or not choice_matches(sec, "Idle", want_idle):
+            data[key] = {
+                "Desktop": make_entry(want_desktop),
+                "Idle": make_entry(want_idle),
+                "Type": "individual",
+            }
+            changed = True
+
+    if data.get("Displays") != {} or data.get("Spaces") != {}:
+        data["Displays"] = {}
+        data["Spaces"] = {}
+        changed = True
+
+    if changed:
+        tmp_path = index_path + ".tmp"
+        with open(tmp_path, "wb") as f:
+            plistlib.dump(data, f, fmt=plistlib.FMT_BINARY)
+        os.replace(tmp_path, index_path)
+        for proc in ("Flurry", "NeptuneOneWallpaper", "WallpaperAgent"):
+            subprocess.run(["/usr/bin/killall", proc], stderr=subprocess.DEVNULL)
+  '';
 in
 {
   security.pam.services.sudo_local.enable = true;
@@ -116,7 +214,8 @@ in
     CustomUserPreferences = {
       "com.apple.screensaver" = {
         askForPassword = 0;
-        showClock = 1;
+        # WHY: a static white clock on the screen saver risks OLED burn-in.
+        showClock = 0;
         idleTime = 1200;
       };
 
@@ -301,6 +400,14 @@ in
       xdg.configFile."hammerspoon/init.lua".text = lib.mkDefault "";
       home.activation.showLibrary = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         /usr/bin/chflags nohidden ~/Library
+      '';
+      # GOTCHA: macOS reads screen saver preferences from ByHost (-currentHost),
+      # not only ~/Library/Preferences/com.apple.screensaver.plist.
+      home.activation.oledSafeWallpaper = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        /usr/bin/defaults -currentHost write com.apple.screensaver askForPassword -int 0
+        /usr/bin/defaults -currentHost write com.apple.screensaver showClock -int 0
+        /usr/bin/defaults -currentHost write com.apple.screensaver idleTime -int 1200
+        ${configureWallpaperScript}
       '';
     })
   ];

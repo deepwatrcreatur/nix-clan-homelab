@@ -24,6 +24,7 @@
       workstation-keyboards
       orca-ide
       oxidezap
+      rex
       t3code
     ];
 

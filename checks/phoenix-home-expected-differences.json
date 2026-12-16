@@ -2,7 +2,13 @@
   "files": {
     "missing": [],
     "extra": [
-      ".config/git/github-token"
+      ".config/git/github-token",
+      ".config/systemd/user/default.target.wants/rex.service",
+      ".config/systemd/user/rex.service",
+      ".terminfo/72/rex",
+      ".terminfo/78/xterm-rex",
+      ".terminfo/r/rex",
+      ".terminfo/x/xterm-rex"
     ]
   },
   "packages": {
@@ -15,6 +21,7 @@
       "git-ssh-doctor",
       "htpc-switch",
       "plex-htpc",
+      "rex",
       "vivaldi",
       "youtube-tv",
       "youtube-tv.desktop"
@@ -27,6 +34,7 @@
     "extra": [
       "htpc-switch",
       "plex-htpc",
+      "rex",
       "youtube-tv"
     ]
   }

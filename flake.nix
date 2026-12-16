@@ -250,6 +250,14 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
+    # WHY: Superlogical's official prebuilt Rex flake (nixosModules.default and
+    # homeManagerModules.default); the channel URL redirects to an immutable
+    # release tarball recorded in flake.lock.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     zellij-vivid-rounded = {
       url = "github:deepwatrcreatur/nix-zellij-vivid-rounded";
       inputs.nixpkgs.follows = "nixpkgs";
