@@ -312,6 +312,16 @@ in
     '';
   };
 
+  options.homelab.pangolin.enable = mkOption {
+    type = types.bool;
+    default = false;
+    description = ''
+      Run the Pangolin tunnel server on the preferred router, with its Caddy
+      route, DNS name and Gatus check. Off since 2026-12-15, as nothing used
+      it; its state stays on the router (docs/router-vrrp.md#pangolin).
+    '';
+  };
+
   options.homelab.networks = mkOption {
     type = types.attrsOf (types.submodule {
       options = {

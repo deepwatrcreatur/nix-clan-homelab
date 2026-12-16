@@ -107,6 +107,7 @@ in
         # The highest-priority member is Kea's HA primary and the only one
         # with Pangolin's state.
         preferred = vrrp && lib.all (peer: peer.vrrpPriority < router.vrrpPriority) (lib.attrValues vrrpPeers);
+        runsPangolin = fleet.pangolin.enable && full && (!vrrp || preferred);
         # WHY: Kea HA, zone HA and conntrack sync need a peer; a lone member
         # (elitedesk since router retired, docs/router-vrrp.md) keeps its
         # zones Primary and runs Kea alone.
@@ -348,7 +349,7 @@ in
               "avahi-daemon.socket"
               "avahi-daemon.service"
             ]
-            ++ lib.optionals preferred [
+            ++ lib.optionals runsPangolin [
               "pangolin.service"
               "gerbil.service"
             ];
@@ -550,8 +551,8 @@ in
           # Promotion (the `primary` specialisation) sets `promoted`.
           router-standby.enable = !primary;
           router-pangolin = {
-            enable = full && (!vrrp || preferred);
-            openFirewall = full && (!vrrp || preferred);
+            enable = runsPangolin;
+            openFirewall = runsPangolin;
           };
           traefik.enable = lib.mkForce false;
           router-network-security = {
@@ -1026,9 +1027,11 @@ in
                   if paired then lib.elem (builtins.head (lib.splitString "/" node.lanAddress)) acl && lib.length acl > 3 else acl == [ "127.0.0.1" ]
                 ) cfg.services.router-technitium.rfc2136.zones;
               "zones follow VRRP iff paired" = zones.enable == paired && (!paired || zones.peers != [ ]);
-              "Pangolin only on the preferred member, while MASTER" =
-                if preferred then owned "pangolin.service" && owned "gerbil.service" && cfg.systemd.services.pangolin.wantedBy == [ ]
+              "Pangolin only if enabled, on the preferred member, while MASTER" =
+                if fleet.pangolin.enable && preferred then owned "pangolin.service" && owned "gerbil.service" && cfg.systemd.services.pangolin.wantedBy == [ ]
                 else !cfg.services.router-pangolin.enable && !(cfg.systemd.services ? pangolin) && !(cfg.systemd.services ? gerbil);
+              "Caddy serves Pangolin only if enabled" =
+                (cfg.services.caddy.virtualHosts ? "pangolin.${fleet.domain}") == fleet.pangolin.enable;
               "keepalived fenced by the upstream marker, the old one linked to it" =
                 lib.elem "!/var/lib/router-ha/fenced" (lib.toList (cfg.systemd.services.keepalived.unitConfig.ConditionPathExists or [ ]))
                 && cfg.system.activationScripts ? router-fence-migrate;

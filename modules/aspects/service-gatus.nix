@@ -65,17 +65,17 @@ let
     url = "https://${svc}.${domain}";
     interval = "60s";
     conditions = [ "[STATUS] < 500" ];
-  }) [
+  }) ([
     "authentik"
     "grafana"
     "home-assistant"
     "homelab"
     "nightscout"
-    "pangolin"
     "paperless"
     "roundtable"
     "scrypted"
-  ];
+  ]
+  ++ lib.optional config.homelab.pangolin.enable "pangolin");
 
   internalAdminEndpoints = map (svc: {
     name = svc;

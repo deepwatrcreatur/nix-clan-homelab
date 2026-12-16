@@ -66,7 +66,6 @@ let
     "${fqdn "dashboard"}".extraConfig = restricted "reverse_proxy 127.0.0.1:8888";
     "${fqdn "status"}".extraConfig = authenticated "${hosts.homeserver.addresses.ip}:8085";
     "${fqdn "homelab"}".extraConfig = authenticated "${hosts.homeserver.addresses.ip}:8082";
-    "${fqdn "pangolin"}".extraConfig = "reverse_proxy 127.0.0.1:3002";
     "${fqdn "home-assistant"}".extraConfig = "reverse_proxy ${hosts.homeassistant.addresses.ip}:8123";
     "${fqdn "authentik"}".extraConfig = "reverse_proxy ${hosts.authentik-host.addresses.ip}:9000";
     "${fqdn "paperless"}".extraConfig = "reverse_proxy ${hosts.podman.addresses.ip}:18000";
@@ -115,6 +114,9 @@ let
     '';
     # WHY: Redirect buildbot.* to canonical ci.* so Buildbot's buildbotURL and OIDC redirect_uri always match.
     "${fqdn "buildbot"}".extraConfig = restricted "redir https://${fqdn "ci"}{uri} permanent";
+  }
+  // lib.optionalAttrs fleet.pangolin.enable {
+    "${fqdn "pangolin"}".extraConfig = "reverse_proxy 127.0.0.1:3002";
   };
 
   # WHY: ACME DNS-01 needs Technitium (local resolver) and the Cloudflare API
