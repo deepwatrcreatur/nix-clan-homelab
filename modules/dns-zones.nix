@@ -53,7 +53,9 @@ let
       # key behind the gateway changes with the MASTER.
       ${gatewayName} = {
         ipAddress = gateway;
-        aliases = fleet.dns.gateway.aliases ++ fleet.dns.serviceAliases;
+        aliases = fleet.dns.gateway.aliases
+          ++ fleet.dns.serviceAliases
+          ++ lib.optional fleet.pangolin.enable "pangolin";
         ssh = false;
       };
     }
@@ -99,7 +101,6 @@ in
         "scrypted"
         "nightscout"
         "roundtable"
-        "pangolin"
         "netalertx"
         "graylog"
         "status"

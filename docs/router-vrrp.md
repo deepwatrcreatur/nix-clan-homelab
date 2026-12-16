@@ -47,12 +47,21 @@ inventory entry, so the paired code stays checked for the next member.
 | miniupnpd | MASTER | `router-upnp.ha.singleActiveOwner` |
 | IPv6 router advertisements | MASTER is the default router | `routerAdvertisements.mode = "vrrp-owner"` |
 | Avahi reflector | MASTER | `singleActiveUnits`; two reflectors would reflect each other |
-| Pangolin and gerbil | preferred member, while MASTER | `singleActiveUnits`; the database and WireGuard key live there |
+| Pangolin and gerbil (off, see [below](#pangolin)) | preferred member, while MASTER | `singleActiveUnits`; the database and WireGuard key live there |
 | Caddy, iventoy, Tailscale, Suricata, monitoring, SNMP, NTP | both | Caddy and iventoy answer on the VIP; Tailscale runs one subnet router per member |
 
 When the preferred member is not MASTER, Pangolin's public tunnels and PXE
 images are unavailable. That is accepted: neither matters during a short
 failover.
+
+### Pangolin
+
+Off since 2026-12-15 (`homelab.pangolin.enable`): it had no resources or
+clients. Its database and gerbil's WireGuard key stay in
+`/var/lib/pangolin/config` on elitedesk. Before turning it on again, fix its
+web interface: nix-router-optimized's `router-pangolin` writes
+`.next/.nix_skip_setup`, so an upgrade keeps the old build's `.next` files
+and port 3002 never opens.
 
 ## Rollout
 
