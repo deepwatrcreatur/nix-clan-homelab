@@ -194,7 +194,11 @@ in
         # promotes the replicated zones, backup hands them back.
         routerRole.full = full;
 
-        systemd.services.technitium-zone-ha-owner.wantedBy = lib.mkIf promoted [ "multi-user.target" ];
+        # GOTCHA: the condition wraps the whole unit. On `wantedBy` alone it
+        # leaves an empty unit file where zone HA is off (a lone member).
+        systemd.services.technitium-zone-ha-owner = lib.mkIf promoted {
+          wantedBy = [ "multi-user.target" ];
+        };
 
         # GOTCHA: replies to LAN clients reaching the management IP can leave
         # through the LAN NIC. Strict reverse-path filtering drops that traffic.
@@ -1081,7 +1085,22 @@ in
         // lib.mapAttrs' (name: _: lib.nameValuePair name config.flake.nixosConfigurations.${name}.config) vrrpHosts;
       in
       assert lib.all (label: okVrrp label variants.${label}) (lib.attrNames variants);
-      pkgs.runCommand "router-vrrp" { } "touch $out";
+      # WHY: options set on a unit nobody defines leave a service file with no
+      # command; systemd calls it a "bad unit file setting", which failed and
+      # rolled back elitedesk's lone-member deploy on 2026-12-15.
+      pkgs.runCommand "router-vrrp" { } ''
+        bad=0
+        ${lib.concatMapStrings (label: ''
+          for unit in ${variants.${label}.environment.etc."systemd/system".source}/*.service; do
+            if [ -f "$unit" ] && ! grep -qE '^(Exec(Start|Stop)|SuccessAction)=' "$unit"; then
+              echo ${lib.escapeShellArg label}": ''${unit##*/} has no command" >&2
+              bad=1
+            fi
+          done
+        '') (lib.attrNames variants)}
+        [ "$bad" = 0 ]
+        touch $out
+      '';
 
     # SECURITY: the fence migration, run against a scratch root: an old-style
     # marker stays fenced for old and new generations, an unfenced router
