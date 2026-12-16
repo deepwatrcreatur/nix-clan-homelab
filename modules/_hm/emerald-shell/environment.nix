@@ -27,6 +27,14 @@ in
       source = ./terminfo;
       recursive = true;
     };
+    # WHY: migrating ~/.terminfo from an older directory symlink to recursive
+    # fails in linkGeneration because following the old symlink lands in the
+    # read-only Nix store.
+    activation.migrateTerminfoSymlink = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+      if [ -L "$HOME/.terminfo" ]; then
+        run rm -- "$HOME/.terminfo"
+      fi
+    '';
     sessionVariables = {
       EDITOR = "hx";
       VISUAL = "hx";
