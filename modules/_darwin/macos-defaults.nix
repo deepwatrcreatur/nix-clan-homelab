@@ -6,9 +6,12 @@ let
   user = config.system.primaryUser;
   # WHY: macOS 26's NeptuneOneWallpaper.appex and Flurry.appex leak tens of GB
   # of memory into WallpaperAgent/swap on Intel + AMD Radeon with dual scaled
-  # displays; pointing Index.plist at the bundled static TahoeDark.heic keeps
-  # the Tahoe desktop look without running NeptuneOneWallpaper, and pure black
-  # turns OLED pixels off while keeping HDMI HPD alive (no display-sleep loop).
+  # displays. Pointing Desktop at the bundled static TahoeDark.heic keeps the
+  # Tahoe look without NeptuneOneWallpaper, while Idle must use a real
+  # screen-saver module (macOS 26 ignores choice.image in Idle): Computer
+  # Name.appex links only AppKit (no OpenGL/Metal) and draws pure #000000 black
+  # when MESSAGE is set to a space, turning OLED pixels off while keeping HDMI
+  # HPD alive.
   configureWallpaperScript = pkgs.writeScript "configure-oled-safe-wallpaper" ''
     #!${pkgs.python3}/bin/python3
     import datetime
@@ -18,14 +21,15 @@ let
     import urllib.parse
 
     desktop_path = "/System/Library/ExtensionKit/Extensions/NeptuneOneWallpaper.appex/Contents/Resources/TahoeDark.heic"
-    idle_path = "/System/Library/Desktop Pictures/Solid Colors/Black.png"
+    saver_path = "/System/Library/ExtensionKit/Extensions/Computer Name.appex"
+    fallback_desktop = "/System/Library/Desktop Pictures/Solid Colors/Black.png"
     index_path = os.path.expanduser(
         "~/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
     )
 
     if not os.path.exists(desktop_path):
-        desktop_path = idle_path
-    if not os.path.exists(idle_path):
+        desktop_path = fallback_desktop
+    if not os.path.exists(desktop_path) or not os.path.exists(saver_path):
         raise SystemExit(0)
 
     def image_choice(path):
@@ -40,6 +44,18 @@ let
             "Provider": "com.apple.wallpaper.choice.image",
         }
 
+    def saver_choice(path):
+        url = "file://" + urllib.parse.quote(path)
+        cfg = plistlib.dumps(
+            {"module": {"relative": url}},
+            fmt=plistlib.FMT_BINARY,
+        )
+        return {
+            "Configuration": cfg,
+            "Files": [],
+            "Provider": "com.apple.wallpaper.choice.screen-saver",
+        }
+
     def choice_matches(section, slot, want):
         choices = section.get(slot, {}).get("Content", {}).get("Choices", [])
         if len(choices) != 1:
@@ -52,8 +68,49 @@ let
         except Exception:
             return False
 
+    # Set blank MESSAGE (" ") in both user ByHost prefs and the sandboxed
+    # Computer Name.appex container so the screen saver renders pure black.
+    for domain in ("com.apple.ScreenSaver.Basic", "com.apple.ScreenSaver.Computer-Name"):
+        subprocess.run(
+            ["/usr/bin/defaults", "-currentHost", "write", domain, "MESSAGE", "-string", " "],
+            check=False,
+        )
+    uuid_out = subprocess.run(
+        ["/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    host_uuid = None
+    for line in uuid_out.splitlines():
+        if "IOPlatformUUID" in line and '"' in line:
+            parts = line.split('"')
+            if len(parts) >= 4:
+                host_uuid = parts[3]
+                break
+    if host_uuid:
+        container_byhost = os.path.expanduser(
+            "~/Library/Containers/com.apple.ScreenSaver.Computer-Name/Data/Library/Preferences/ByHost"
+        )
+        os.makedirs(container_byhost, exist_ok=True)
+        for domain in ("com.apple.ScreenSaver.Basic", "com.apple.ScreenSaver.Computer-Name"):
+            plist_path = os.path.join(container_byhost, f"{domain}.{host_uuid}.plist")
+            cur_data = {}
+            if os.path.exists(plist_path):
+                try:
+                    with open(plist_path, "rb") as f:
+                        cur_data = plistlib.load(f)
+                except Exception:
+                    cur_data = {}
+            if cur_data.get("MESSAGE") != " ":
+                cur_data["MESSAGE"] = " "
+                tmp = plist_path + ".tmp"
+                with open(tmp, "wb") as f:
+                    plistlib.dump(cur_data, f, fmt=plistlib.FMT_BINARY)
+                os.replace(tmp, plist_path)
+
     want_desktop = image_choice(desktop_path)
-    want_idle = image_choice(idle_path)
+    want_idle = saver_choice(saver_path)
 
     os.makedirs(os.path.dirname(index_path), exist_ok=True)
     if os.path.exists(index_path):
