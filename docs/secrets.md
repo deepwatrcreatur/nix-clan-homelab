@@ -64,6 +64,9 @@ All workstation API keys are provisioned as user-owned files under
 `WORKSTATION_CREDENTIALS_DIRECTORY` and seeded into the fnox store; the
 `claude-fnox` and `gemini-fnox` wrappers read `ANTHROPIC_API_KEY` and
 `GEMINI_API_KEY` from fnox rather than reading credential files directly.
+`claude-fnox` runs the self-updating npm copy in `~/.npm-global/bin/claude`
+when it exists, the same one plain `claude` finds on `PATH`, and otherwise
+the `llm-agents` build.
 The generated fnox defaults use a separate file so an existing writable
 config stays in place.
 

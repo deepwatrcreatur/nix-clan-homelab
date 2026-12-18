@@ -15,6 +15,18 @@ let
   };
   fnoxPackage = config.programs.fnox.package;
   credentialsDirectory = config.home.sessionVariables.WORKSTATION_CREDENTIALS_DIRECTORY or null;
+  # WHY: Claude Code updates itself through npm into ~/.npm-global (the prefix
+  # user-workstation-developer.nix sets), and that copy is the plain `claude`
+  # on PATH. claude-fnox runs the same copy so both commands share a version;
+  # the llm-agents build stays as the fallback on a fresh home or after an
+  # npm uninstall.
+  npmClaude = "${config.home.homeDirectory}/.npm-global/bin/claude";
+  claudeLauncher = pkgs.writeShellScriptBin "claude" ''
+    if [ -x ${lib.escapeShellArg npmClaude} ]; then
+      exec ${lib.escapeShellArg npmClaude} "$@"
+    fi
+    exec ${lib.getExe' agentPackages.claude-code "claude"} "$@"
+  '';
   seedFiles = import ./fnox-seed-files.nix;
   seedSecretSources = lib.optionalAttrs (credentialsDirectory != null) (
     lib.mapAttrs (_: file: [ "${credentialsDirectory}/${file}" ]) seedFiles
@@ -38,7 +50,7 @@ in
     wrappedCommands = {
       gemini-fnox = wrappedCommands.gemini-fnox;
       claude-fnox = {
-        command = agentPackages.claude-code;
+        command = claudeLauncher;
         binaryName = "claude";
         secrets = [
           {
