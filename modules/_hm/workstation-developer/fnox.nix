@@ -23,6 +23,10 @@ let
   npmClaude = "${config.home.homeDirectory}/.npm-global/bin/claude";
   claudeLauncher = pkgs.writeShellScriptBin "claude" ''
     if [ -x ${lib.escapeShellArg npmClaude} ]; then
+    ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+      # WHY: Claude's Linux sandbox needs these; the llm-agents wrapper adds them.
+      export PATH=${lib.makeBinPath [ pkgs.bubblewrap pkgs.socat ]}:"$PATH"
+    ''}
       exec ${lib.escapeShellArg npmClaude} "$@"
     fi
     exec ${lib.getExe' agentPackages.claude-code "claude"} "$@"

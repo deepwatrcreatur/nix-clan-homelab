@@ -98,6 +98,7 @@ in
           script=${launcher}/bin/claude
           shellcheck "$script"
           grep -qF '${home.home.homeDirectory}/.npm-global/bin/claude' "$script"
+          grep -qE '^ *export PATH=/nix/store/[^ ]+-bubblewrap-[^ ]+/bin:/nix/store/[^ ]+-socat-[^ ]+/bin:"\$PATH"$' "$script"
           grep -qE '^exec /nix/store/[^ ]+-claude-code-[^ ]+/bin/claude "\$@"$' "$script"
           touch $out
         '';
