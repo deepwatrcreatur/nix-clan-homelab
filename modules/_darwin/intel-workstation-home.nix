@@ -71,13 +71,16 @@ in
     gitCredentialHelper.enable = true;
     # WHY: fnox's defaults wrap nixpkgs 26.05 builds, months behind; build
     # the same defaults around the current tools instead.
-    wrappedCommands = fnoxLib.defaultWrappedCommandSpecs {
+    # GOTCHA: fnox's own gh-fnox installs no `gh`, so non-interactive shells
+    # (ssh, Heeler) had none; the repo's gh-fnox below also links bin/gh, as on
+    # the Linux workstations. Both ship bin/gh-fnox, so drop fnox's copy.
+    wrappedCommands = builtins.removeAttrs (fnoxLib.defaultWrappedCommandSpecs {
       pkgs = pkgs // {
         claude-code = brewBin "claude";
         gemini-cli = agents.gemini-cli;
         opencode = intelBinaries.opencode;
       };
-    };
+    }) [ "gh-fnox" ];
   };
 
   programs.herdr = {
@@ -140,8 +143,11 @@ in
   '';
 
   home.packages =
+    # 0. gh-fnox, which also provides `gh` (see programs.fnox above).
+    [ (pkgs.callPackage ../_packages/gh-fnox.nix { fnox = config.programs.fnox.package; }) ]
     # 1. llm-agents, built from source for this system.
-    # (rtk comes from rtk-hooks; gh-fnox and bw-fnox from programs.fnox.)
+    # (rtk comes from rtk-hooks; bw-fnox from programs.fnox.)
+    ++
     (with agents; [
       gemini-cli
       crush
