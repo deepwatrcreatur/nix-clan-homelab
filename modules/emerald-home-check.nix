@@ -88,6 +88,20 @@ in
           && lib.elem "git-ssh-doctor" actual.packages
         then pkgs.runCommand "emerald-github-ssh" { } "touch $out"
         else throw "Emerald GitHub SSH and Git signing must use the configured workstation key";
+      # WHY: claude-fnox must run the self-updating npm Claude when present,
+      # so it matches plain `claude`, and fall back to the Nix build.
+      checks.emerald-claude-fnox-launcher =
+        let
+          launcher = home.programs.fnox.wrappedCommands.claude-fnox.command;
+        in
+        pkgs.runCommand "emerald-claude-fnox-launcher" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+          script=${launcher}/bin/claude
+          shellcheck "$script"
+          grep -qF '${home.home.homeDirectory}/.npm-global/bin/claude' "$script"
+          grep -qE '^ *export PATH=/nix/store/[^ ]+-bubblewrap-[^ ]+/bin:/nix/store/[^ ]+-socat-[^ ]+/bin:"\$PATH"$' "$script"
+          grep -qE '^exec /nix/store/[^ ]+-claude-code-[^ ]+/bin/claude "\$@"$' "$script"
+          touch $out
+        '';
       checks.emerald-herdr-mobile =
         if lib.elem "herdr-core" actual.packages
           && lib.elem "default.target" core.Install.WantedBy
