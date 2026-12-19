@@ -24,6 +24,7 @@ How to read the result:
   add up to the totals. Growth in niri alone points at niri; growth in a
   client and niri together points at that client, or at niri not releasing
   its buffers.
+- An old `last-seen` means the process exited; its `now` is its last sample.
 - If `gpu-totals.csv` grows and no process does, the holder is either a
   process whose `fdinfo` this user cannot read or the kernel driver.
 - The leak was about 7 GB an hour on 2026-12-08. Growth of a few hundred MiB

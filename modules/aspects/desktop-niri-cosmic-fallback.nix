@@ -105,7 +105,7 @@
           }
           END {
             for (pid in vram) {
-              if (vram[pid] + gtt[pid] + cpu[pid] == 0) continue
+              # WHY: keep zero samples, so freed memory does not read as growth.
               comm = ""
               getline comm < ("/proc/" pid "/comm")
               gsub(/[,"]/, "_", comm)
