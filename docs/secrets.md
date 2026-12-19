@@ -107,3 +107,31 @@ authentication without any token-file fallback was verified on `emerald`
   plain HTTP, and Nix would send it in clear.
 - emerald has no clan host certificate yet, so builder trust pins its host
   key (`keys/emerald-host-ed25519.pub`).
+
+### SNMP poll community (switches and Synology)
+
+- `router-snmp-poll-community` (`vars/shared/router-snmp-poll-community/value`,
+  `mode = "0400"`, declared on primary/VRRP routers) holds the read-only SNMP
+  v2c community that `elitedesk`'s `prometheus-snmp-exporter` sends to the
+  five managed switches (`snmp-switches`) and Synology DSM (`snmp-synology`).
+  It is separate from `router-snmp-community`, which secures the routers' own
+  `snmpd` daemon.
+- At service start, `prometheus-snmp-exporter` receives the file through
+  systemd `LoadCredential` and renders `/run/prometheus-snmp-exporter/auth.yml`
+  (`auths.homelab_v2`) via stdin so the community never enters `/nix/store` or
+  process `argv`.
+- **Provisioning and rotation:** updating the Clan var alone does **not**
+  reconfigure the switches or DSM; changing the var first breaks all six
+  scrapes. Rotate in this order:
+  1. Add the new read-only SNMP v2c community on each polled switch
+     (`sw-main`, `sw-cisco-sg300-52p`, `sw-hp-2910al-48g-poe`,
+     `sw-yuanley-ys100-0008ms`, `sw-linksys-srw224p`) and save startup config;
+     update Synology DSM (Control Panel > Terminal & SNMP > SNMP). Keep the
+     previous community enabled temporarily on devices that allow multiple
+     entries.
+  2. Set the Clan var via stdin (never pass the secret on the command line):
+     `nix develop -c clan-admin vars set elitedesk router-snmp-poll-community/value`
+  3. Deploy the primary router (`nix develop -c fleet-deploy elitedesk`) and
+     confirm `up{job=~"snmp-(switches|synology)"} == 1` for all six targets.
+  4. Remove the old community from any switch that still had both enabled and
+     save startup config again.

@@ -22,6 +22,7 @@
         assert lib.assertMsg (synology != null) "elitedesk: snmp-synology scrape job missing";
         assert lib.elem hosts.synology-dsm.addresses.ip (lib.concatMap (s: s.targets) synology.static_configs);
         assert synology.params.module == [ "if_mib,synology" ];
+        assert lib.assertMsg (synology.params.auth == [ "homelab_v2" ]) "elitedesk: snmp-synology must use homelab_v2 auth";
         assert lib.all (alert: lib.hasInfix ''"alert":"${alert}"'' rules) [
           "SynologyUnreachable"
           "SynologyVolumeAlmostFull"
