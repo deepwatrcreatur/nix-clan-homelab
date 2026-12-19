@@ -56,6 +56,12 @@ in
           mode = "0440";
         };
         router-tailscale-auth-key = single "Tailscale auth key for the router node" { mode = "0400"; };
+        # WHY: separate from router-snmp-community (which secures the routers'
+        # own snmpd); this is the read-only v2c community polled on LAN switches
+        # and Synology DSM by snmp_exporter.
+        router-snmp-poll-community = single "SNMP v2c read-only community for polling switches and Synology" {
+          mode = "0400";
+        };
       }
       // lib.optionalAttrs (mode == "vrrp") {
         # SECURITY: VRRPv2 PASS auth is clear text on the LAN; it only keeps

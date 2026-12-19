@@ -17,6 +17,25 @@ let
   lanCidr = fleet.networks.lan.cidr;
   fqdn = label: "${label}.${domain}";
   tokenFile = config.clan.core.vars.generators.router-cloudflare-api-token.files.value.path;
+  snmpPollCommunityFile = config.clan.core.vars.generators.router-snmp-poll-community.files.value.path;
+  # WHY: snmp_exporter 0.30.1 did not expand env vars in a second --config.file
+  # during live testing; rendering the auth block from a systemd credential at
+  # start keeps the community out of /nix/store and preserves 0400 var perms.
+  snmpAuthRenderScript = pkgs.writeShellApplication {
+    name = "router-snmp-exporter-render-auth";
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      community="$(tr -d '\r\n' < "$CREDENTIALS_DIRECTORY/community")"
+      if [ -z "$community" ]; then
+        echo "router-snmp-exporter-render-auth: empty SNMP poll community" >&2
+        exit 1
+      fi
+      umask 077
+      jq -Rn --arg c "$community" \
+        '{ auths: { homelab_v2: { version: 2, community: $c } } }' \
+        > /run/prometheus-snmp-exporter/auth.yml
+    '';
+  };
   iventoyHttpPort = config.services.iventoy.httpPort;
 
   # WHY: names only the LAN, the tailnet and loopback may reach.
@@ -276,16 +295,23 @@ in
       ];
     };
 
-    # Interface counters of the core switch (sw-main), polled over SNMP v2c
-    # with its default read-only community.
-    # TODO: move the community to a clan var once it is changed on the switch.
+    # WHY: switches and Synology DSM share a read-only v2c community stored in
+    # the router-snmp-poll-community clan var; snmp_exporter merges the runtime
+    # auth block onto upstream's snmp.yml modules.
     services.prometheus.exporters.snmp = {
       enable = true;
       listenAddress = "127.0.0.1";
       configurationPath = "${pkgs.prometheus-snmp-exporter.src}/snmp.yml";
+      extraFlags = [ "--config.file=/run/prometheus-snmp-exporter/auth.yml" ];
       # GOTCHA: the check copies the file with builtins.path, which rejects a
       # store path; this is upstream's own generated config.
       enableConfigCheck = false;
+    };
+    systemd.services.prometheus-snmp-exporter.serviceConfig = {
+      RuntimeDirectory = "prometheus-snmp-exporter";
+      RuntimeDirectoryMode = "0700";
+      LoadCredential = [ "community:${snmpPollCommunityFile}" ];
+      ExecStartPre = lib.getExe snmpAuthRenderScript;
     };
     # WHY: the DSM VM sees its disks as virtual (QEMU) ones, so only volume
     # space and pool state are real; disk health comes from pve-rog's smartctl
@@ -397,7 +423,7 @@ in
         metrics_path = "/snmp";
         params = {
           module = [ "if_mib,synology" ];
-          auth = [ "public_v2" ];
+          auth = [ "homelab_v2" ];
         };
         static_configs = [
           {
@@ -422,7 +448,7 @@ in
         scrape_timeout = "45s";
         params = {
           module = [ "if_mib" ];
-          auth = [ "public_v2" ];
+          auth = [ "homelab_v2" ];
         };
         static_configs = [
           {
