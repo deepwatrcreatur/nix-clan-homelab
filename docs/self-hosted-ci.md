@@ -62,6 +62,10 @@ reasons (see "Untrusted pull requests"), not for performance.
 
 ### Protecting the desktop
 
+- Set `services.buildbot-nix.master.evalWorkerCount = 8` on emerald.
+  This limits `nix-eval-jobs` independently of the build limits below.
+  With the option unset, 32 evaluation workers exhausted swap and timed
+  out after 20 minutes on the 914 checks in `nix-router-optimized`.
 - Run the worker's builds through the host nix-daemon. Cap
   `nix.settings.max-jobs` and `cores` so a full CI run leaves headroom; start
   around `max-jobs = 6`, `cores = 4`, then measure.
