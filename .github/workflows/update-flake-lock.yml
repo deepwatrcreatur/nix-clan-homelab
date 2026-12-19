@@ -92,7 +92,7 @@ jobs:
 
       # WHY: eval-only inspects toplevel/kernel/initrd and NixOS assembly
       # derivations in seconds without compiling workstation closures on
-      # GitHub-hosted runners (NixCI handles full builds on the PR).
+      # GitHub-hosted runners (buildbot-nix on emerald builds the PR).
       - name: Evaluate and diff host closure
         env:
           TARGET_HOST: ${{ matrix.host }}

@@ -51,3 +51,13 @@ Emerald successfully offloads heavy checks and populates the Attic binary cache
 for local fleet machines. If GitHub PR status checks directly on pull requests
 are desired without relying on NixCI, implement `nch-ktp.5` (Caddy webhook route)
 before reducing or terminating the nix-ci.com subscription.
+
+## Outcome
+
+2026-12-19: step 3 taken for the binary cache. The NixCI worker had already
+been retired (`#159`), and PR checks now come from buildbot-nix on emerald.
+No host pulls from `cache.nix-ci.com` any more: the substituter, the
+`nix-ci:` trusted key, `netrc-file`, the `nix-ci-netrc` prompt, the
+`nix-cache-auth/netrc` var and the unused `nix-ci-cache-auth` aspect were
+removed. The `nix-cache-auth/attic-token` var stays for Attic pushes. The
+`nix-cache-auth` check fails if any host advertises `nix-ci.com` again.

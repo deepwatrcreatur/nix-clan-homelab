@@ -28,7 +28,7 @@ commit before pushing.
 
 | Domain | Aspects | Vars | Status |
 | --- | --- | --- | --- |
-| cache/builder | `nix-cache-auth`, `nix-ci-cache-auth`, `remote-builder-client` | `nix-cache-auth/{attic-token,netrc}`, `nix-ci-cache-auth/netrc`, `nix-remote-builder/key` | Existing values are imported; Phoenix is a recipient for declared vars. Router-class hosts do not use NixCI; builder keys remain off routers. |
+| cache/builder | `nix-cache-auth`, `remote-builder-client` | `nix-cache-auth/attic-token`, `nix-remote-builder/key` | Existing values are imported; Phoenix is a recipient for declared vars. The `cache.nix-ci.com` netrc was retired on 2026-12-19. Cache and builder keys remain off routers. |
 | Synology CIFS | `synology-shares` | `synology-shares/credentials` | Imported from unified; Lattitude and Phoenix are recipients. Emerald remains admin-only. |
 | user/operator | `console-password` (per clan host), `workstation-user-secrets`, `root-ssh-identity` | `console-password/{root,deepwatrcreatur}` (yescrypt hashes); 13 workstation credentials under `vars/shared/workstation-user-secrets`; stable root client key under `vars/shared/root-ssh-identity` | Values are encrypted Clan vars; Lattitude and Phoenix are recipients for their declared vars. No live host has read the workstation credentials. Root SSH identity is preserved for Phoenix, with no Clan vars delivered yet. Workstation credential delivery and state preservation remain in `nch-sny.37.7`. |
 | homeserver services | | | todo |
@@ -90,15 +90,17 @@ authentication without any token-file fallback was verified on `emerald`
 
 ### cache/builder notes
 
-- `netrc` contains only the cache.nix-ci.com entry (HTTPS).
-- The `nix-cache-auth` aspect enables NixCI and Attic client credentials for
-  hosts that explicitly include it. Router-class hosts must not include
-  `nix-cache-auth` or `nix-ci-cache-auth`: the operator chose no NixCI
-  credential for routers. They retain the local Attic and public substituters;
-  the `nix-ci-cache-auth` check enforces this policy on router-role NixOS
-  configurations.
-- The `nix-cache-auth` flake check verifies the NixCI endpoint, key and netrc
-  on the exported NixOS configurations and checks the public-cache fallback.
+- The `cache.nix-ci.com` substituter, its `nix-ci:` key and the
+  `nix-cache-auth/netrc` var were retired on 2026-12-19 (ADR 0002 step 3,
+  [outcome](decisions/0002-self-hosted-ci.md#outcome)); the separate
+  `nix-ci-cache-auth` aspect went with them.
+- The `nix-cache-auth` aspect declares the Attic client token for hosts that
+  explicitly include it. Router-class hosts must not include it: routers hold
+  no cache credential. They retain the local Attic and public substituters.
+- The `nix-cache-auth` flake check runs on the exported NixOS configurations.
+  It requires the public-cache fallback and the `attic-token` file, fails if
+  any host still advertises `nix-ci.com` or trusts a `nix-ci:` key, and fails
+  if a router-role host declares the generator.
 - attic's `cache-local` answers unauthenticated reads on the LAN, so pulls
   need no credential. The token only gates pushes (the post-build push hook
   has not been ported yet). Never put it in netrc: the attic substituters are

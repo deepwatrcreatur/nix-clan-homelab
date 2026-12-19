@@ -37,10 +37,7 @@ in
               root.path = "/run/secrets/phoenix-candidate/root-password";
               deepwatrcreatur.path = "/run/secrets/phoenix-candidate/user-password";
             };
-            nix-cache-auth.files = {
-              attic-token.path = "/run/secrets/phoenix-candidate/attic-token";
-              netrc.path = "/run/secrets/phoenix-candidate/nix-ci-netrc";
-            };
+            nix-cache-auth.files.attic-token.path = "/run/secrets/phoenix-candidate/attic-token";
             nix-remote-builder.files.key.path = "/run/secrets/phoenix-candidate/remote-builder-key";
             synology-shares.files.credentials.path = "/run/secrets/phoenix-candidate/synology-credentials";
             workstation-user-secrets.files =
@@ -204,7 +201,10 @@ in
         assert candidate.services.omarchy-iphone-mirror.enable;
         assert candidate.services.flatpak.enable;
         assert (builtins.head candidate.nix.buildMachines).hostName == "10.10.11.55";
-        assert candidate.nix.settings.netrc-file == "/run/secrets/phoenix-candidate/nix-ci-netrc";
+        assert !(lib.any (lib.hasInfix "nix-ci.com") candidate.nix.settings.substituters);
+        assert
+          candidate.clan.core.vars.generators.nix-cache-auth.files.attic-token.path
+          == "/run/secrets/phoenix-candidate/attic-token";
         assert
           candidate.clan.core.vars.generators.workstation-user-secrets.files.rclone-conf.path
           == "/run/secrets/phoenix-candidate/rclone-conf";
