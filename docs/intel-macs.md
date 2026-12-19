@@ -1,7 +1,8 @@
 # Intel Macs (hackintoshes, nix-darwin)
 
 The Intel hackintoshes run macOS 26 with upstream Nix (not Determinate).
-pyrite (ASUS PRIME Z590-A) is the first. Each one is a Clan machine with
+pyrite (ASUS PRIME Z590-A) is the first, amethyst (ASRock Z170
+Gaming-ITX/ac, RX 560) the second. Each one is a Clan machine with
 `machineClass = "darwin"` (nch-sny.74), not a den host.
 
 `modules/darwin-hosts.nix` registers every inventory host with
@@ -32,6 +33,23 @@ Macs keep nixpkgs-26.05-darwin. Host-only additions go in
    That creates the machine's age key and re-encrypts the shared
    `workstation-user-secrets` to it (clan commits both). Open the PR; after
    it merges, `fleet-deploy <name>` uploads the key and switches the Mac.
+
+### After Migration Assistant
+
+A Mac set up from another Mac's Time Machine backup gets that Mac's Nix files
+but not its `/nix` volume, so SSH and every Nix-installed tool break. Before
+the bootstrap's `nix` step:
+
+- move the dangling links in `/etc/ssh/sshd_config.d/` aside (sshd drops every
+  connection until then) and run `sudo ssh-keygen -A`;
+- boot out and move aside the copied `org.nixos.*` and `com.tailscale.*`
+  LaunchDaemons;
+- delete the `/nix` line from `/etc/fstab`, and move `/etc/static`, `/etc/nix`
+  and `/etc/*.backup-before-nix` aside, or the Nix installer refuses to run.
+
+The SSH host keys, `~/.ssh/id_ed25519`, `/Library/Tailscale` and
+`/var/lib/sops-nix/key.txt` are the other Mac's too: replace them before
+setting `migrated = true`.
 
 ## Deploying
 

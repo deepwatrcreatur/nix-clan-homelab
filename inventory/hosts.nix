@@ -15,6 +15,15 @@
     dhcpReservation = { macAddress = "ec:71:db:04:df:fd"; scope = "LAN"; };
   };
 
+  amethyst = {
+    kind = "darwin";
+    system = "x86_64-darwin";
+    addresses.ip = "10.10.11.163";
+    sshUser = "deepwatrcreatur";
+    dhcpReservation = { macAddress = "d0:50:99:8c:5f:9b"; scope = "LAN"; };
+    description = "Amethyst macOS workstation (ASRock Z170 Gaming-ITX/ac, formerly router)";
+  };
+
   ap-nosheen-bedroom = {
     kind = "appliance";
     addresses.ip = "10.10.18.22";
