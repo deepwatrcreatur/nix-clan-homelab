@@ -35,6 +35,8 @@
         assert (builtins.head wanNetworks).linkConfig.Unmanaged;
         assert lib.all (g: !(routerBackup.clan.core.vars.generators ? ${g})) forbidden;
         assert routerBackup.nix.buildMachines == [ ];
+        # WHY: Homepage rejects requests to an address missing from allowedHosts.
+        assert lib.hasInfix "${config.homelab.hosts.quartz.addresses.ip}:8082" quartz.services.homepage-dashboard.allowedHosts;
         pkgs.runCommand "quartz-router-backup" { } "touch $out";
     };
 }
