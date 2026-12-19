@@ -19,9 +19,10 @@ paired" are off while it is alone. `checks.router-vrrp` evaluates it in three
 layouts (preferred with a peer, backup to a peer, alone) plus its real
 inventory entry, so the paired code stays checked for the next member.
 
-The next member is router-backup, an Incus VM on quartz (formerly pve-strix), with one I226
-port passed through for its WAN. It reuses router's addresses and WAN MAC
-([decision 0008](decisions/0008-quartz-router-vm.md), epic `nch-sny.76`).
+The next member is router-backup, an Incus VM on quartz (formerly
+pve-strix), with one I226 port passed through for its WAN. It reuses
+router's addresses and WAN MAC ([decision
+0008](decisions/0008-quartz-router-vm.md), epic `nch-sny.76`).
 
 ## What a member gets
 
