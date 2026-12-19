@@ -287,6 +287,21 @@
     ];
   };
 
+  quartz = {
+    kind = "nixos";
+    system = "x86_64-linux";
+    addresses.ip = "10.10.11.57";
+    sshUser = "deepwatrcreatur";
+    description = "Bare-metal homeserver services and Incus host for router-backup (was pve-strix)";
+    # WHY: candidate until installed (nch-sny.76.5); the Proxmox install of
+    # pve-strix still runs on this hardware. docs/decisions/0008-quartz-router-vm.md
+    clanCandidate = true;
+    # WHY: br-lan carries the 82599 port 0 MAC, so the reservation holds the
+    # address pve-strix had.
+    dhcpReservation = { macAddress = "90:e2:ba:6c:e0:48"; scope = "LAN"; };
+    roles = [ "remoteBuilderClient" ];
+  };
+
   router = {
     kind = "nixos";
     system = "x86_64-linux";
@@ -328,6 +343,53 @@
       wanBandwidth = "2.5Gbit";
       vrrpPriority = 100;
     };
+  };
+
+  router-backup = {
+    kind = "nixos";
+    system = "x86_64-linux";
+    addresses.sshHostname = "192.168.100.100";
+    sshUser = "deepwatrcreatur";
+    description = "Standby router: Incus VM on quartz with an I226 WAN port passed through";
+    # WHY: candidate until installed (nch-sny.76.5); a candidate is no VRRP
+    # member, so elitedesk stays a lone member. docs/decisions/0008-quartz-router-vm.md
+    clanCandidate = true;
+    router = {
+      # WHY: standby keeps the WAN down and keepalived off after install;
+      # switch to "vrrp" in the pairing bead (nch-sny.76.6), which makes
+      # elitedesk's next deploy the pairing deploy.
+      mode = "standby";
+      # INVARIANT: the LAN and management MACs are the Incus NICs' hwaddr in
+      # quartz's router-backup profile (modules/hosts/quartz.nix reads them
+      # from here). The WAN is the passed-through I226 port, its own MAC.
+      devices = {
+        wan = {
+          name = "wan0";
+          mac = "02:76:c6:01:2a:b0";
+        };
+        lan = {
+          name = "lan0";
+          mac = "00:16:3e:76:0a:02";
+        };
+        management = {
+          name = "mgmt0";
+          mac = "00:16:3e:76:0a:03";
+        };
+      };
+      # WHY: router's addresses and WAN identity; router is archived.
+      lanAddress = "10.10.10.2/16";
+      managementAddress = "192.168.100.100/24";
+      takeover = {
+        wanMac = "02:76:c6:01:2a:b0";
+        dhcpDuidRawData = "00:00:ab:11:05:d7:c4:8d:af:eb:0b:c9";
+        dhcpIaid = 227970921; # 0x0d968f69
+      };
+      wanBandwidth = "2.5Gbit";
+      vrrpPriority = 100;
+      # INVARIANT: every VRRP member lists the same labels (see elitedesk).
+      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "roundtable" "status" ];
+    };
+    roles = [ "router" ];
   };
 
   router-bootstrap = {

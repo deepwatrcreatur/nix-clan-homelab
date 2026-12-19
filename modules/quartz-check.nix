@@ -1,0 +1,40 @@
+# WHY: quartz hosts router-backup as an Incus VM (docs/decisions/0008-quartz-router-vm.md).
+# The VM's NIC MACs pin its interface names, the host must never configure
+# the passed-through WAN port, and the VM holds only router credentials.
+{ config, lib, ... }:
+{
+  perSystem =
+    { pkgs, ... }:
+    let
+      quartz = config.flake.nixosConfigurations.quartz.config;
+      routerBackup = config.flake.nixosConfigurations.router-backup.config;
+      devices = config.homelab.hosts.router-backup.router.devices;
+      profile = lib.findFirst (p: p.name == "router-backup") null quartz.virtualisation.incus.preseed.profiles;
+      networks = lib.attrValues quartz.systemd.network.networks;
+      matchesWan =
+        n: (n.matchConfig.PermanentMACAddress or null) == devices.wan.mac || (n.matchConfig.MACAddress or null) == devices.wan.mac;
+      wanNetworks = lib.filter matchesWan networks;
+      # SECURITY: credentials docs/plan.md#routers keeps off routers.
+      forbidden = [
+        "nix-cache-auth"
+        "nix-remote-builder"
+        "root-ssh-identity"
+        "roundtable-secrets"
+        "aruba-instant-on-credentials"
+      ];
+    in
+    {
+      checks.quartz-router-backup =
+        assert quartz.virtualisation.incus.enable;
+        assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));
+        assert profile != null;
+        assert profile.devices.lan.hwaddr == devices.lan.mac;
+        assert profile.devices.management.hwaddr == devices.management.mac;
+        assert profile.devices.wan.type == "pci";
+        assert builtins.length wanNetworks == 1;
+        assert (builtins.head wanNetworks).linkConfig.Unmanaged;
+        assert lib.all (g: !(routerBackup.clan.core.vars.generators ? ${g})) forbidden;
+        assert routerBackup.nix.buildMachines == [ ];
+        pkgs.runCommand "quartz-router-backup" { } "touch $out";
+    };
+}

@@ -1,0 +1,156 @@
+# quartz: pve-strix rebuilt bare metal (ASUS ROG Strix B450-F, Ryzen 5 3600).
+# Runs homeserver's services and Incus; its only guest so far is the standby
+# router VM router-backup. Not a router itself.
+# WHY: docs/decisions/0008-quartz-router-vm.md
+{ config, den, ... }:
+let
+  routerBackup = config.homelab.hosts.router-backup.router.devices;
+  # 82599ES: port 0 to the switch SFP+ (LAN), port 1 for VRRP/conntrackd sync.
+  lanPortMac = "90:e2:ba:6c:e0:48";
+  syncPortMac = "90:e2:ba:6c:e0:49";
+  # INVARIANT: the I226 port whose permanent MAC is routerBackup.wan.mac
+  # (checked 2026-12-19). It sits alone in its IOMMU group behind the card's
+  # own PCIe switch, so Incus can pass it through.
+  wanPciAddress = "0000:0a:00.0";
+in
+{
+  den.aspects.quartz = {
+    includes = with den.aspects; [
+      nixos-base
+      console-password
+      nix-cache-auth
+      remote-builder-client
+      home-manager-users
+      homeserver-services
+    ];
+
+    nixos = {
+      imports = [ ../../machines/quartz/disko.nix ];
+      system.stateVersion = "26.05";
+      time.timeZone = "America/Toronto";
+
+      boot.kernelParams = [
+        "amd_iommu=on"
+        "iommu=pt"
+      ];
+      boot.kernelModules = [ "vfio-pci" ];
+
+      networking.useNetworkd = true;
+      # WHY: Incus on NixOS requires the nftables firewall backend.
+      networking.nftables.enable = true;
+
+      systemd.network = {
+        netdevs = {
+          # WHY: the bridge keeps port 0's MAC, so the Kea reservation for
+          # that MAC (inventory dhcpReservation) gives quartz its address.
+          "20-br-lan".netdevConfig = {
+            Kind = "bridge";
+            Name = "br-lan";
+            MACAddress = lanPortMac;
+          };
+          "20-br-sync".netdevConfig = {
+            Kind = "bridge";
+            Name = "br-sync";
+          };
+        };
+        networks = {
+          # GOTCHA: match the permanent MAC; br-lan carries the same MAC and a
+          # plain MACAddress match would enslave the bridge to itself.
+          "30-lan-port" = {
+            matchConfig.PermanentMACAddress = lanPortMac;
+            networkConfig.Bridge = "br-lan";
+          };
+          "30-sync-port" = {
+            matchConfig.PermanentMACAddress = syncPortMac;
+            networkConfig.Bridge = "br-sync";
+            linkConfig.RequiredForOnline = "no";
+          };
+          # SECURITY: the WAN port belongs to router-backup. The host never
+          # configures it, even before Incus binds it to vfio-pci.
+          "10-wan-passthrough" = {
+            matchConfig.PermanentMACAddress = routerBackup.wan.mac;
+            linkConfig.Unmanaged = true;
+          };
+          "40-br-lan" = {
+            matchConfig.Name = "br-lan";
+            networkConfig = {
+              DHCP = "yes";
+              IPv6AcceptRA = true;
+            };
+            linkConfig.RequiredForOnline = "routable";
+          };
+          # WHY: the sync network is router-backup's management link to
+          # elitedesk; the host holds no address there.
+          "40-br-sync" = {
+            matchConfig.Name = "br-sync";
+            networkConfig = {
+              LinkLocalAddressing = "no";
+              ConfigureWithoutCarrier = true;
+            };
+            linkConfig.RequiredForOnline = "no";
+          };
+        };
+      };
+
+      virtualisation.incus = {
+        enable = true;
+        # WHY: declares the pool and router-backup's profile; the instance is
+        # created once with `incus init router-backup --empty --vm
+        # --profile router-backup` (nch-sny.76.5). Preseed cannot declare
+        # instances.
+        preseed = {
+          storage_pools = [
+            {
+              name = "default";
+              driver = "btrfs";
+              config.source = "/var/lib/incus-pool";
+            }
+          ];
+          profiles = [
+            {
+              name = "router-backup";
+              description = "Standby VRRP router (docs/decisions/0008-quartz-router-vm.md)";
+              config = {
+                "boot.autostart" = "true";
+                "limits.cpu" = "2";
+                "limits.memory" = "4GiB";
+                # WHY: NixOS's GRUB is unsigned.
+                "security.secureboot" = "false";
+              };
+              devices = {
+                root = {
+                  type = "disk";
+                  path = "/";
+                  pool = "default";
+                  size = "32GiB";
+                };
+                wan = {
+                  type = "pci";
+                  address = wanPciAddress;
+                };
+                # INVARIANT: hwaddr comes from router-backup's inventory
+                # devices, which pin its interface names by MAC.
+                lan = {
+                  type = "nic";
+                  nictype = "bridged";
+                  parent = "br-lan";
+                  hwaddr = routerBackup.lan.mac;
+                };
+                management = {
+                  type = "nic";
+                  nictype = "bridged";
+                  parent = "br-sync";
+                  hwaddr = routerBackup.management.mac;
+                };
+              };
+            }
+          ];
+        };
+      };
+
+      users.users.deepwatrcreatur.extraGroups = [ "incus-admin" ];
+    };
+
+    provides.deepwatrcreatur.includes = [ den.aspects.user-server ];
+  };
+}
