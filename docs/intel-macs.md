@@ -51,6 +51,11 @@ The SSH host keys, `~/.ssh/id_ed25519`, `/Library/Tailscale` and
 `/var/lib/sops-nix/key.txt` are the other Mac's too: replace them before
 setting `migrated = true`.
 
+`~/.config/fnox/clan-defaults.toml` is encrypted to the copied login key. Make
+the new key beside the old one, put it in `recipients`, and run
+`FNOX_AGE_KEY_FILE=<old key> fnox reencrypt -f -c <file>` before deleting the
+old one.
+
 ## Deploying
 
 `nix develop -c fleet-deploy <name>` runs `clan machines update`, which

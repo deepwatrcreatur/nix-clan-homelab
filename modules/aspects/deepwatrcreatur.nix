@@ -10,6 +10,7 @@
       ../../keys/deepwatrcreatur-stable.pub
       ../../keys/deepwatrcreatur-phoenix.pub
       ../../keys/deepwatrcreatur-pyrite.pub
+      ../../keys/deepwatrcreatur-amethyst.pub
     ];
   };
 }
