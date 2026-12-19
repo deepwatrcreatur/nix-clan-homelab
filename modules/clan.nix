@@ -48,6 +48,7 @@ in
         deepwatrcreatur = lib.fileContents ../keys/deepwatrcreatur-phoenix.pub;
         deepwatrcreatur-stable = lib.fileContents ../keys/deepwatrcreatur-stable.pub;
         deepwatrcreatur-pyrite = lib.fileContents ../keys/deepwatrcreatur-pyrite.pub;
+        deepwatrcreatur-amethyst = lib.fileContents ../keys/deepwatrcreatur-amethyst.pub;
       };
       roles.client.tags.all = { };
     };
