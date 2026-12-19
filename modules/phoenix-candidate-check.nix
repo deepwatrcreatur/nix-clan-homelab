@@ -214,7 +214,7 @@ in
         assert home.programs.youtube-tv.enable && home.xdg.desktopEntries ? youtube-tv;
         assert home.programs.plex-htpc.enable && lib.any (p: (p.pname or "") == "plex-htpc") home.home.packages;
         assert home.programs.htpc-switch.enable
-          && lib.hasSuffix "/bin/htpc-switch" (lib.head home.programs.niri.settings.binds."Ctrl+Alt+Tab".action.spawn);
+          && lib.all (k: lib.hasSuffix "/bin/htpc-switch" (lib.head home.programs.niri.settings.binds.${k}.action.spawn)) [ "Ctrl+Alt+Tab" "XF86HomePage" ];
         assert lib.hasInfix "--user-agent=Mozilla/5.0 (SMART-TV;" home.xdg.desktopEntries.youtube-tv.exec
           || lib.hasInfix "SMART-TV" (builtins.readFile (lib.getExe (lib.findFirst (p: (p.name or "") == "youtube-tv") null home.home.packages)));
         assert home.programs.linuxbrew.enable;
