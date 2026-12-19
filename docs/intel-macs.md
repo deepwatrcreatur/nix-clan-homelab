@@ -192,3 +192,10 @@ nix-darwin's `postActivation` as well, before Home Manager seeds fnox
 (sops-nix itself installs them only after it). A Mac that has not joined the vars yet starts
 with an empty store: use the bootstrap playbook (`--tags secrets`) or
 `fnox set` by hand.
+
+`gh` on the Macs is the repo's `modules/_packages/gh-fnox.nix`, which also
+installs `bin/gh`, as on the Linux workstations; `ssh` and apps such as Heeler
+run it without the interactive `gh` alias. fnox's own `gh-fnox` wrapper ships
+only `bin/gh-fnox`, so `intel-workstation-home.nix` removes it from
+`programs.fnox.wrappedCommands` (the two would clash on that path).
+`checks.pyrite-darwin` asserts both.
