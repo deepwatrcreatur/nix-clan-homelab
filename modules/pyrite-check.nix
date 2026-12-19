@@ -26,6 +26,7 @@
       determinateOnly = [ "max-open-files" "lazy-trees" "eval-cores" "parallel-eval" "external-builders" ];
       home = darwin.home-manager.users.${darwin.system.primaryUser};
       homeNames = map (p: p.pname or p.name) home.home.packages;
+      ghFnox = lib.findFirst (p: (p.name or "") == "gh-fnox") null home.home.packages;
       beadsQ = lib.findFirst (p: (p.name or "") == "beads-q") null home.home.packages;
       brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
@@ -67,6 +68,10 @@
         assert lib.hasInfix "configure-oled-safe-wallpaper" home.home.activation.oledSafeWallpaper.data;
         # WHY: macminim4's tools, each from a source with current Intel builds.
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
+        # WHY: fnox's own gh-fnox ships no bin/gh, so ssh and Heeler found no gh;
+        # the repo's gh-fnox links it, and fnox's copy would clash on bin/gh-fnox.
+        assert ghFnox != null && ghFnox.meta.mainProgram == "gh" && lib.hasInfix "/bin/gh\"" ghFnox.buildCommand;
+        assert !(home.programs.fnox.wrappedCommands ? gh-fnox);
         # WHY: the shared Intel Mac home enables the HTPC apps (docs/htpc.md).
         assert home.programs.youtube-tv.enable && lib.elem "youtube-tv-app" homeNames;
         assert home.programs.plex-htpc.enable && lib.elem "plex-htpc" casks;
