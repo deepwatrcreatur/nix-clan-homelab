@@ -27,7 +27,7 @@ let
 in
 {
   imports = [
-    (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) herdr llm-agents-herdr-app; })
+    (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) llm-agents; })
     (import ../_hm/workstation-developer/hunk.nix { hunk = inputs.hunk-darwin; })
     (import ../_hm/workstation-developer/rtk-hooks.nix { inherit (agents) rtk; })
     ../_hm/workstation-developer/agent-guards.nix
@@ -85,6 +85,9 @@ in
 
   programs.herdr = {
     enable = true;
+    # WHY: herdr's own flake builds x86_64-darwin from source and is the
+    # Intel build known to work; llm-agents' overlay copy is untested here.
+    package = inputs.herdr.packages.${system}.default;
     desktopApp = {
       enable = true;
       package = agents.herdr-app;

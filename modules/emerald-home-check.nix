@@ -1,6 +1,7 @@
 {
   config,
   den,
+  inputs,
   lib,
   ...
 }:
@@ -102,6 +103,18 @@ in
           grep -qE '^exec /nix/store/[^ ]+-claude-code-[^ ]+/bin/claude "\$@"$' "$script"
           touch $out
         '';
+      # WHY: herdr comes from the one llm-agents pin (prebuilt on
+      # cache.numtide.com), not a second pin or a local source build.
+      checks.emerald-herdr-llm-agents =
+        let
+          agents = inputs.llm-agents.packages.x86_64-linux;
+          herdrCfg = home.programs.herdr;
+        in
+        if herdrCfg.package == agents.herdr
+          && herdrCfg.desktopApp.package == agents.herdr-app
+          && herdrCfg.core.package == agents.herdr-core
+        then pkgs.runCommand "emerald-herdr-llm-agents" { } "touch $out"
+        else throw "Emerald's herdr, herdr-app and herdr-core must come from inputs.llm-agents";
       checks.emerald-herdr-mobile =
         if lib.elem "herdr-core" actual.packages
           && lib.elem "default.target" core.Install.WantedBy

@@ -109,8 +109,8 @@ Run `nix build --no-link .#checks.x86_64-linux.emerald-home-parity` and
 
 The input port reuses unified's locked revisions for the Emerald baseline.
 The shell and CLI port uses `jj-starship` and `zellij-vivid-rounded`.
-Developer tooling uses `dmux-flake`, `fnox`, `herdr`, `hunk`,
-`llm-agents`, `llm-agents-herdr-app`, `nix-cmux-tui`,
+Developer tooling uses `dmux-flake`, `fnox`, `hunk`,
+`llm-agents`, `nix-cmux-tui`,
 `nix-deepseek-harness`, `nix-frankenterm`, `nix-index-database`,
 `nix-markit`, `qmd` and `leaf`. Desktop integration uses
 `plasma-manager` and the existing `nix-linuxbrew` and `zen-browser` pins.
@@ -175,8 +175,11 @@ Orca IDE, and repo-updater. T3 Code uses Home Manager's program module and
 the existing Clan daemon module for its user service and URL handler.
 Coding-agent packages consume `llm-agents.packages.${system}` directly
 (matching `herdr.nix`, preserving `llm-agents`' own package scope, and
-hitting `cache.numtide.com`), while keeping `rtk` on `pkgs.rtk` to match
-the RTK hook module. The developer aspect also wires RTK hooks and the
+hitting `cache.numtide.com`). Herdr's TUI, desktop app and core come from
+that same pin, so the home carries one unstable Nixpkgs (the one
+`llm-agents` locks); only the Intel Macs build the TUI from the `herdr`
+input. `rtk` also comes from `llm-agents`, so the RTK hook module gets the
+same build as the CLI. The developer aspect also wires RTK hooks and the
 command guard into Home Manager activation. Fnox provides the GitHub CLI,
 Bitwarden CLI, Claude, and Gemini wrappers. The generated config declares
 public recipients and secret names. Credential seeding and preservation of

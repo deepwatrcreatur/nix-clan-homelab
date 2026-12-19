@@ -23,7 +23,7 @@
         inputs.nix-index-database.homeModules.nix-index
         inputs.qmd.homeModules.default
         (import ../_hm/workstation-developer/hunk.nix { inherit (inputs) hunk; })
-        (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) herdr llm-agents-herdr-app; })
+        (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) llm-agents; })
         (import ../_hm/workstation-developer/coding-agents.nix { inherit inputs; })
         (import ../_hm/workstation-developer/fnox.nix { inherit (inputs) fnox llm-agents; })
         ../_hm/workstation-developer/cass-session-search.nix
