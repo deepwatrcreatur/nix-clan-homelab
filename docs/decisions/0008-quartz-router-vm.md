@@ -1,4 +1,4 @@
-# 0008: quartz runs the services; its router runs in an Incus VM
+# 0008: quartz runs the services; router-backup runs in an Incus VM on it
 
 Status: **Accepted** (2026-12-19, user decision).
 Context: bead `nch-sny.76.1`; epic `nch-sny.76` rebuilds pve-strix as the
@@ -11,12 +11,12 @@ quartz is two NixOS machines on one box:
 
 - **quartz** (bare metal) runs the `homeserver-services` aspect and Incus.
   It is not a router. It has no WAN interface and holds no router vars.
-- **The router VM** is an Incus VM running `router-role` as the second VRRP
-  member, with nothing else on it. Its name is chosen in `nch-sny.76.4`.
+- **router-backup** is an Incus VM running `router-role` as the second VRRP
+  member, with nothing else on it. Its name says its one job: standby router.
 
 | Port | Hardware | Used by |
 |---|---|---|
-| WAN | I226 dual 2.5G card in `PCIEX16_1`, port with MAC 02:76:c6:01:2a:b0 (`0a:00.0`) | Router VM only (that port passed through with VFIO) |
+| WAN | I226 dual 2.5G card in `PCIEX16_1`, port with MAC 02:76:c6:01:2a:b0 (`0a:00.0`) | router-backup only (that port passed through with VFIO) |
 | LAN | 82599 port 1, 10G to the switch SFP+ | Host bridge: quartz's own LAN address and the VM's virtio LAN NIC |
 | VRRP / conntrackd sync | 82599 port 2, to elitedesk's management network | Host bridge with no host address; only the VM's virtio NIC |
 | Spare | I226 port with MAC 02:76:c6:01:2a:af (`09:00.0`), onboard I211 | quartz host |
@@ -67,7 +67,7 @@ quartz is two NixOS machines on one box:
 
 ## Consequences
 
-- `nch-sny.76.4` defines two machines: quartz (host) and the router VM.
+- `nch-sny.76.4` defines two machines: quartz (host) and router-backup.
 - The VM starts at boot. Its keepalived stays fenced until the pairing
   drill (`nch-sny.76.6`): two active members with one WAN MAC would fight
   over the modem's lease.
