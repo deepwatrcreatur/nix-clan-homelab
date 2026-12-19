@@ -49,18 +49,25 @@ explicit Tailscale login (e.g. `tailscale:<login>`).**
    systemctl --user status rex
    tailscale serve status
    ```
-3. On macOS (`pyrite`), either enable Tailscale inside `Rex.app` (or run
-   `rex server tailscale on --hostname rex-pyrite`) so `pyrite` is reachable
-   over the tailnet, and sign `pyrite` into Tailscale (`sudo tailscale up`).
-4. Pick one always-on host (`emerald`) as your Rex **Home** server and register
-   all hosts once so every client following that Home inherits the full list:
+3. On each Mac (`pyrite`, `amethyst`), give Rex its own Tailscale node, named
+   `<mac>-rex`: enable Tailscale inside `Rex.app`, or run the app's bundled CLI
+   (`/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex`)
+   with `server tailscale on --hostname <mac>-rex`, then open the sign-in link
+   it prints.
+4. Register the hosts on every server, leaving out the machine itself (a
+   client that follows another server as its Home sees that server's list
+   too). Each host gets two entries: its name over Tailscale, and
+   `deepwatrcreatur@<host>` over SSH on the LAN, using the generated
+   `~/.ssh/config`:
    ```sh
-   rex hosts add emerald https://emerald.<tailnet>.ts.net:7297
-   rex hosts add phoenix https://phoenix.<tailnet>.ts.net:7297
-   rex hosts add pyrite  https://rex-pyrite.<tailnet>.ts.net
+   rex hosts add emerald  https://emerald.<tailnet>.ts.net:7297
+   rex hosts add phoenix  https://phoenix.<tailnet>.ts.net:7297
+   rex hosts add pyrite   https://pyrite-rex.<tailnet>.ts.net
+   rex hosts add amethyst https://amethyst-rex.<tailnet>.ts.net
+   rex hosts add deepwatrcreatur@<host> ssh://deepwatrcreatur@<host>
    rex hosts check
    ```
-5. On **iPhone**, **iPad**, and **`pyrite`**, join the same tailnet in
+5. On **iPhone** and **iPad**, join the same tailnet in
    Tailscale, open **Rex**, and point your Home server to
    `https://emerald.<tailnet>.ts.net:7297`. All registered hosts will sync
    automatically.
