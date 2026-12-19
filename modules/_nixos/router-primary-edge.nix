@@ -25,14 +25,16 @@ let
     name = "router-snmp-exporter-render-auth";
     runtimeInputs = [ pkgs.jq ];
     text = ''
-      community="$(tr -d '\r\n' < "$CREDENTIALS_DIRECTORY/community")"
-      if [ -z "$community" ]; then
-        echo "router-snmp-exporter-render-auth: empty SNMP poll community" >&2
-        exit 1
-      fi
       umask 077
-      jq -Rn --arg c "$community" \
-        '{ auths: { homelab_v2: { version: 2, community: $c } } }' \
+      # SECURITY: stream the credential via stdin so it never appears in argv.
+      tr -d '\r\n' < "$CREDENTIALS_DIRECTORY/community" \
+        | jq -Rs '
+            if length == 0 then
+              ("router-snmp-exporter-render-auth: empty SNMP poll community\n" | halt_error(1))
+            else
+              { auths: { homelab_v2: { version: 2, community: . } } }
+            end
+          ' \
         > /run/prometheus-snmp-exporter/auth.yml
     '';
   };
