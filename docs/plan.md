@@ -97,7 +97,8 @@ networkd file remains present. The two Synology CIFS mounts use automounts and
 the Clan credentials file.
 
 The old NixCI netrc copy unit is replaced by the Clan vars path
-`/run/secrets/vars/nix-cache-auth/netrc`. The candidate also updates the
+`/run/secrets/vars/nix-cache-auth/netrc` (since retired with
+`cache.nix-ci.com`, 2026-12-19). The candidate also updates the
 kernel from 6.18.44 to 6.18.63 and firmware from 20260810 to 20261019; these
 take effect after a reboot. The closure diff contains about 600 package and
 unit lines, including the migrated Home Manager tools.

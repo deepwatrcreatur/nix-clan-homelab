@@ -2,8 +2,9 @@
 { den, ... }:
 {
   den.aspects.elitedesk = {
-    # SECURITY: Router-role cache policy intentionally excludes NixCI auth;
-    # router-secrets declares only the service vars needed for failover.
+    # SECURITY: routers hold no cache credential (no nix-cache-auth; the
+    # nix-cache-auth check enforces it); router-secrets declares only the
+    # service vars needed for failover.
     includes = [
       den.aspects.nixos-base
       den.aspects.console-password

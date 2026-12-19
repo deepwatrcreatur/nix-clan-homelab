@@ -22,7 +22,7 @@ locked revision, avoiding its deprecated root-flake alias.
 
 The check asserts the Phoenix hostname, Limine device and partition, scratch
 and data filesystems, Synology share mounts, NetworkManager firewall ports,
-Tailscale, printing, Niri, phone mirroring, remote builder, cache netrc path,
+Tailscale, printing, Niri, phone mirroring, remote builder, Attic token path (no `nix-ci.com` substituter),
 Strata, and key Home Manager applications. The targeted check also evaluates
 the complete system toplevel derivation.
 

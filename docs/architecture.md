@@ -35,7 +35,7 @@ individual decisions see [`decisions/`](decisions/).
 | Router behaviour (zones, DNS, DHCP, VRRP) | [nix-router-optimized](https://github.com/deepwatrcreatur/nix-router-optimized), the operator's own flake | consumed by `router-role` |
 | Router deploys with rollback | deploy-rs | `modules/deploy-rs.nix` |
 | Work queue | [beads_rust](https://github.com/Dicklesworthstone/beads_rust) via `beads-q` | `beads-queue` branch |
-| CI | NixCI now; buildbot-nix on emerald planned ([decision 0002](decisions/0002-self-hosted-ci.md)) | `nch-ktp` |
+| CI | buildbot-nix on emerald ([decision 0002](decisions/0002-self-hosted-ci.md)); the `cache.nix-ci.com` substituter is retired | `nch-ktp` |
 
 ### Why Clan
 

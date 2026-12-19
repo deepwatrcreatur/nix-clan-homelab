@@ -264,7 +264,7 @@ age -d -i ~/.ssh/id_ed25519 secrets-agenix/<name>.age | nix develop -c clan-admi
 | Unified agenix | Clan var |
 |---|---|
 | `attic-client-token` | `nix-cache-auth/attic-token` (existing shared generator; check it holds the same value) |
-| `nix-ci-netrc` | `nix-cache-auth/netrc` (existing) |
+| `nix-ci-netrc` | none (`nix-cache-auth/netrc` retired with `cache.nix-ci.com` on 2026-12-19) |
 | `attic-server-token` | new `attic-server/server-token` |
 | `attic-jwt-secret` | new `attic-server/jwt-secret` (RS256 key, base64) |
 | `github-token` | user-secrets group (part 1) |
