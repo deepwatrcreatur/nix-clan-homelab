@@ -30,6 +30,12 @@
 
     nixos = { lib, pkgs, ... }: {
       system.stateVersion = lib.mkForce "25.05";
+
+      # WHY: builds normally go to emerald; when they run here, leave threads
+      # free for the desktop. mkForce overrides nixos-base.nix's "auto" and 0.
+      nix.settings.max-jobs = lib.mkForce 4;
+      nix.settings.cores = lib.mkForce 3;
+
       environment.systemPackages = [
         pkgs.graphite-cli
         pkgs.wezterm

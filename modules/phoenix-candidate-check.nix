@@ -205,6 +205,7 @@ in
         assert
           candidate.clan.core.vars.generators.nix-cache-auth.files.attic-token.path
           == "/run/secrets/phoenix-candidate/attic-token";
+        assert candidate.nix.settings.max-jobs == 4 && candidate.nix.settings.cores == 3;
         assert
           candidate.clan.core.vars.generators.workstation-user-secrets.files.rclone-conf.path
           == "/run/secrets/phoenix-candidate/rclone-conf";
