@@ -1,10 +1,10 @@
-{ herdr, llm-agents-herdr-app }:
+{ llm-agents }:
 { config, lib, pkgs, ... }:
 
 let
   cfg = config.programs.herdr;
   system = pkgs.stdenv.hostPlatform.system;
-  desktopPackages = llm-agents-herdr-app.packages.${system};
+  agentPackages = llm-agents.packages.${system};
 
   herdrPreflight = pkgs.writeShellScriptBin "herdr-preflight" ''
     set -euo pipefail
@@ -44,17 +44,24 @@ in
     enable = lib.mkEnableOption "herdr - a terminal-native agent multiplexer";
     desktopApp.enable = lib.mkEnableOption "the herdr desktop app (herdr-app)";
     # WHY: llm-agents' flake has no x86_64-darwin outputs; the Intel Macs pass
-    # the builds from its shared-nixpkgs overlay instead (intel-workstation-home.nix).
+    # their own builds instead (intel-workstation-home.nix). Elsewhere these
+    # come prebuilt from cache.numtide.com.
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = agentPackages.herdr;
+      defaultText = lib.literalExpression "llm-agents.packages.\${system}.herdr";
+      description = "herdr package (the TUI).";
+    };
     desktopApp.package = lib.mkOption {
       type = lib.types.package;
-      default = desktopPackages.herdr-app;
-      defaultText = lib.literalExpression "llm-agents-herdr-app.packages.\${system}.herdr-app";
+      default = agentPackages.herdr-app;
+      defaultText = lib.literalExpression "llm-agents.packages.\${system}.herdr-app";
       description = "herdr-app package.";
     };
     core.package = lib.mkOption {
       type = lib.types.package;
-      default = desktopPackages.herdr-core;
-      defaultText = lib.literalExpression "llm-agents-herdr-app.packages.\${system}.herdr-core";
+      default = agentPackages.herdr-core;
+      defaultText = lib.literalExpression "llm-agents.packages.\${system}.herdr-core";
       description = "herdr-core package (`hc`).";
     };
     core.enable = lib.mkOption {
@@ -81,7 +88,7 @@ in
   };
 
   config = lib.mkMerge [
-    (lib.mkIf cfg.enable { home.packages = [ herdr.packages.${system}.default herdrPreflight ]; })
+    (lib.mkIf cfg.enable { home.packages = [ cfg.package herdrPreflight ]; })
     (lib.mkIf cfg.desktopApp.enable { home.packages = [ cfg.desktopApp.package ]; })
     (lib.mkIf cfg.core.enable { home.packages = [ cfg.core.package ]; })
     (lib.mkIf (cfg.core.enable && cfg.core.autostart) {

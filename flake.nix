@@ -169,6 +169,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: only the Intel Macs build herdr from this flake
+    # (intel-workstation-home.nix); Linux takes llm-agents' prebuilt copy.
     herdr.url = "github:herdrdev/herdr/v0.9.5";
 
     hunk = {
@@ -196,11 +198,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: one pin for every agent tool, herdr included, so hosts carry one
+    # unstable nixpkgs (the one it locks) and hit cache.numtide.com.
     llm-agents.url = "github:numtide/llm-agents.nix";
-
-    # WHY: the Herdr desktop and backend use a separate upstream pin and
-    # package set, matching the prebuilt packages used by unified.
-    llm-agents-herdr-app.url = "github:numtide/llm-agents.nix";
 
     nix-cmux-tui = {
       url = "github:deepwatrcreatur/nix-cmux-tui";
