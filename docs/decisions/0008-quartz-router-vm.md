@@ -16,10 +16,10 @@ quartz is two NixOS machines on one box:
 
 | Port | Hardware | Used by |
 |---|---|---|
-| WAN | I226 dual 2.5G card, port 1, in `PCIEX16_1` | Router VM only (whole card passed through with VFIO) |
+| WAN | I226 dual 2.5G card in `PCIEX16_1`, port with MAC 02:76:c6:01:2a:b0 (`0a:00.0`) | Router VM only (that port passed through with VFIO) |
 | LAN | 82599 port 1, 10G to the switch SFP+ | Host bridge: quartz's own LAN address and the VM's virtio LAN NIC |
 | VRRP / conntrackd sync | 82599 port 2, to elitedesk's management network | Host bridge with no host address; only the VM's virtio NIC |
-| Spare | I226 port 2, onboard I211 | none |
+| Spare | I226 port with MAC 02:76:c6:01:2a:af (`09:00.0`), onboard I211 | quartz host |
 
 - elitedesk stays the preferred router. The VM takes `vrrpPriority = 100`,
   as router had.
@@ -43,9 +43,11 @@ quartz is two NixOS machines on one box:
   `remote-builder-client` stay on it unchanged.
 - **Only the I226 can be passed through.** On the B450-F every device behind
   the chipset (USB, SATA, the I211, both 82599 ports, `PCIEX16_3` and the
-  x1 slots) shares IOMMU group 17. SR-IOV VFs inherit that group. The
+  x1 slots) shares one IOMMU group. SR-IOV VFs inherit that group. The
   CPU-attached slots have their own groups: the GPU is in `PCIEX16_2`, and
-  `PCIEX16_1` was free. With both cards in, the two slots run at x8 each.
+  the I226 went into `PCIEX16_1`. The card has its own PCIe switch, so each
+  port sits in a separate group (checked 2026-12-19); the VM takes only the
+  WAN port. Each port links at Gen2 x1 (about 4 Gb/s), enough for 2.5G.
 - **The added dependency is acceptable because the VM is the backup.** When
   quartz's host or Incus is down, elitedesk routes alone, as it has since
   2026-12-09.
