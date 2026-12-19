@@ -1,6 +1,5 @@
-# WHY: Homeserver LXC guest as a Clan candidate (nch-sny.16), composing
-# Homebridge, Semaphore, Roundtable, RustDesk, Gatus, Aruba Instant On exporter,
-# Homepage dashboard, iperf3, and declarative-runtime.
+# WHY: Homeserver LXC guest as a Clan candidate (nch-sny.16): container
+# plumbing plus the homeserver-services aspect, which quartz shares (nch-sny.76).
 { den, ... }:
 {
   den.aspects.homeserver = {
@@ -12,15 +11,7 @@
       nix-cache-auth
       remote-builder-client
       home-manager-users
-      iperf3
-      service-homebridge
-      service-semaphore
-      service-roundtable
-      service-rustdesk-server
-      service-gatus
-      service-aruba-instant-on
-      service-homepage
-      declarative-runtime
+      homeserver-services
     ];
 
     nixos = {
