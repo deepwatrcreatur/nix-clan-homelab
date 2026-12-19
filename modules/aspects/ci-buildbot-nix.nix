@@ -111,6 +111,11 @@ EOF
         # WHY: Reverse proxied behind split DNS / LAN Caddy; forms https:// URLs for OIDC redirects.
         useHTTPS = true;
 
+        # WHY: Cap nix-eval-jobs at 8 to keep peak memory below buildbot-worker's
+        # MemoryHigh=48G and MemoryMax=64G and avoid swap thrashing on large
+        # flakes like nix-router-optimized.
+        evalWorkerCount = 8;
+
         workersFile = config.clan.core.vars.generators.ci-buildbot-nix.files.workers-json.path;
 
         # WHY: Authentik OIDC authentication (docs/self-hosted-ci.md#design).
@@ -209,6 +214,10 @@ EOF
         {
           assertion = config.nix.settings.max-jobs == 6 && config.nix.settings.cores == 4;
           message = "ci-buildbot-nix requires nix.settings.max-jobs = 6 and nix.settings.cores = 4 to protect interactive desktop capacity";
+        }
+        {
+          assertion = config.services.buildbot-nix.master.evalWorkerCount == 8;
+          message = "ci-buildbot-nix requires evalWorkerCount = 8 to limit peak evaluation memory";
         }
         {
           # WHY: Keep a generous ceiling for nix-eval-jobs while still leaving
