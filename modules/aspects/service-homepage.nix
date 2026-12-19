@@ -4,7 +4,6 @@
 let
   domain = config.homelab.domain;
   hosts = config.homelab.hosts;
-  homeserverIp = hosts.homeserver.addresses.ip;
   # WHY: generated from the inventory, so a device appears here once it has a
   # managementUrl in inventory/hosts.nix (ported from unified; nch-uqn).
   networkingServices = lib.mapAttrsToList (name: host: {
@@ -17,7 +16,14 @@ let
   }) (lib.filterAttrs (_: host: host.managementUrl != null && !host.archived) hosts);
 in
 {
-  den.aspects.service-homepage.nixos = {
+  den.aspects.service-homepage.nixos =
+    { config, ... }:
+    let
+      # WHY: the host serving the dashboard (homeserver, later quartz) must
+      # accept requests to its own address.
+      selfIp = hosts.${config.networking.hostName}.addresses.ip;
+    in
+    {
     # WHY: the status dots exec ping as homepage's DynamicUser. homeserver is
     # an unprivileged LXC with no setuid/cap ping wrapper, so ping needs
     # unprivileged ICMP sockets for that group (nch-f46h). The range must stay within
@@ -28,7 +34,7 @@ in
       enable = true;
       listenPort = 8082;
       openFirewall = true;
-      allowedHosts = "homelab.${domain},${homeserverIp}:8082,127.0.0.1:8082,localhost:8082";
+      allowedHosts = "homelab.${domain},${selfIp}:8082,127.0.0.1:8082,localhost:8082";
 
       settings = {
         title = "Deepwater Homelab";

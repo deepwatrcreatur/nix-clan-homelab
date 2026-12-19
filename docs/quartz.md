@@ -1,0 +1,54 @@
+# quartz and router-backup
+
+quartz is pve-strix rebuilt bare metal: it runs homeserver's services and
+Incus. router-backup, the standby VRRP router, is an Incus VM on it.
+Why, and the port layout:
+[decision 0008](decisions/0008-quartz-router-vm.md). Epic `nch-sny.76`.
+
+Both are clan candidates (`clanCandidate = true`) until installed:
+`fleet-deploy` refuses them, Gatus does not ping them, and router-backup is
+no VRRP member, so elitedesk stays a lone member.
+
+## Hardware
+
+| Part | Detail |
+|---|---|
+| Board, CPU | ASUS ROG Strix B450-F, Ryzen 5 3600, 109 GB RAM |
+| `PCIEX16_1` | I226-V dual 2.5G. Each port has its own IOMMU group (the card has a PCIe switch). `0a:00.0`, MAC 02:76:c6:01:2a:b0: router-backup's WAN. `09:00.0`, MAC …:af: spare |
+| `PCIEX16_2` | GeForce 9500 GS (console; the Ryzen has no iGPU) |
+| `PCIEX16_3` (chipset) | 82599ES: port 0 (…:e0:48) LAN to the switch SFP+, port 1 (…:e0:49) sync |
+| Onboard | I211 (spare). Everything on the chipset shares one IOMMU group, so none of it can be passed through |
+| Disks | WD SN750 500 GB: system (GRUB, ext4). WD SN580 2 TB: btrfs at `/var/lib/incus-pool`, the Incus pool |
+
+## Networks on quartz
+
+- `br-lan` (82599 port 0) carries quartz's own address, 10.10.11.57 by Kea
+  reservation on port 0's MAC, and router-backup's virtio LAN NIC.
+- `br-sync` (82599 port 1) carries only router-backup's virtio management
+  NIC (192.168.100.100/24) to elitedesk's management network. quartz has no
+  address there. Port 1 is SFP+ and elitedesk's `eno1` is RJ45: link them
+  with a 1000BASE-T SFP module or through a switch on that network.
+- The WAN I226 port is `Unmanaged` in networkd. Incus binds it to vfio-pci
+  when the VM starts. Do not cable it before the pairing bead: elitedesk
+  presents the same WAN MAC.
+
+## Install (nch-sny.76.5)
+
+With the user present and a console attached.
+
+1. Generate the remaining vars: router-backup's
+   `router-healthchecks-ping-url` (a new healthchecks.io check) and quartz's
+   `aruba-instant-on-credentials`:
+   `nix develop -c clan-admin vars generate router-backup` (and `quartz`).
+2. Install quartz with `clan machines install quartz` from the NixOS
+   installer. disko wipes both NVMe drives.
+3. Create the VM once; the profile comes from the preseed:
+   `incus init router-backup --empty --vm --profile router-backup`, attach
+   the NixOS installer ISO as a disk with `boot.priority`, start it, and
+   check `ls /dev/disk/by-id` against `machines/router-backup/disko.nix`.
+4. Install router-backup with `clan machines install router-backup`, then
+   generate its `facter.json`.
+5. Flip both hosts from `clanCandidate` to `migrated`. router-backup stays
+   in `standby` mode (WAN down, no keepalived) until `nch-sny.76.6` switches
+   it to `vrrp`. That switch makes elitedesk's next deploy the pairing
+   deploy ([router-vrrp.md](router-vrrp.md)).

@@ -46,7 +46,9 @@ let
     url = "icmp://${getHostIp host}";
     interval = "30s";
     conditions = [ "[CONNECTED] == true" ];
-  }) (lib.filterAttrs (_: host: !(host.archived or false) && getHostIp host != null) hosts);
+  # WHY: a candidate is not installed yet (quartz and router-backup run
+  # other systems until nch-sny.76.5), so a ping says nothing about it.
+  }) (lib.filterAttrs (_: host: !(host.archived or false) && host.status != "candidate" && getHostIp host != null) hosts);
 
   # WHY: the gateway is no host's own address (the VRRP MASTER holds it), so
   # no inventory entry pings it since router was archived (nch-m0m.1).
