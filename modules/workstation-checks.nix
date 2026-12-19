@@ -62,6 +62,8 @@ in
           cfg.services.pipewire.alsa.support32Bit
           && cfg.services.printing.enable
           && cfg.programs.niri.enable
+          && cfg.systemd.user.services.niri-trial-metrics.unitConfig.ConditionUser == "!@system"
+          && lib.any (p: lib.getName p == "gpu-memory-report") cfg.environment.systemPackages
           && home.programs.niri.settings.outputs."HDMI-A-1".scale == 1.0
           && home.programs.noctalia.settings.shell.panel.transparency_mode == "solid"
           && cfg.specialisation.cosmic.configuration.services.desktopManager.cosmic.enable

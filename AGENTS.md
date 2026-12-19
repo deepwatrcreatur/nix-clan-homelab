@@ -40,6 +40,9 @@ beads-q close <id> --reason "<what, PR link>" --actor <you>   # after the PR mer
 
 - Secrets: see [`docs/secrets.md`](docs/secrets.md). Run clan through `clan-admin` (dev shell) for anything touching
   vars or secrets; it supplies the operator key to sops for that command.
+- Phoenix desktop running out of memory, or a suspected GPU memory leak: run
+  `gpu-memory-report [hours]` on phoenix and read
+  [`docs/niri-gpu-memory.md`](docs/niri-gpu-memory.md).
 
 ## Deploying a host
 
