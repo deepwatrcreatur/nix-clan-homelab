@@ -30,6 +30,22 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
 | `authentik-host` | `authentik-db` | PostgreSQL dump via Clan's `postgresql` state helper | Wire when `authentik-host` migrates | Planned |
 | `homeserver` / `podman` | Service volumes | Persistent container & app volumes | Wire when `homeserver` / `podman` migrate | Planned |
 
+### Router log disk
+
+On `elitedesk`, the XFS disk at `/var/log/router` holds Prometheus and Grafana.
+Its `ulogd`, `suricata` and `evebox` directories bind to `/var/log/ulogd`,
+`/var/log/suricata` and `/var/lib/evebox`, respectively. Manual standbys use
+only the ulogd bind mount. This keeps log growth off the root filesystem
+where Kea writes leases. Logrotate rotates the flow log daily or when it
+exceeds 500M at a rotation check, keeping seven rotations. EveBox retains
+seven days of events with a 10GB size limit.
+
+Before the first switch, verify the disk is mounted, stop the writers and
+move any data to preserve to the corresponding directories on that disk.
+Bind mounts hide existing files without freeing space on `/`. After switching,
+verify each mount with `findmnt -T` and check free space with `df -h /`.
+The disk uses `nofail`, so a successful boot alone does not verify storage.
+
 ## Admin & age key escrow (locations only — never commit keys)
 
 Clan vars are encrypted with `sops` to the `admins` group (`sops/groups/admins`)
