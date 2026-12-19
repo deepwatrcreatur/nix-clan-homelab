@@ -100,6 +100,14 @@ in
         vrrp = router.mode == "vrrp";
         full = router.mode == "primary" || vrrp;
         primary = full || promoted;
+        observability = config.services.router-observability;
+        ulogd = observability.enable && observability.enableUlogd;
+        logMount = name: {
+          device = "/var/log/router/${name}";
+          fsType = "none";
+          options = [ "bind" "nofail" "x-systemd.automount" ];
+          depends = [ "/var/log/router" ];
+        };
         # INVARIANT: only a non-VRRP primary holds the gateway address itself;
         # under VRRP keepalived adds it to the MASTER.
         staticGateway = primary && !vrrp;
@@ -726,9 +734,19 @@ in
           prometheusBindMountPath = "/var/log/router/prometheus";
           prometheusRetentionSize = "40GB";
         };
+        # WHY: Keep high-churn logs and EveBox state on the router disk so
+        # they cannot fill / and prevent Kea writing leases in /var/lib/kea.
+        fileSystems."/var/log/ulogd" = lib.mkIf ulogd (logMount "ulogd");
+        fileSystems."/var/log/suricata" = lib.mkIf full (logMount "suricata");
+        fileSystems."/var/lib/evebox" = lib.mkIf full (logMount "evebox");
         systemd.tmpfiles.rules = [
           "d /var/log/router/prometheus 0750 prometheus prometheus -"
           "d /var/log/router/grafana 0750 grafana grafana -"
+        ]
+        ++ lib.optional ulogd "d /var/log/router/ulogd 0755 root root -"
+        ++ lib.optionals full [
+          "d /var/log/router/suricata 0750 suricata suricata -"
+          "d /var/log/router/evebox 0750 evebox evebox -"
         ]
         # The role file read by the zone-HA owner (see technitium-zone-ha-owner).
         ++ lib.optionals (!full) [
@@ -944,6 +962,16 @@ in
     # alone runs public ingress, PXE and DDNS (nch-sny.22).
     checks.router-primary =
       let
+        # WHY: elitedesk runs in VRRP mode, outside the primary inventory filter.
+        elite = config.flake.nixosConfigurations.elitedesk.config;
+        onRouterDisk = path:
+          let
+            mount = elite.fileSystems.${path};
+          in
+          mount.device == "/var/log/router/${baseNameOf path}"
+          && mount.fsType == "none"
+          && lib.all (option: lib.elem option mount.options) [ "bind" "nofail" "x-systemd.automount" ]
+          && lib.elem "/var/log/router" mount.depends;
         primaries = lib.filterAttrs (
           _: host: host.migrated && !host.archived && host.router != null && host.router.mode == "primary"
         ) fleet.hosts;
@@ -971,7 +999,17 @@ in
           && cfg.networking.nftables.tables ? plex-remote-access;
       in
       assert lib.all (name: lib.assertMsg (ok name) "${name}: the primary router does not hold the gateway, WAN identity or primary-only services.") (lib.attrNames primaries);
-      pkgs.runCommand "router-primary" { } "touch $out";
+      assert elite.services.logrotate.settings ? router-ulogd;
+      assert lib.all onRouterDisk [ "/var/log/ulogd" "/var/log/suricata" "/var/lib/evebox" ];
+      pkgs.runCommand "router-primary" {
+        eveboxStart = elite.systemd.services.router-evebox.serviceConfig.ExecStart;
+        nativeBuildInputs = [ pkgs.yq-go ];
+      } ''
+        configFile="''${eveboxStart#* --config }"
+        test "$configFile" != "$eveboxStart"
+        yq -e '(.database.retention.days == 7) and (.database.retention.size == "10GB")' "''${configFile%% *}"
+        touch "$out"
+      '';
 
     # WHY: a VRRP member must hand the gateway, the WAN identity and the
     # single-owner services to keepalived, keep the modem's DUID, and pair
@@ -1169,8 +1207,12 @@ in
           v = asStandby name;
         in
         builtins.seq v.config.system.build.toplevel.drvPath (
-          lib.assertMsg (standbySafe v.config v.node)
-            "${name} as standby: a standby WAN or an exclusive router service can activate, or zone replication is missing."
+          lib.assertMsg (
+            standbySafe v.config v.node
+            && !(v.config.fileSystems ? "/var/log/suricata")
+            && !(v.config.fileSystems ? "/var/lib/evebox")
+          )
+            "${name} as standby: check WAN, exclusive services, full-only mounts and zone replication."
         )
       ) routers;
       pkgs.runCommand "router-standby" { } "touch $out";
