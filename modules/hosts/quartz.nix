@@ -35,6 +35,13 @@ in
       ];
       boot.kernelModules = [ "vfio-pci" ];
 
+      # WHY: held off until nch-sny.76.7 moves their state from the homeserver
+      # LXC. With empty state, quartz's Homebridge advertises the LXC's HomeKit
+      # bridge ID (0E:10:11:69:00:01) unpaired, and a second Gatus sends
+      # duplicate alerts. Remove both lines when the LXC's copies stop.
+      services.homebridge.enable = lib.mkForce false;
+      services.gatus.enable = lib.mkForce false;
+
       networking.useNetworkd = true;
       # WHY: its switch port forwards about 32 s after link-up (spanning
       # tree without a fast-start edge port), so DHCP lands at ~40 s and the
