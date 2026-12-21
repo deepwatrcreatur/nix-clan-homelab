@@ -4,6 +4,8 @@
     "extra": [
       ".config/git/github-token",
       ".config/systemd/user/default.target.wants/rex.service",
+      ".config/systemd/user/graphical-session.target.wants/hex.service",
+      ".config/systemd/user/hex.service",
       ".config/systemd/user/rex.service",
       ".terminfo/72/rex",
       ".terminfo/78/xterm-rex",
@@ -19,6 +21,7 @@
       "fnox-check",
       "git-credential-fnox",
       "git-ssh-doctor",
+      "hex",
       "htpc-switch",
       "plex-htpc",
       "rex",
@@ -32,6 +35,7 @@
       "ssh-known-hosts-manager"
     ],
     "extra": [
+      "hex",
       "htpc-switch",
       "plex-htpc",
       "rex",

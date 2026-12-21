@@ -25,6 +25,7 @@
       orca-ide
       oxidezap
       rex
+      hex-dictation
       t3code
     ];
 

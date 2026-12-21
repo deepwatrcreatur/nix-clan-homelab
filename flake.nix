@@ -257,6 +257,14 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # WHY: Anomaly's Hex local voice dictation for Linux desktops, through
+    # upstream's own Home Manager module (decision 0003).
+    # GOTCHA: no nixpkgs follows: Hex's crates need rustc 1.97 and 26.05 ships
+    # 1.95, so it builds against its own nixos-unstable pin.
+    hex = {
+      url = "github:anomalyco/hex";
+      inputs.home-manager.follows = "home-manager";
+    };
 
     zellij-vivid-rounded = {
       url = "github:deepwatrcreatur/nix-zellij-vivid-rounded";
