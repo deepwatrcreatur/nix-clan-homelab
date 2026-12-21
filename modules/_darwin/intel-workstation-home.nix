@@ -194,14 +194,12 @@ in
       lazygit
       lsof
       mediainfo
-      megacmd
       meld
       mergiraf
       miller
       mix2nix
       mosh
       navi
-      neohtop
       nh
       nodejs
       obsidian-export

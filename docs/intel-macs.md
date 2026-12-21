@@ -85,7 +85,11 @@ Home Manager job whose last run exited non-zero counts as failed.
 - **Homebrew** (via nix-homebrew, `modules/_darwin/homebrew.nix`) holds
   the GUI apps and a few CLIs. Homebrew no longer builds Intel bottles,
   so its formulae compile from source; casks still ship Intel builds.
-  Apple-Silicon-only apps (raycast, mactop) are left out.
+  Apple-Silicon-only apps (raycast, mactop) are left out. GUI apps whose
+  nixpkgs 26.05 build lags a cask's current Intel build move to casks (iina,
+  megacmd, neohtop); CLI tools stay in Nix, since moving them to formulae
+  would mean source builds. meld stays in Nix while its cask (a community
+  build) is older.
 - **No Determinate-only nix settings** (`max-open-files`, `lazy-trees`,
   ...): nix-darwin's nix.conf validation fails the switch on them.
 
