@@ -18,6 +18,10 @@
       checks.homeserver-services =
         assert host.systemd.network.enable;
         assert host.services.homebridge.enable;
+        # WHY: the overlay in _packages/homebridge-overlay.nix must reach the
+        # service; nixos-26.05 alone ships 2.0.2 / 5.22.0.
+        assert lib.versionAtLeast config.flake.nixosConfigurations.quartz.pkgs.homebridge.version "2.6.0";
+        assert lib.versionAtLeast config.flake.nixosConfigurations.quartz.pkgs.homebridge-config-ui-x.version "5.31.0";
         assert host.services.semaphore.enable;
         assert host.services.roundtable.enable;
         assert host.services.gatus.enable;

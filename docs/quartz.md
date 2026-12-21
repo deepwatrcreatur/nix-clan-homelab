@@ -64,3 +64,12 @@ keep trusting it) and Gatus. quartz also answers on the LXC's address,
 so nothing that uses them needed changing. The `homeserver` inventory entry
 is archived, so fleet-status and fleet-deploy skip it. The LXC is stopped with `onboot 0` and kept for rollback:
 stop quartz's copies, remove the address, start the LXC.
+
+## Updating Homebridge
+
+Homebridge and its web UI come from the NixOS config, pinned newer than
+nixos-26.05 by `modules/_packages/homebridge-overlay.nix`. The UI's own
+update button cannot replace them: bump the versions and hashes there
+instead (set a hash to `lib.fakeHash`, build, and copy the hash Nix
+reports). Plugins live in `/var/lib/homebridge/node_modules` and update
+from the UI's Plugins page.
