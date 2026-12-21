@@ -69,6 +69,21 @@ Home Manager job whose last run exited non-zero counts as failed.
 `--diff` refuses a Mac and prints the command to diff on the Mac.
 `fleet-status` reports the Macs with REBOOT `n/a (darwin)`.
 
+- **Privacy permissions:** `darwin-rebuild switch` run by an agent can stop
+  at `Could not write domain com.apple.universalaccess` (from
+  `macos-defaults.nix`) after the agent's CLI updates, since macOS ties
+  Full Disk Access to the exact app. Run the switch from a Rex tab
+  (`rex window new rebuild -- sh -c 'sudo darwin-rebuild switch --flake .#pyrite'`),
+  where Rex's own grant applies, or from your terminal.
+- **Reaching amethyst:** its LAN address (10.10.11.163) has not answered
+  from pyrite; its Tailscale address does. Check the host key against
+  `keys/legacy-hosts/amethyst-host-ed25519.pub` (for example with a
+  one-off `UserKnownHostsFile` built from it) rather than accepting it.
+- **Homebrew refuses to install** while a directory under `/usr/local` is
+  root-owned. Tailscale's installer leaves
+  `/usr/local/share/man/man8/tssentineld.8`; `sudo chown -R "$USER"
+  /usr/local/share/man/man8` clears it, as Homebrew's message says.
+
 ## Why the Intel Macs have their own package pins
 
 - **nixpkgs `nixpkgs-26.05-darwin`** (`nixpkgs-darwin` input) and

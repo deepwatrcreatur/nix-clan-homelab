@@ -26,6 +26,11 @@ beads-q close <id> --reason "<what, PR link>" --actor <you>   # after the PR mer
 
 ## Layout and validation
 
+- Work in `~/Projects/worktrees/nix-clan-homelab/main`, which normally sits
+  on a detached HEAD at `origin/main`: branch from `origin/main`, and switch
+  back to it when done. Where to build, deploy and check each host, and the
+  deploy noise that is not a failure:
+  [`docs/agent-operations.md`](docs/agent-operations.md).
 - `inventory/hosts.nix` holds host metadata and role assignments.
   `modules/inventory.nix` defines the typed `homelab.hosts` option.
 - `modules/` is imported wholesale (import-tree; paths with a component
