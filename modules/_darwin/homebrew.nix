@@ -75,7 +75,7 @@ in
       "maccy"
       # WHY: megacmd and neohtop moved from nixpkgs, whose 26.05 builds lag
       # (2.5.2, 1.2.0) and lose x86_64-darwin; the casks ship current Intel builds.
-      "megacmd"
+      "megacmd-app"
       "neohtop"
       "obsidian"
       "rustdesk"

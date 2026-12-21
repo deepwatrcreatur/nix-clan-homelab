@@ -30,7 +30,7 @@
       beadsQ = lib.findFirst (p: (p.name or "") == "beads-q") null home.home.packages;
       brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
-      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" "iina" "megacmd" "neohtop" ];
+      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" "iina" "megacmd-app" "neohtop" ];
     in
     {
       checks.pyrite-darwin =
