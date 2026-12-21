@@ -31,6 +31,8 @@
         # HomeKit bridge ID) and Gatus (alerts) run only on the homeserver LXC.
         assert !quartz.services.homebridge.enable && homeserver.services.homebridge.enable;
         assert !quartz.services.gatus.enable && homeserver.services.gatus.enable;
+        # WHY: the attic-cache substituter is a short name.
+        assert quartz.systemd.network.networks."40-br-lan".dhcpV4Config.UseDomains == true;
         assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));
         assert profile != null;
         assert profile.devices.lan.hwaddr == devices.lan.mac;

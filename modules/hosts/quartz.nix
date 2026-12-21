@@ -88,6 +88,9 @@ in
               DHCP = "yes";
               IPv6AcceptRA = true;
             };
+            # WHY: short names (attic-cache, the substituter) need the
+            # router's search domain, as in lxc-networking.nix.
+            dhcpV4Config.UseDomains = true;
             linkConfig.RequiredForOnline = "routable";
           };
           # WHY: the sync network is router-backup's management link to
