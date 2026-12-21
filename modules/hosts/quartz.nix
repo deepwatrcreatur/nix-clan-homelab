@@ -2,7 +2,7 @@
 # Runs homeserver's services and Incus; its only guest so far is the standby
 # router VM router-backup. Not a router itself.
 # WHY: docs/decisions/0008-quartz-router-vm.md
-{ config, den, ... }:
+{ config, den, lib, ... }:
 let
   routerBackup = config.homelab.hosts.router-backup.router.devices;
   # 82599ES: port 0 to the switch SFP+ (LAN), port 1 for VRRP/conntrackd sync.
@@ -36,6 +36,10 @@ in
       boot.kernelModules = [ "vfio-pci" ];
 
       networking.useNetworkd = true;
+      # WHY: its switch port forwards about 32 s after link-up (spanning
+      # tree without a fast-start edge port), so DHCP lands at ~40 s and the
+      # fleet's 30 s wait failed on the first boot (2026-12-21).
+      systemd.network.wait-online.timeout = lib.mkForce 90;
       # WHY: Incus on NixOS requires the nftables firewall backend.
       networking.nftables.enable = true;
 
