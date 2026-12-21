@@ -8,6 +8,11 @@
     { pkgs, ... }:
     let
       hosts = config.flake.nixosConfigurations;
+      # WHY: hosts whose switch port forwards late (spanning tree without a
+      # fast-start edge port) get a longer wait; see their host modules.
+      slowLinkTimeouts = {
+        quartz = 90;
+      };
       problems = lib.concatLists (
         lib.mapAttrsToList (
           name: host:
@@ -32,7 +37,7 @@
             ++ expect networkd.anyInterface "wait-online waits for every link, not any"
             ++ expect (lib.elem "--ipv4" networkd.extraArgs) "wait-online does not wait for IPv4"
             ++ expect (lib.elem "--operational-state=routable" networkd.extraArgs) "wait-online does not wait for a routable address"
-            ++ expect (networkd.timeout == 30) "wait-online timeout is not 30 s"
+            ++ expect (networkd.timeout == (slowLinkTimeouts.${name} or 30)) "wait-online timeout is not ${toString (slowLinkTimeouts.${name} or 30)} s"
             ++ expect (!nm) "NetworkManager-wait-online enabled without NetworkManager"
         ) hosts
       );
