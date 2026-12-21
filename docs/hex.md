@@ -14,6 +14,8 @@ shortcut, speak, release, and Hex pastes the text.
   once the network is up, never during activation.
 - **Settings:** changes made in Hex's window persist; only keys declared in
   `programs.hex.settings` are reapplied on each deploy.
+- **Nixpkgs:** Hex builds against its own nixos-unstable pin (it needs rustc
+  1.97; 26.05 ships 1.95), so it adds a second nixpkgs to its closure.
 - **Macs:** the upstream Nix package is Linux-only, and Hex's macOS build is
   Apple-silicon-only, so the Intel Macs (pyrite, amethyst) do not get it.
 
