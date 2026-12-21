@@ -30,7 +30,7 @@
       beadsQ = lib.findFirst (p: (p.name or "") == "beads-q") null home.home.packages;
       brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
-      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" ];
+      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" "iina" "megacmd" "neohtop" ];
     in
     {
       checks.pyrite-darwin =
@@ -67,6 +67,8 @@
         assert darwin.system.defaults.CustomUserPreferences."com.apple.screensaver".showClock == 0;
         assert lib.hasInfix "configure-oled-safe-wallpaper" home.home.activation.oledSafeWallpaper.data;
         # WHY: macminim4's tools, each from a source with current Intel builds.
+        # WHY: these moved to casks (current Intel builds); Nix must not install them too.
+        assert !(lib.any (n: lib.elem n homeNames) [ "megacmd" "neohtop" ]);
         assert lib.all (n: lib.elem n homeNames) [ "rtk" "gemini-cli" "amp" "forgecode" "kilocode-cli" "workmux" "herdr" "hunkdiff" "gh-fnox" "cmake" ];
         # WHY: fnox's own gh-fnox ships no bin/gh, so ssh and Heeler found no gh;
         # the repo's gh-fnox links it, and fnox's copy would clash on bin/gh-fnox.
