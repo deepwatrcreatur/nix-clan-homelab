@@ -302,9 +302,8 @@
     addresses.ip = "10.10.11.57";
     sshUser = "deepwatrcreatur";
     description = "Bare-metal homeserver services and Incus host for router-backup (was pve-strix)";
-    # WHY: candidate until installed (nch-sny.76.5); the Proxmox install of
-    # pve-strix still runs on this hardware. docs/decisions/0008-quartz-router-vm.md
-    clanCandidate = true;
+    # WHY: installed 2026-12-21 (nch-sny.76.5); docs/decisions/0008-quartz-router-vm.md
+    migrated = true;
     # WHY: br-lan carries the 82599 port 0 MAC, so the reservation holds the
     # address pve-strix had.
     dhcpReservation = { macAddress = "90:e2:ba:6c:e0:48"; scope = "LAN"; };
@@ -360,9 +359,8 @@
     addresses.sshHostname = "192.168.100.100";
     sshUser = "deepwatrcreatur";
     description = "Standby router: Incus VM on quartz with an I226 WAN port passed through";
-    # WHY: candidate until installed (nch-sny.76.5); a candidate is no VRRP
-    # member, so elitedesk stays a lone member. docs/decisions/0008-quartz-router-vm.md
-    clanCandidate = true;
+    # WHY: installed 2026-12-21 as an Incus VM on quartz (nch-sny.76.5).
+    migrated = true;
     router = {
       # WHY: standby keeps the WAN down and keepalived off after install;
       # switch to "vrrp" in the pairing bead (nch-sny.76.6), which makes
