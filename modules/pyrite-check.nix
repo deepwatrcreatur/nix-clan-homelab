@@ -74,6 +74,13 @@
         # the repo's gh-fnox links it, and fnox's copy would clash on bin/gh-fnox.
         assert ghFnox != null && ghFnox.meta.mainProgram == "gh" && lib.hasInfix "/bin/gh\"" ghFnox.buildCommand;
         assert !(home.programs.fnox.wrappedCommands ? gh-fnox);
+        # WHY: Spaceman has no Intel download; it is built and installed signed
+        # inside out, or Accessibility and the bundle seal fail (docs/intel-macs.md#spaceman).
+        assert darwin.programs.spaceman.enable && darwin.programs.spaceman.package.pname == "spaceman";
+        assert lib.hasInfix "/Applications/Spaceman.app" darwin.system.activationScripts.postActivation.text;
+        # GOTCHA: the hardened runtime refuses the unsigned Nix libiconv and Spaceman aborts at launch.
+        assert !(lib.hasInfix "--options runtime" darwin.system.activationScripts.postActivation.text);
+        assert (lib.length (lib.splitString "--identifier anomaly.spaceman" (lib.last (lib.splitString "for exe in spaceman spaceman-agent" darwin.system.activationScripts.postActivation.text)))) == 2;
         # WHY: the shared Intel Mac home enables the HTPC apps (docs/htpc.md).
         assert home.programs.youtube-tv.enable && lib.elem "youtube-tv-app" homeNames;
         assert home.programs.plex-htpc.enable && lib.elem "plex-htpc" casks;

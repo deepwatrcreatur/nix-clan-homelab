@@ -187,6 +187,20 @@
     };
     systems-x86_64-darwin.url = "github:nix-systems/x86_64-darwin";
 
+    # WHY: Anomaly's Spaceman tiling window manager ships Apple-silicon builds
+    # only (anomalyco/spaceman#784); the Intel Macs build it from this tag
+    # (modules/_packages/spaceman.nix, docs/intel-macs.md#spaceman).
+    spaceman-src = {
+      url = "github:anomalyco/spaceman/v0.3.8";
+      flake = false;
+    };
+    # WHY: Spaceman pins rustc 1.100.0 (rust-toolchain.toml); nixpkgs 26.05
+    # ships 1.95.
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+
     jj-starship = {
       url = "github:dmmulroy/jj-starship/v0.7.1";
       inputs.nixpkgs.follows = "nixpkgs";

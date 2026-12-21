@@ -13,7 +13,11 @@ in
     ./macos-defaults.nix
     ./rsync-enhanced.nix
     ./attic-cache.nix
+    (import ./spaceman.nix { inherit inputs; })
   ];
+  # WHY: tiling on every Intel Mac; Spaceman has no Intel download, so it is
+  # built here (docs/intel-macs.md#spaceman).
+  programs.spaceman.enable = true;
   nixpkgs.hostPlatform = system;
   nixpkgs.config.allowDeprecatedx86_64Darwin = true;
   nixpkgs.config.allowUnfree = true;

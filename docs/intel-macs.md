@@ -143,6 +143,36 @@ ssh pyrite nix build --no-link "$drv^*"
 The first switch installs Homebrew and every cask and brew; brews such as
 mole and ccat compile from source, with go, so it takes a while.
 
+## Spaceman
+
+[Spaceman](https://github.com/anomalyco/spaceman), Anomaly's tiling window
+manager, ships Apple-silicon builds only; an Intel build is an open request
+([anomalyco/spaceman#784](https://github.com/anomalyco/spaceman/issues/784)),
+and no one publishes a signed Intel binary. It builds and runs on Intel from
+source unchanged, so `programs.spaceman` (`modules/_darwin/spaceman.nix`,
+enabled for every Intel Mac) builds it:
+
+- **Build:** `modules/_packages/spaceman.nix` builds the tag pinned by the
+  `spaceman-src` input with rustc 1.100.0 from `rust-overlay` (26.05 ships
+  1.95). Update with `nix flake update spaceman-src` after changing its tag
+  in `flake.nix`, then refresh `cargoHash`.
+- **Install:** activation copies the unsigned `Spaceman.app` to
+  `/Applications/Spaceman.app` and ad-hoc signs it, executables first and the
+  bundle last (the reverse fails on Intel), and without the hardened runtime,
+  whose library validation would refuse the unsigned Nix `libiconv` the
+  binaries link. It reinstalls only when the store path
+  (or the signing stamp in `spaceman.nix`) changes; the same build signs to the same code hash, so the
+  Accessibility grant survives switches. After a version bump, macOS asks
+  again: re-enable Spaceman under Privacy & Security › Accessibility.
+- **CLI:** `spaceman` on PATH links into the signed bundle, as upstream's
+  installer does.
+- **No icon, no self-update:** the icon needs Xcode's `actool`, which the build
+  lacks; source builds never check for updates (upstream's choice), so
+  upgrades come through the pin.
+- Turn off any other window manager first (AeroSpace, yabai, Amethyst).
+  To stop it cleanly: `spaceman ctl pause`, wait for `"busy":false` in
+  `spaceman ctl status`, then `spaceman ctl quit`.
+
 ## Binary cache
 
 emerald (x86_64-linux) cannot build darwin derivations, so each Intel Mac
