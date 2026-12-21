@@ -257,6 +257,13 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # WHY: Anomaly's Hex local voice dictation for Linux desktops, through
+    # upstream's own Home Manager module (decision 0003).
+    hex = {
+      url = "github:anomalyco/hex";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
 
     zellij-vivid-rounded = {
       url = "github:deepwatrcreatur/nix-zellij-vivid-rounded";

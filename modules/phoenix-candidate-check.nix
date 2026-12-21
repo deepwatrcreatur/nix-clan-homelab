@@ -220,6 +220,9 @@ in
           || lib.hasInfix "SMART-TV" (builtins.readFile (lib.getExe (lib.findFirst (p: (p.name or "") == "youtube-tv") null home.home.packages)));
         assert home.programs.linuxbrew.enable;
         assert home.programs.herdr.desktopApp.enable;
+        # WHY: Hex dictation starts with niri's graphical session (docs/hex.md).
+        assert home.programs.hex.enable && home.programs.hex.autostart;
+        assert home.systemd.user.services.hex.Install.WantedBy == [ "graphical-session.target" ];
         assert home.programs.noctalia.enable;
         assert home.programs.vicinae.enable;
         assert fnox.secretDefinitions.DEEPSEEK_API_KEY.provider == "age";
