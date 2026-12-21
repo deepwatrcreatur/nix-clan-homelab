@@ -4,6 +4,9 @@
   den.aspects.service-homebridge.nixos =
     { pkgs, ... }:
     {
+      # WHY: newer Homebridge and UI than nixos-26.05 ships.
+      nixpkgs.overlays = [ (import ../_packages/homebridge-overlay.nix) ];
+
       services.homebridge = {
         enable = true;
         openFirewall = true;
