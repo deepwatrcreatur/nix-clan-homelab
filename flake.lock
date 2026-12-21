@@ -2089,6 +2089,8 @@
         "plasma-manager": "plasma-manager",
         "qmd": "qmd",
         "rex": "rex",
+        "rust-overlay": "rust-overlay_3",
+        "spaceman-src": "spaceman-src",
         "strata": "strata",
         "systems-x86_64-darwin": "systems-x86_64-darwin",
         "tesla-inference-flake": "tesla-inference-flake",
@@ -2138,6 +2140,26 @@
         "type": "github"
       }
     },
+    "rust-overlay_3": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-darwin"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797842411,
+        "narHash": "sha256-8nGcDiriZBI7ROvf+UuLGXMeDtNvRxAADfAHt90TKMo=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "eb3ba250edb172dd250eb0665c8e46b39f6a7e8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
     "sops-nix": {
       "inputs": {
         "nixpkgs": [
@@ -2174,6 +2196,23 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "spaceman-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795999997,
+        "narHash": "sha256-9PZHMMXd+AxHf02Yi5iEaqg+5QkG58z3i/T1CbiZDDQ=",
+        "owner": "anomalyco",
+        "repo": "spaceman",
+        "rev": "c34c57fb0a78aac387e7914917fceea97786e16e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anomalyco",
+        "ref": "v0.3.8",
+        "repo": "spaceman",
         "type": "github"
       }
     },
