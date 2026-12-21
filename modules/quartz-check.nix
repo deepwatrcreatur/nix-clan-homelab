@@ -8,7 +8,6 @@
     let
       quartz = config.flake.nixosConfigurations.quartz.config;
       routerBackup = config.flake.nixosConfigurations.router-backup.config;
-      homeserver = config.flake.nixosConfigurations.homeserver.config;
       devices = config.homelab.hosts.router-backup.router.devices;
       profile = lib.findFirst (p: p.name == "router-backup") null quartz.virtualisation.incus.preseed.profiles;
       networks = lib.attrValues quartz.systemd.network.networks;
@@ -27,10 +26,11 @@
     {
       checks.quartz-router-backup =
         assert quartz.virtualisation.incus.enable;
-        # INVARIANT: until nch-sny.76.7 moves their state, Homebridge (same
-        # HomeKit bridge ID) and Gatus (alerts) run only on the homeserver LXC.
-        assert !quartz.services.homebridge.enable && homeserver.services.homebridge.enable;
-        assert !quartz.services.gatus.enable && homeserver.services.gatus.enable;
+        # WHY: quartz runs homeserver's services and answers on its address
+        # (nch-sny.76.7).
+        assert quartz.services.homebridge.enable && quartz.services.gatus.enable;
+        assert lib.elem "${config.homelab.hosts.homeserver.addresses.ip}/16"
+          quartz.systemd.network.networks."40-br-lan".address;
         # WHY: the attic-cache substituter is a short name.
         assert quartz.systemd.network.networks."40-br-lan".dhcpV4Config.UseDomains == true;
         assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));

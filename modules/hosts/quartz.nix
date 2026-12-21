@@ -35,13 +35,6 @@ in
       ];
       boot.kernelModules = [ "vfio-pci" ];
 
-      # WHY: held off until nch-sny.76.7 moves their state from the homeserver
-      # LXC. With empty state, quartz's Homebridge advertises the LXC's HomeKit
-      # bridge ID (0E:10:11:69:00:01) unpaired, and a second Gatus sends
-      # duplicate alerts. Remove both lines when the LXC's copies stop.
-      services.homebridge.enable = lib.mkForce false;
-      services.gatus.enable = lib.mkForce false;
-
       networking.useNetworkd = true;
       # WHY: its switch port forwards about 32 s after link-up (spanning
       # tree without a fast-start edge port), so DHCP lands at ~40 s and the
@@ -91,6 +84,12 @@ in
             # WHY: short names (attic-cache, the substituter) need the
             # router's search domain, as in lxc-networking.nix.
             dhcpV4Config.UseDomains = true;
+            # WHY: quartz took over homeserver's services and its address
+            # (nch-sny.76.7), so clients, bookmarks and Caddy that use
+            # 10.10.11.69 or the homeserver/semaphore names keep working.
+            # INVARIANT: only while the homeserver LXC stays stopped; it
+            # holds a Kea reservation for this address.
+            address = [ "${config.homelab.hosts.homeserver.addresses.ip}/16" ];
             linkConfig.RequiredForOnline = "routable";
           };
           # WHY: the sync network is router-backup's management link to

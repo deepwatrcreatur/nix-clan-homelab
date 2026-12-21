@@ -176,9 +176,10 @@
     system = "x86_64-linux";
     addresses.ip = "10.10.11.69";
     sshUser = "deepwatrcreatur";
-    aliases = [ "semaphore" ];
-    description = "Home automation, Semaphore Ansible UI";
-    migrated = true;
+    description = "Retired homeserver LXC (pve-rog CT 569), stopped and kept for rollback";
+    # WHY: retired 2026-12-21 (nch-sny.76.7): quartz runs its services and
+    # answers on its address and names (quartz's aliases, modules/hosts/quartz.nix).
+    archived = true;
     dhcpReservation = { macAddress = "BC:24:11:A9:BB:ED"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
@@ -302,6 +303,9 @@
     addresses.ip = "10.10.11.57";
     sshUser = "deepwatrcreatur";
     description = "Bare-metal homeserver services and Incus host for router-backup (was pve-strix)";
+    # WHY: took over homeserver's services (nch-sny.76.7); the RustDesk relay is
+    # homeserver.<domain> and bookmarks use both names.
+    aliases = [ "homeserver" "semaphore" ];
     # WHY: installed 2026-12-21 (nch-sny.76.5); docs/decisions/0008-quartz-router-vm.md
     migrated = true;
     # WHY: br-lan carries the 82599 port 0 MAC, so the reservation holds the

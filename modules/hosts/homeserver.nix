@@ -1,5 +1,5 @@
-# WHY: Homeserver LXC guest as a Clan candidate (nch-sny.16): container
-# plumbing plus the homeserver-services aspect, which quartz shares (nch-sny.76).
+# WHY: the retired homeserver LXC guest (nch-sny.16; archived 2026-12-21, nch-sny.76.7):
+# container plumbing plus homeserver-services, which quartz now runs. Kept for rollback.
 { den, ... }:
 {
   den.aspects.homeserver = {

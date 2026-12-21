@@ -53,11 +53,14 @@ With the user present and a console attached.
    it to `vrrp`. That switch makes elitedesk's next deploy the pairing
    deploy ([router-vrrp.md](router-vrrp.md)).
 
-## Until homeserver's state moves (nch-sny.76.7)
+## homeserver's services (nch-sny.76.7)
 
-quartz runs homeserver's services from its first boot, with empty state.
-Homebridge and Gatus are forced off on quartz (`modules/hosts/quartz.nix`,
-asserted by `checks.quartz-router-backup`): quartz's Homebridge would
-advertise the LXC's HomeKit bridge ID unpaired, and a second Gatus doubles
-every alert. Turn them on as each one's state moves over and the LXC's copy
-stops.
+On 2026-12-21 homeserver's services moved from the LXC (pve-rog CT 569) to
+quartz with their state: Homebridge (same HomeKit bridge, pairings kept),
+Semaphore (database and `config.json`, which holds the key that encrypts its
+stored secrets), Roundtable, the RustDesk server (`id_ed25519`, so clients
+keep trusting it) and Gatus. quartz also answers on the LXC's address,
+10.10.11.69, and carries the `homeserver` and `semaphore` names as aliases,
+so nothing that uses them needed changing. The `homeserver` inventory entry
+is archived, so fleet-status and fleet-deploy skip it. The LXC is stopped with `onboot 0` and kept for rollback:
+stop quartz's copies, remove the address, start the LXC.
