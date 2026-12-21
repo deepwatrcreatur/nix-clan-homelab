@@ -3,6 +3,17 @@
 # this overlay once the nixpkgs release carries these versions or newer.
 # UPSTREAM: pkgs/by-name/ho/homebridge{,-config-ui-x}/package.nix in nixpkgs;
 # keep the attributes below in step with those recipes.
+/**
+  Overlay that pins Homebridge and homebridge-config-ui-x newer than nixpkgs.
+
+  # Inputs
+
+  `final`
+  : the package set after all overlays (fetchers, autoPatchelfHook)
+
+  `prev`
+  : the package set before this overlay (the recipes being overridden)
+*/
 final: prev: {
   homebridge = prev.homebridge.overrideAttrs (_: rec {
     version = "2.6.0";
