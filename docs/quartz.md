@@ -60,6 +60,7 @@ quartz with their state: Homebridge (same HomeKit bridge, pairings kept),
 Semaphore (database and `config.json`, which holds the key that encrypts its
 stored secrets), Roundtable, the RustDesk server (`id_ed25519`, so clients
 keep trusting it) and Gatus. quartz also answers on the LXC's address,
-10.10.11.69, so nothing that uses it or the `homeserver`/`semaphore` names
-needed changing. The LXC is stopped with `onboot 0` and kept for rollback:
+10.10.11.69, and carries the `homeserver` and `semaphore` names as aliases,
+so nothing that uses them needed changing. The `homeserver` inventory entry
+is archived, so fleet-status and fleet-deploy skip it. The LXC is stopped with `onboot 0` and kept for rollback:
 stop quartz's copies, remove the address, start the LXC.

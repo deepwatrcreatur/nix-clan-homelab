@@ -22,6 +22,9 @@ in
       # WHY: the host serving the dashboard (homeserver, later quartz) must
       # accept requests to its own address.
       selfIp = hosts.${config.networking.hostName}.addresses.ip;
+      # WHY: quartz also answers on the retired homeserver LXC's address
+      # (nch-sny.76.7), where bookmarks to the dashboard still point.
+      legacyIp = hosts.homeserver.addresses.ip;
     in
     {
     # WHY: the status dots exec ping as homepage's DynamicUser. homeserver is
@@ -34,7 +37,7 @@ in
       enable = true;
       listenPort = 8082;
       openFirewall = true;
-      allowedHosts = "homelab.${domain},${selfIp}:8082,127.0.0.1:8082,localhost:8082";
+      allowedHosts = "homelab.${domain},${selfIp}:8082,${legacyIp}:8082,127.0.0.1:8082,localhost:8082";
 
       settings = {
         title = "Deepwater Homelab";
