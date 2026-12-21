@@ -52,3 +52,12 @@ With the user present and a console attached.
    in `standby` mode (WAN down, no keepalived) until `nch-sny.76.6` switches
    it to `vrrp`. That switch makes elitedesk's next deploy the pairing
    deploy ([router-vrrp.md](router-vrrp.md)).
+
+## Until homeserver's state moves (nch-sny.76.7)
+
+quartz runs homeserver's services from its first boot, with empty state.
+Homebridge and Gatus are forced off on quartz (`modules/hosts/quartz.nix`,
+asserted by `checks.quartz-router-backup`): quartz's Homebridge would
+advertise the LXC's HomeKit bridge ID unpaired, and a second Gatus doubles
+every alert. Turn them on as each one's state moves over and the LXC's copy
+stops.
