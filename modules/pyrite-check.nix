@@ -8,6 +8,7 @@
     let
       darwin = config.flake.darwinConfigurations.pyrite.config;
       casks = map (c: c.name) darwin.homebrew.casks;
+      amethystCasks = map (c: c.name) config.flake.darwinConfigurations.amethyst.config.homebrew.casks;
       # WHY: pyrite declares no rsync jobs yet; evaluate one so a broken
       # launchd mapping fails here instead of on the first real job.
       withJob = (config.flake.darwinConfigurations.pyrite.extendModules {
@@ -30,7 +31,7 @@
       beadsQ = lib.findFirst (p: (p.name or "") == "beads-q") null home.home.packages;
       brews = map (b: b.name) darwin.homebrew.brews;
       systemNames = map (p: p.pname or p.name) darwin.environment.systemPackages;
-      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" "iina" "megacmd-app" "neohtop" ];
+      expected = [ "betterdisplay" "cmux" "ghostty" "karabiner-elements" "visual-studio-code" "zoom" "claude-code" "codex" "iina" "megacmd-app" "neohtop" "handy" ];
     in
     {
       checks.pyrite-darwin =
@@ -58,6 +59,7 @@
         assert !(darwin.launchd.daemons ? attic-watch-store) && !(home.launchd.agents ? attic-watch-store);
         assert lib.hasInfix "token-file" home.xdg.configFile."attic/config.toml".text;
         assert lib.all (c: lib.elem c casks) expected;
+        assert lib.elem "handy" amethystCasks;
         assert !(lib.elem "raycast" casks);
         assert darwin.system.defaults.dock.orientation == "left";
         assert darwin.system.defaults.finder.ShowPathbar;
