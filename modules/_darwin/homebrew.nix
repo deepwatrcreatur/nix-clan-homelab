@@ -67,6 +67,8 @@ in
       "gitkraken"
       "google-chrome"
       "hammerspoon"
+      # WHY: Hex has no Intel Mac build; Handy provides local dictation via an Intel cask.
+      "handy"
       # WHY: mpv-based media player; the cask stays current on Intel, while
       # nixpkgs' iina lags and loses x86_64-darwin after 26.05.
       "iina"
