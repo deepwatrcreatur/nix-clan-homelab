@@ -62,8 +62,9 @@ stored secrets), Roundtable, the RustDesk server (`id_ed25519`, so clients
 keep trusting it) and Gatus. quartz also answers on the LXC's address,
 10.10.11.69, and carries the `homeserver` and `semaphore` names as aliases,
 so nothing that uses them needed changing. The `homeserver` inventory entry
-is archived, so fleet-status and fleet-deploy skip it. The LXC is stopped with `onboot 0` and kept for rollback:
-stop quartz's copies, remove the address, start the LXC.
+is archived, so fleet-status and fleet-deploy skip it; it stays to hold
+the address and names for quartz. The LXC was kept stopped for rollback and
+deleted on 2026-12-23, along with its machine key, vars and legacy host key.
 
 ## Updating Homebridge
 

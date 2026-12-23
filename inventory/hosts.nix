@@ -176,11 +176,12 @@
     system = "x86_64-linux";
     addresses.ip = "10.10.11.69";
     sshUser = "deepwatrcreatur";
-    description = "Retired homeserver LXC (pve-rog CT 569), stopped and kept for rollback";
+    description = "Retired homeserver LXC (pve-rog CT 569, deleted 2026-12-23); its address now belongs to quartz";
     # WHY: retired 2026-12-21 (nch-sny.76.7): quartz runs its services and
     # answers on its address and names (quartz's aliases, modules/hosts/quartz.nix).
+    # INVARIANT: keep this entry while quartz holds 10.10.11.69: it is that
+    # address's only record in the inventory (Caddy, Homepage, quartz-check).
     archived = true;
-    dhcpReservation = { macAddress = "BC:24:11:A9:BB:ED"; scope = "LAN"; };
     roles = [
       "remoteBuilderClient"
       "lxc"
