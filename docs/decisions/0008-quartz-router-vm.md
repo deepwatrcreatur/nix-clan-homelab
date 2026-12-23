@@ -18,8 +18,8 @@ quartz is two NixOS machines on one box:
 |---|---|---|
 | WAN | I226 dual 2.5G card in `PCIEX16_1`, port with MAC 02:76:c6:01:2a:b0 (`0a:00.0`) | router-backup only (that port passed through with VFIO) |
 | LAN | 82599 port 1, 10G to the switch SFP+ | Host bridge: quartz's own LAN address and the VM's virtio LAN NIC |
-| VRRP / conntrackd sync | 82599 port 2, to elitedesk's management network | Host bridge with no host address; only the VM's virtio NIC |
-| Spare | I226 port with MAC 02:76:c6:01:2a:af (`09:00.0`), onboard I211 | quartz host |
+| VRRP / conntrackd sync | I226 port with MAC 02:76:c6:01:2a:af (`09:00.0`), capped at 1 Gb, to elitedesk's management network (changed from 82599 port 2 on 2026-12-23, `docs/quartz.md`) | Host bridge with no host address; only the VM's virtio NIC |
+| Spare | 82599 port 2, onboard I211 | quartz host |
 
 - elitedesk stays the preferred router. The VM takes `vrrpPriority = 100`,
   as router had.
