@@ -31,6 +31,9 @@ no VRRP member, so elitedesk stays a lone member.
 - That port drops its link within milliseconds at 2500 Mb/s on the current
   switch, with two different cables (2026-12-23), so a `.link` file
   advertises 1000BASE-T only. Sync traffic is small.
+- Incus turns on `br_netfilter`, so bridged frames pass quartz's
+  reverse-path filter; `br-sync` is exempt from it, since quartz has no
+  route to the sync subnet there and dropped everything router-backup sent.
 - Until the management network gets its own switch, both sync ports are on
   the LAN switch, so the sync network shares the LAN's layer 2. Give it its
   own switch or VLAN before pairing (nch-sny.76.6): conntrackd's sync is

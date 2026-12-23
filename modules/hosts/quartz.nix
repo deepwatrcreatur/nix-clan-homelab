@@ -47,6 +47,14 @@ in
       systemd.network.wait-online.timeout = lib.mkForce 90;
       # WHY: Incus on NixOS requires the nftables firewall backend.
       networking.nftables.enable = true;
+      # GOTCHA: Incus enables br_netfilter, so bridged frames pass the host's
+      # reverse-path filter. quartz has no route to the sync subnet on
+      # br-sync (no address there), so the strict check dropped every packet
+      # router-backup sent over it (2026-12-23). The host is only a switch on
+      # that bridge.
+      networking.firewall.extraReversePathFilterRules = ''
+        iifname "br-sync" accept
+      '';
 
       systemd.network = {
         # GOTCHA: at 2500 Mb/s this I226 port drops its link within 4 ms of
