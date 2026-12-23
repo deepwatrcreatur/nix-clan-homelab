@@ -222,11 +222,11 @@ running system: on 2026-12-12 only `disk2s1` had
   backup is a starting point for it, not a drop-in. `--tags efi_restore`
   writes an archive onto one partition only with an exact confirmation
   (`tasks/efi_restore.yml`), and backs that partition up first.
-- On Bluetooth-less `iMac20,1` builds like `pyrite`, blocking
-  `com.apple.iokit.IOBluetoothFamily` in `Kernel -> Block` stops the 31 s
-  `bluetoothd`/`BlueTool` `/dev/cu.BLTH` crash loop; see
-  [`docs/pyrite-mach-ports.md`](pyrite-mach-ports.md) for the block entry and
-  `mach-ports-report`.
+- On Bluetooth-less hackintoshes (`pyrite` on `iMac20,1`, `amethyst` on
+  `MacPro7,1`), blocking `com.apple.iokit.IOBluetoothFamily` in
+  `Kernel -> Block` stops the 31 s `bluetoothd`/`BlueTool` `/dev/cu.BLTH` crash
+  loop; see [`docs/darwin-mach-ports.md`](darwin-mach-ports.md) for the block
+  entry and `mach-ports-report`.
 
 ## Secrets
 

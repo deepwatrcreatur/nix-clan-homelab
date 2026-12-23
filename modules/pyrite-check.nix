@@ -100,11 +100,15 @@
           darwin.home-manager.users.${darwin.system.primaryUser}.home.activation.npmGlobalPackages.data;
         assert !(lib.any (k: lib.elem k determinateOnly) (lib.attrNames darwin.nix.settings));
         assert lib.elem "rsync" systemNames && lib.elem "lazyrsync" systemNames;
-        # WHY: pyrite samples Mach port counts and captures lsmp snapshots when
-        # WindowServer crosses leak thresholds (docs/pyrite-mach-ports.md).
+        # WHY: every Intel hackintosh (pyrite, amethyst) samples Mach port counts
+        # and captures lsmp snapshots when WindowServer crosses leak thresholds
+        # (docs/darwin-mach-ports.md).
         assert lib.elem "mach-ports-report" systemNames;
         assert darwin.launchd.daemons ? mach-port-monitor
           && darwin.launchd.daemons.mach-port-monitor.serviceConfig.StartInterval == 300;
+        assert lib.any (p: (p.pname or p.name) == "mach-ports-report")
+          config.flake.darwinConfigurations.amethyst.config.environment.systemPackages;
+        assert config.flake.darwinConfigurations.amethyst.config.launchd.daemons ? mach-port-monitor;
         assert (lib.head sampleAgent.StartCalendarInterval).Hour == 2;
         assert lib.hasPrefix "/Users/" sampleAgent.StandardOutPath;
         assert lib.hasInfix "AutomaticallyInstallMacOSUpdates -bool false"

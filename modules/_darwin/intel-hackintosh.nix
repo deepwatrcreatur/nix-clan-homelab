@@ -11,6 +11,7 @@ in
     inputs.home-manager.darwinModules.home-manager
     (import ./homebrew.nix { inherit (inputs) nix-homebrew; })
     ./macos-defaults.nix
+    ./mach-port-monitor.nix
     ./rsync-enhanced.nix
     ./attic-cache.nix
   ];

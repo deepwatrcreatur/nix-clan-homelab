@@ -1,7 +1,7 @@
-# Diagnosing Mach port leaks on pyrite
+# Diagnosing Mach port leaks on the Intel hackintoshes
 
-On 2026-12-22 at 23:38:30, `WindowServer` (PID 209, running ~95 h since boot)
-was killed by the kernel with exit reason `namespace: 30`
+On 2026-12-22 at 23:38:30, `pyrite`'s `WindowServer` (PID 209, running ~95 h
+since boot) was killed by the kernel with exit reason `namespace: 30`
 (`OS_REASON_PORT_SPACE`), `code: 0xc40000000004aaaa` (`305,834` Mach ports,
 macOS's per-task Mach port ceiling). `loginwindow` immediately tore down the
 GUI session (`directLogoutReason:WindowServerExited`), returning to the login
@@ -9,9 +9,10 @@ screen without rebooting the machine.
 
 ## Monitoring (`mach-ports-report`)
 
-`modules/_darwin/hosts/pyrite.nix` runs a root `launchd` daemon
-(`org.nixos.mach-port-monitor`) every five minutes, writing CSVs to
-`/var/log/mach-port-monitor/`:
+`modules/_darwin/mach-port-monitor.nix` (imported by
+`modules/_darwin/intel-hackintosh.nix`, so active on both `pyrite` and
+`amethyst`) runs a root `launchd` daemon (`org.nixos.mach-port-monitor`) every
+five minutes, writing CSVs to `/var/log/mach-port-monitor/`:
 
 | File | Contents |
 | --- | --- |
@@ -32,19 +33,25 @@ gzcat /var/log/mach-port-monitor/ws-lsmp-*.txt.gz | awk '/send/ {print $NF}' | s
 
 ## Stopping the `bluetoothd` / `BlueTool` crash loop (OpenCore)
 
-`pyrite` has no Wi-Fi or Bluetooth hardware, yet its `iMac20,1` SMBIOS causes
-Apple's `com.apple.iokit.IOBluetoothFamily` to attach `IOBluetoothHCIController`
-expecting a Broadcom UART chip (`BCM_4350C2`) at `/dev/cu.BLTH`. Every 31 s,
-`BlueTool -R` fails to open `/dev/cu.BLTH` and `bluetoothd` exits `1` and
-respawns (>11,000 runs in 4 days). Each restart leaks ~4 Mach ports into
-`WirelessRadioManagerd` (~450 ports/hour) and forces `WindowServer` to
-disconnect and reconnect `com.apple.server.bluetooth.general.xpc`.
+Both Bluetooth-less hackintoshes (`pyrite` on `iMac20,1` and `amethyst` on
+`MacPro7,1`) show the same ghost UART Bluetooth controller
+(`Chipset: BCM_4350C2`, `Transport: UART`, `Address: NULL`) because Apple's
+`com.apple.iokit.IOBluetoothFamily` attaches `IOBluetoothHCIController`
+expecting `/dev/cu.BLTH`. Every 31 s, `BlueTool -R` fails to open
+`/dev/cu.BLTH` and `bluetoothd` exits `1` and respawns (>11,000 runs in 4 days
+on `pyrite`, >9,400 runs in 3.5 days on `amethyst`). Each restart leaks ~4 Mach
+ports into `WirelessRadioManagerd` (~450 ports/hour) and ~2 ports into
+`audioaccessoryd`, and forces `WindowServer` to disconnect and reconnect
+`com.apple.server.bluetooth.general.xpc`.
+
+(`amethyst`'s `WindowServer` stayed at ~3,700 ports across 9,494 `bluetoothd`
+restarts, indicating the `WindowServer` leak on `pyrite` has an additional
+`pyrite`-specific trigger that `mach-port-monitor` + `lsmp` will isolate.)
 
 Because SIP is enabled (`csr-active-config = 00000000`), `nix-darwin` cannot
 disable `/System/Library/LaunchDaemons/com.apple.bluetoothd.plist`. Instead,
-block `IOBluetoothFamily` (which has 0 kernel dependents on `pyrite`) in
-OpenCore's `EFI/OC/config.plist` on the NVMe EFI (`disk2s1`) under
-`Kernel -> Block`:
+block `IOBluetoothFamily` (which has 0 kernel dependents on both hosts) in
+OpenCore's `EFI/OC/config.plist` under `Kernel -> Block`:
 
 ```xml
 <dict>

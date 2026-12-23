@@ -1,6 +1,7 @@
-# WHY: on 2026-12-22 WindowServer was killed with OS_REASON_PORT_SPACE
-# (0xc40000000004aaaa, 305,834 Mach ports) and bluetoothd crash-loops every 31s
-# on this Bluetooth-less iMac20,1 hackintosh (docs/pyrite-mach-ports.md).
+# WHY: on 2026-12-22 pyrite's WindowServer was killed with OS_REASON_PORT_SPACE
+# (0xc40000000004aaaa, 305,834 Mach ports), and both Bluetooth-less hackintoshes
+# (pyrite and amethyst) hit a 31s bluetoothd crash loop leaking Mach ports
+# (docs/darwin-mach-ports.md).
 { pkgs, ... }:
 let
   logDir = "/var/log/mach-port-monitor";
