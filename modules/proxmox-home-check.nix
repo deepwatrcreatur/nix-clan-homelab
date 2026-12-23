@@ -93,7 +93,6 @@
           '';
     in
     {
-      checks.pve-strix-home-parity = mkProxmoxHomeCheck "pve-strix";
       checks.pve-rog-home-parity = mkProxmoxHomeCheck "pve-rog";
     };
 }

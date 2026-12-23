@@ -127,6 +127,11 @@ was changed.
 
 ### PVE-Strix standalone Home Manager candidate
 
+Retired: pve-strix was reinstalled as bare-metal quartz on 2026-12-21, and
+`root@pve-strix` and its parity check were removed (`nch-sny.76.8`). The
+notes below are history; `root@pve-rog` and `pve-rog-home-parity` follow the
+same pattern.
+
 The PVE-Strix root Home Manager profile is exposed as the standalone den home
 `root@pve-strix`. It imports the existing Unified root and Proxmox profile
 modules while the PVE system configuration remains under Unified. The

@@ -5,7 +5,7 @@
 #
 # Examples:
 #   sign-host-certificate.sh pve-rog root@10.10.11.53
-#   sign-host-certificate.sh pve-strix root@10.10.11.57
+#   sign-host-certificate.sh pve-rog root@10.10.11.53
 
 set -euo pipefail
 

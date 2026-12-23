@@ -108,7 +108,6 @@ in
         "netdata"
         "prometheus"
         "proxmox"
-        "pve-strix-ui"
         "standby-grafana"
         "plex"
         "synology"
@@ -294,7 +293,7 @@ EOF
 
             # 3. Verify RFC 4255 (SHA-1) and RFC 6594 (SHA-256) SSHFP records for
             # both Clan-managed hosts and legacy-key hosts.
-            for host in elitedesk lattitude phoenix emerald quartz pve-strix pve-rog; do
+            for host in elitedesk lattitude phoenix emerald quartz pve-rog; do
               grep -qE "^''${host}\.${domain}\. IN SSHFP 4 1 [0-9a-f]{40}$" "$zone"
               grep -qE "^''${host}\.${domain}\. IN SSHFP 4 2 [0-9a-f]{64}$" "$zone"
               jq -e --arg h "$host" '.[$h] | length == 2' ${dnsSshfpRecords} >/dev/null

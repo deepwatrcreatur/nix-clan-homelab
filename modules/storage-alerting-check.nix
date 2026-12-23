@@ -31,9 +31,6 @@
           "DiskSmartFailed"
         ];
         assert lib.assertMsg (lib.elem "pve-rog" (hostsIn "fleet-smartctl")) "pve-rog missing from fleet-smartctl";
-        # pve-strix is being retired for bare metal; no exporter there.
-        assert !(lib.elem "pve-strix" (hostsIn "fleet-smartctl"));
-        assert exporter "pve-strix" == { };
         # SECURITY: Proxmox's firewall is off; the unit itself must filter.
         assert rog.IPAddressDeny == "any";
         assert lib.hasInfix "--web.listen-address=${hosts.pve-rog.addresses.ip}:" (builtins.head rog.ExecStart);

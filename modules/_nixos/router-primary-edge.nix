@@ -117,10 +117,9 @@ let
       redir / /web/index.html 302
       reverse_proxy ${hosts.synology-dsm.addresses.ip}:32400
     '';
-    # WHY: Keep pve-rog.* and pve-strix.* pointing at their host IPs for direct SSH access;
-    # expose their Proxmox web UIs over HTTPS via Caddy (LAN/Tailscale-only).
+    # WHY: Keep pve-rog.* pointing at its host IP for direct SSH access;
+    # expose its Proxmox web UI over HTTPS via Caddy (LAN/Tailscale-only).
     "${fqdn "proxmox"}".extraConfig = restricted (insecureHttps "${hosts.pve-rog.addresses.ip}:8006");
-    "${fqdn "pve-strix-ui"}".extraConfig = restricted (insecureHttps "${hosts.pve-strix.addresses.ip}:8006");
     # WHY: Allow GitHub App webhook deliveries (HMAC-SHA256 verified by Buildbot) while
     # keeping the Buildbot UI and API strictly LAN/Tailscale-only (Authentik OIDC).
     "${fqdn "ci"}".extraConfig = ''

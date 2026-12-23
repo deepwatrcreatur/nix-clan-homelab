@@ -169,14 +169,6 @@ in
               };
             }
             {
-              "Proxmox (Strix)" = {
-                icon = "proxmox.png";
-                href = "https://${hosts.pve-strix.addresses.ip}:8006";
-                description = "Secondary virtualization hypervisor";
-                ping = hosts.pve-strix.addresses.ip;
-              };
-            }
-            {
               "Synology DSM" = {
                 icon = "synology.png";
                 href = "https://synology.${domain}";
