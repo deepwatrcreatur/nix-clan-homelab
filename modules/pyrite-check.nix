@@ -105,7 +105,8 @@
         # (docs/darwin-mach-ports.md).
         assert lib.elem "mach-ports-report" systemNames;
         assert darwin.launchd.daemons ? mach-port-monitor
-          && darwin.launchd.daemons.mach-port-monitor.serviceConfig.StartInterval == 300;
+          && darwin.launchd.daemons.mach-port-monitor.serviceConfig.StartInterval == 300
+          && darwin.launchd.daemons.mach-port-monitor.serviceConfig.StandardErrorPath == "/var/log/mach-port-monitor.err";
         assert lib.any (p: (p.pname or p.name) == "mach-ports-report")
           config.flake.darwinConfigurations.amethyst.config.environment.systemPackages;
         assert config.flake.darwinConfigurations.amethyst.config.launchd.daemons ? mach-port-monitor;

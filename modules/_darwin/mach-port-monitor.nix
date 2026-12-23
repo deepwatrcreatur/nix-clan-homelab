@@ -185,7 +185,9 @@ in
       ProgramArguments = [ "${machPortMonitor}/bin/mach-port-monitor" ];
       RunAtLoad = true;
       StartInterval = 300;
-      StandardErrorPath = "${logDir}/daemon.err";
+      # WHY: launchd requires StandardErrorPath's parent directory to exist
+      # before loading the plist; /var/log always exists on first deploy.
+      StandardErrorPath = "/var/log/mach-port-monitor.err";
     };
   };
 }
