@@ -87,8 +87,8 @@ in
             # WHY: quartz took over homeserver's services and its address
             # (nch-sny.76.7), so clients, bookmarks and Caddy that use
             # 10.10.11.69 or the homeserver/semaphore names keep working.
-            # INVARIANT: only while the homeserver LXC stays stopped; it
-            # holds a Kea reservation for this address.
+            # The LXC that held it was deleted on 2026-12-23; the archived
+            # `homeserver` inventory entry keeps the address reserved for quartz.
             address = [ "${config.homelab.hosts.homeserver.addresses.ip}/16" ];
             linkConfig.RequiredForOnline = "routable";
           };
