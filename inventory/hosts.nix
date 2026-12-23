@@ -291,11 +291,10 @@
     system = "x86_64-linux";
     addresses.ip = "10.10.11.57";
     sshUser = "root";
-    description = "Proxmox node - Strix";
-    roles = [
-      "remoteBuilderClient"
-      "proxmoxNode"
-    ];
+    # WHY: wiped and reinstalled as bare-metal quartz on 2026-12-21
+    # (nch-sny.76.5); quartz now holds this address. Kept for history.
+    archived = true;
+    description = "Retired Proxmox node (ASUS ROG Strix); hardware is now quartz";
   };
 
   quartz = {

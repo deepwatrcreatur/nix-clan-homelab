@@ -1,5 +1,5 @@
-# Standalone Home Manager configuration for Debian/Proxmox nodes (root@pve-rog,
-# root@pve-strix). Replaces the transitional inputs.unified-pve import so
+# Standalone Home Manager configuration for Debian/Proxmox nodes (root@pve-rog;
+# root@pve-strix retired with that node, nch-sny.76.8). Replaces the transitional inputs.unified-pve import so
 # Proxmox root homes are owned natively by nix-clan-homelab.
 {
   config,
@@ -38,11 +38,9 @@ let
 in
 {
   den.homes.${system} = {
-    "root@pve-strix" = mkProxmoxHome "pve-strix";
     "root@pve-rog" = mkProxmoxHome "pve-rog";
   };
 
-  den.aspects."root@pve-strix".includes = [ den.batteries.define-user ];
   den.aspects."root@pve-rog".includes = [ den.batteries.define-user ];
 
   den.aspects.root.homeManager =
