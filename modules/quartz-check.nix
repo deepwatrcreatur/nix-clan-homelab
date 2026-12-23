@@ -35,6 +35,7 @@
         assert lib.length (lib.filter (n: (n.networkConfig.Bridge or null) == "br-sync") networks) == 1;
         assert quartz.systemd.network.links."10-sync-port".linkConfig.Advertise == [ "1000baset-full" ];
         assert quartz.systemd.network.networks."30-spare-port".linkConfig.Unmanaged;
+        assert lib.hasInfix ''iifname "br-sync" accept'' quartz.networking.firewall.extraReversePathFilterRules;
         # WHY: the attic-cache substituter is a short name.
         assert quartz.systemd.network.networks."40-br-lan".dhcpV4Config.UseDomains == true;
         assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));
