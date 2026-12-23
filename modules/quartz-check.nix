@@ -31,6 +31,10 @@
         assert quartz.services.homebridge.enable && quartz.services.gatus.enable;
         assert lib.elem "${config.homelab.hosts.homeserver.addresses.ip}/16"
           quartz.systemd.network.networks."40-br-lan".address;
+        # WHY: br-sync has one port, the I226 capped at 1 Gb (docs/quartz.md).
+        assert lib.length (lib.filter (n: (n.networkConfig.Bridge or null) == "br-sync") networks) == 1;
+        assert quartz.systemd.network.links."10-sync-port".linkConfig.Advertise == [ "1000baset-full" ];
+        assert quartz.systemd.network.networks."30-spare-port".linkConfig.Unmanaged;
         # WHY: the attic-cache substituter is a short name.
         assert quartz.systemd.network.networks."40-br-lan".dhcpV4Config.UseDomains == true;
         assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));

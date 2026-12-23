@@ -5,9 +5,14 @@
 { config, den, lib, ... }:
 let
   routerBackup = config.homelab.hosts.router-backup.router.devices;
-  # 82599ES: port 0 to the switch SFP+ (LAN), port 1 for VRRP/conntrackd sync.
+  # 82599ES port 0 to the switch SFP+ (LAN); port 1 is unused.
   lanPortMac = "90:e2:ba:6c:e0:48";
-  syncPortMac = "90:e2:ba:6c:e0:49";
+  sparePortMac = "90:e2:ba:6c:e0:49";
+  # WHY: the sync network (VRRP/conntrackd, router-backup's management) runs
+  # on the I226 card's other RJ45 port, bridged on the host rather than passed
+  # through (2026-12-23). The onboard I211 cannot be passed through: it shares
+  # IOMMU group 18 with the 82599.
+  syncPortMac = "02:76:c6:01:2a:af";
   # INVARIANT: the I226 port whose permanent MAC is routerBackup.wan.mac
   # (checked 2026-12-19). It sits alone in its IOMMU group behind the card's
   # own PCIe switch, so Incus can pass it through.
@@ -44,6 +49,20 @@ in
       networking.nftables.enable = true;
 
       systemd.network = {
+        # GOTCHA: at 2500 Mb/s this I226 port drops its link within 4 ms of
+        # every link-up on the current switch, with two different cables
+        # (2026-12-23); capped at 1000BASE-T it holds. Sync traffic is small.
+        # Only the first matching .link file applies, so this one keeps the
+        # default naming and MAC policies or the port would lose its name.
+        links."10-sync-port" = {
+          matchConfig.PermanentMACAddress = syncPortMac;
+          linkConfig = {
+            NamePolicy = "keep kernel database onboard slot path";
+            AlternativeNamesPolicy = "database onboard slot path mac";
+            MACAddressPolicy = "persistent";
+            Advertise = [ "1000baset-full" ];
+          };
+        };
         netdevs = {
           # WHY: the bridge keeps port 0's MAC, so the Kea reservation for
           # that MAC (inventory dhcpReservation) gives quartz its address.
@@ -64,10 +83,18 @@ in
             matchConfig.PermanentMACAddress = lanPortMac;
             networkConfig.Bridge = "br-lan";
           };
+          # INVARIANT: br-sync has one physical port. It runs no spanning
+          # tree, so two ports cabled to one switch would loop.
           "30-sync-port" = {
             matchConfig.PermanentMACAddress = syncPortMac;
             networkConfig.Bridge = "br-sync";
             linkConfig.RequiredForOnline = "no";
+          };
+          # WHY: facter's per-NIC 40-*.network files run DHCP on every port;
+          # a spare port cabled by mistake must not join the LAN on its own.
+          "30-spare-port" = {
+            matchConfig.PermanentMACAddress = sparePortMac;
+            linkConfig.Unmanaged = true;
           };
           # SECURITY: the WAN port belongs to router-backup. The host never
           # configures it, even before Incus binds it to vfio-pci.

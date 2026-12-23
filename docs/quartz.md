@@ -14,9 +14,9 @@ no VRRP member, so elitedesk stays a lone member.
 | Part | Detail |
 |---|---|
 | Board, CPU | ASUS ROG Strix B450-F, Ryzen 5 3600, 109 GB RAM |
-| `PCIEX16_1` | I226-V dual 2.5G. Each port has its own IOMMU group (the card has a PCIe switch). `0a:00.0`, MAC 02:76:c6:01:2a:b0: router-backup's WAN. `09:00.0`, MAC …:af: spare |
+| `PCIEX16_1` | I226-V dual 2.5G. Each port has its own IOMMU group (the card has a PCIe switch). `0a:00.0`, MAC 02:76:c6:01:2a:b0: router-backup's WAN. `09:00.0`, MAC …:af: the sync network, capped at 1 Gb |
 | `PCIEX16_2` | GeForce 9500 GS (console; the Ryzen has no iGPU) |
-| `PCIEX16_3` (chipset) | 82599ES: port 0 (…:e0:48) LAN to the switch SFP+, port 1 (…:e0:49) sync |
+| `PCIEX16_3` (chipset) | 82599ES: port 0 (…:e0:48) LAN to the switch SFP+, port 1 (…:e0:49) unused |
 | Onboard | I211 (spare). Everything on the chipset shares one IOMMU group, so none of it can be passed through |
 | Disks | WD SN750 500 GB: system (GRUB, ext4). WD SN580 2 TB: btrfs at `/var/lib/incus-pool`, the Incus pool |
 
@@ -24,10 +24,17 @@ no VRRP member, so elitedesk stays a lone member.
 
 - `br-lan` (82599 port 0) carries quartz's own address, 10.10.11.57 by Kea
   reservation on port 0's MAC, and router-backup's virtio LAN NIC.
-- `br-sync` (82599 port 1) carries only router-backup's virtio management
-  NIC (192.168.100.100/24) to elitedesk's management network. quartz has no
-  address there. Port 1 is SFP+ and elitedesk's `eno1` is RJ45: link them
-  with a 1000BASE-T SFP module or through a switch on that network.
+- `br-sync` (the I226 port `09:00.0`, MAC …:af) carries only router-backup's
+  virtio management NIC (192.168.100.100/24) to elitedesk's management
+  network (`eno1`, 192.168.100.98). quartz has no address there. The bridge
+  has a single physical port and no spanning tree.
+- That port drops its link within milliseconds at 2500 Mb/s on the current
+  switch, with two different cables (2026-12-23), so a `.link` file
+  advertises 1000BASE-T only. Sync traffic is small.
+- Until the management network gets its own switch, both sync ports are on
+  the LAN switch, so the sync network shares the LAN's layer 2. Give it its
+  own switch or VLAN before pairing (nch-sny.76.6): conntrackd's sync is
+  unauthenticated.
 - The WAN I226 port is `Unmanaged` in networkd. Incus binds it to vfio-pci
   when the VM starts. Do not cable it before the pairing bead: elitedesk
   presents the same WAN MAC.
