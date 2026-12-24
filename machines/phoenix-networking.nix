@@ -58,5 +58,23 @@
   # GOTCHA: matched by MAC, not name, so a renamed interface stays unmanaged.
   networking.networkmanager.unmanaged = [ "mac:d8:5e:d3:0a:1b:db" ];
 
+  # WHY: ConnectX-4 Lx port 1 is direct-cabled via 25GBASE-SR fiber to pyrite's
+  # ConnectX-4 Lx port 1 (192.168.80.2/24). never-default keeps all LAN/WAN
+  # routing on the 10G LAN port; matched by MAC so interface renames do not break it.
+  networking.networkmanager.ensureProfiles.profiles.pyrite-25g = {
+    connection = {
+      id = "pyrite-25g";
+      type = "ethernet";
+      autoconnect = true;
+    };
+    ethernet.mac-address = "24:8A:07:8D:66:87";
+    ipv4 = {
+      method = "manual";
+      address1 = "192.168.80.1/24";
+      never-default = true;
+    };
+    ipv6.method = "link-local";
+  };
+
   services.tailscale.enable = true;
 }
