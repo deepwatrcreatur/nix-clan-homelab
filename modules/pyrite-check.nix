@@ -80,6 +80,7 @@
         assert home.programs.youtube-tv.enable && lib.elem "youtube-tv-app" homeNames;
         assert home.programs.plex-htpc.enable && lib.elem "plex-htpc" casks;
         assert home.programs.htpc-switch.enable && lib.elem "hammerspoon" casks;
+        assert lib.hasInfix "karabiner-merge-rule" home.home.activation.htpcSwitchKarabiner.data;
         assert lib.hasInfix "hs.hotkey.bind" home.xdg.configFile."hammerspoon/init.lua".text;
         assert home.launchd.agents.hammerspoon.enable;
         assert lib.drop 4 (map (a: a.tile-data.file-data._CFURLString) darwin.system.defaults.dock.persistent-apps) == [ "/Applications/Plex HTPC.app" "/Users/deepwatrcreatur/Applications/Home Manager Apps/YouTube TV.app" ];

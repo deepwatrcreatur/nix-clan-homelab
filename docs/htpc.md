@@ -21,7 +21,7 @@ running gets started. `Cmd+Tab` and `Alt+Tab` still work as usual.
 - **Linux (niri)**: a niri key binding runs `htpc-switch`, which finds the
   windows with `niri msg windows`: Plex HTPC by an app ID containing `plex`,
   YouTube TV by the `youtube-tv` app ID its launcher sets with `--class`.
-  Change the key with `programs.htpc-switch.niriKey`.
+  Change the keys with `programs.htpc-switch.niriKeys`.
 - **macOS (Hammerspoon)**: `~/.config/hammerspoon/init.lua` binds the
   hotkey, and a login agent starts Hammerspoon (the Homebrew cask). The
   YouTube TV Chrome shares Chrome's bundle ID, so it is found by its
@@ -38,6 +38,25 @@ nixpkgs' `plex-htpc` (unfree, x86_64-linux only). On macOS, Home Manager
 cannot install casks, so `modules/_darwin/homebrew.nix` adds the
 `plex-htpc` Homebrew cask (a universal build) whenever the option is on.
 Sign in to Plex once on each machine.
+
+
+### Remote control
+
+The IR remote's USB receiver (HAOBO, 4842:0001) and similar remotes act as
+keyboards, so arrows, OK (Enter) and Back already drive both apps. Its
+**Home** button sends `KEY_HOMEPAGE`, which also runs the switch:
+
+- **Linux**: niri binds `XF86HomePage` (in `niriKeys`).
+- **macOS**: there is no key code Hammerspoon can bind for it (HID consumer
+  "AC Home"), so a Karabiner-Elements rule turns it into Ctrl+Option+Tab.
+  Home Manager activation merges the rule into
+  `~/.config/karabiner/karabiner.json` with `karabiner-merge-rule`, leaving
+  settings made in the Karabiner app alone; a symlinked `karabiner.json`
+  is skipped. Setting `programs.htpc-switch.karabinerRemoteHome = false`
+  removes the rule at the next switch.
+
+If a remote's Home button sends plain `KEY_HOME` instead, it is not bound:
+that is the keyboard Home key, which apps need for themselves.
 
 ## YouTube TV
 

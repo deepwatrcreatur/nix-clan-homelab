@@ -34,15 +34,51 @@ let
   };
 
   hsMods = "{ " + lib.concatMapStringsSep ", " (m: ''"${m}"'') cfg.hammerspoonKey.mods + " }";
+
+  # WHY: macOS gives the remote's Home button (HID consumer "AC Home") no key
+  # code Hammerspoon can bind, so Karabiner turns it into the Hammerspoon hotkey.
+  karabinerRule = pkgs.writeText "htpc-switch-karabiner-rule.json" (builtins.toJSON cfg.karabinerRule);
+  karabinerRuleData = {
+    description = "htpc-switch: remote Home button switches Plex HTPC / YouTube TV (nix-clan-homelab)";
+    manipulators = [{
+      type = "basic";
+      from.consumer_key_code = "ac_home";
+      to = [{
+        key_code = cfg.hammerspoonKey.key;
+        modifiers = map (m: { ctrl = "left_control"; alt = "left_option"; cmd = "left_command"; shift = "left_shift"; }.${m} or m) cfg.hammerspoonKey.mods;
+      }];
+    }];
+  };
+  karabinerMergeRule = pkgs.writeShellApplication {
+    name = "karabiner-merge-rule";
+    runtimeInputs = [ pkgs.jq pkgs.coreutils ];
+    text = builtins.readFile ./karabiner-merge-rule.sh;
+  };
 in
 {
   options.programs.htpc-switch = {
     enable = lib.mkEnableOption "the Plex HTPC / YouTube TV switch hotkey";
 
-    niriKey = lib.mkOption {
-      type = lib.types.str;
-      default = "Ctrl+Alt+Tab";
-      description = "niri key binding (Linux).";
+    niriKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      # WHY: XF86HomePage is the Home button on the IR remote's receiver
+      # (KEY_HOMEPAGE); docs/htpc.md#remote-control.
+      default = [ "Ctrl+Alt+Tab" "XF86HomePage" ];
+      description = "niri key bindings (Linux).";
+    };
+
+    karabinerRule = lib.mkOption {
+      type = lib.types.attrs;
+      readOnly = true;
+      internal = true;
+      default = karabinerRuleData;
+      description = "The Karabiner rule (checks.htpc-switch-karabiner tests it).";
+    };
+
+    karabinerRemoteHome = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "On macOS, add a Karabiner rule mapping a remote's Home button to the Hammerspoon hotkey.";
     };
 
     hammerspoonKey = {
@@ -69,7 +105,9 @@ in
 
     (lib.optionalAttrs (options.programs ? niri && options.programs.niri ? settings) {
       home.packages = [ niriSwitch ];
-      programs.niri.settings.binds.${cfg.niriKey}.action.spawn = [ (lib.getExe niriSwitch) ];
+      programs.niri.settings.binds = lib.genAttrs cfg.niriKeys (_: {
+        action.spawn = [ (lib.getExe niriSwitch) ];
+      });
     })
 
     (lib.mkIf isDarwin {
@@ -99,6 +137,14 @@ in
         end)
         -- WHY: a Home Manager switch replaces this file; reload to pick it up.
         htpcConfigWatcher = hs.pathwatcher.new(os.getenv("HOME") .. "/.config/hammerspoon/", hs.reload):start()
+      '';
+
+      # GOTCHA: Karabiner rewrites karabiner.json from its own app, so the rule
+      # is merged into the file rather than Home Manager owning it.
+      # Turning the option off must take out the rule an earlier switch added.
+      home.activation.htpcSwitchKarabiner = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${lib.getExe karabinerMergeRule} ${lib.optionalString (!cfg.karabinerRemoteHome) "--remove"} \
+          "$HOME/.config/karabiner/karabiner.json" ${karabinerRule}
       '';
 
       # WHY: the hotkey only exists while Hammerspoon runs (the cask in
