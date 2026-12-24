@@ -53,11 +53,37 @@ router's addresses and WAN MAC ([decision
 | IPv6 router advertisements | MASTER is the default router | `routerAdvertisements.mode = "vrrp-owner"` |
 | Avahi reflector | MASTER | `singleActiveUnits`; two reflectors would reflect each other |
 | Pangolin and gerbil (off, see [below](#pangolin)) | preferred member, while MASTER | `singleActiveUnits`; the database and WireGuard key live there |
+| OpenTunnel (off by default) | preferred member while MASTER | The tunnel identity stays on the preferred member. |
 | Caddy, iventoy, Tailscale, Suricata, monitoring, SNMP, NTP | both | Caddy and iventoy answer on the VIP; Tailscale runs one subnet router per member |
 
 When the preferred member is not MASTER, Pangolin's public tunnels and PXE
 images are unavailable. That is accepted: neither matters during a short
 failover.
+
+### OpenTunnel
+
+The [router-tunnels aspect](../modules/aspects/router-tunnels.nix) enables
+the client when a route explicitly opts in. No production routes are defined.
+An example for an authenticated HTTP webhook on the preferred router is
+
+```nix
+services.router-opentunnel.routes.webhook = {
+  enable = true;
+  port = 9000;
+};
+```
+
+Enabling this route publishes the local listener through the public relay.
+Verify signatures even on loopback requests. Keep administration ports private.
+Route names are visible in the Nix store. The client needs no inbound WAN rule.
+Set `services.router-opentunnel.hostname` to the assigned hostname only if
+dashboard links are wanted.
+
+A manual standby and its promoted specialisation do not enroll. During VRRP
+failover the endpoint goes offline until the preferred member returns to
+MASTER. For a URL that should survive gateway changes, run the client on
+the application host behind the gateway. Test the policy without publishing
+anything with `nix build .#checks.x86_64-linux.router-opentunnel`.
 
 ### Pangolin
 

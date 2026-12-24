@@ -86,7 +86,7 @@ let
 in
 {
   den.aspects.router-role = {
-    includes = [ den.aspects.router-secrets ];
+    includes = [ den.aspects.router-secrets den.aspects.router-tunnels ];
     nixos =
       { config, pkgs, ... }:
       let
@@ -134,7 +134,6 @@ in
         ];
       in
       {
-        # UPSTREAM: the aggregate default imports router-tunnels twice.
         imports =
           (with upstream.nixosModules; [
             router-networking
