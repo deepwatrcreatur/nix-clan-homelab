@@ -4,18 +4,24 @@
   pkgs,
   nixpkgs,
   mkRescue,
+  # Modules of the edition to test; the console edition adds none.
+  edition ? [ ],
 }:
 let
+  graphical = edition != [ ];
   sshKeys = import "${nixpkgs}/nixos/tests/ssh-keys.nix" pkgs;
   qemu = (import "${nixpkgs}/nixos/lib/qemu-common.nix" { inherit (pkgs) lib stdenv; }).qemuBinary pkgs.qemu_test;
-  rescue = mkRescue [
+  rescue = mkRescue (edition ++ [
     "${nixpkgs}/nixos/modules/testing/test-instrumentation.nix"
     {
       users.users.deepwatrcreatur.openssh.authorizedKeys.keys = [ sshKeys.snakeOilEd25519PublicKey ];
       # WHY: speed; the test ISO is never written to a stick.
       isoImage.squashfsCompression = "zstd -Xcompression-level 1";
+      environment.systemPackages = lib.optional graphical pkgs.glib.bin; # gio
+      # The VM reads it from its own store.
+      environment.etc."test-smb.conf" = lib.mkIf graphical { source = smbConf; };
     }
-  ];
+  ]);
   # WHY: checked here because test-instrumentation.nix gives root an empty
   # password, so the VM cannot show that the published image has none.
   passwordless = lib.all (
@@ -27,11 +33,25 @@ let
       u.initialPassword
       u.initialHashedPassword
     ]
-  ) (lib.attrValues (mkRescue [ ]).config.users.users);
+  ) (lib.attrValues (mkRescue edition).config.users.users);
+  smbConf = pkgs.writeText "smb.conf" ''
+    [global]
+    map to guest = Bad User
+    private dir = /tmp/smb
+    lock directory = /tmp/smb
+    state directory = /tmp/smb
+    cache directory = /tmp/smb
+    pid directory = /tmp/smb
+    ncalrpc dir = /tmp/smb/ncalrpc
+    log file = /tmp/smb/log
+    [share]
+    path = /srv/share
+    guest ok = yes
+  '';
   iso = rescue.config.system.build.isoImage;
   startCommand = lib.concatStringsSep " " [
     qemu
-    "-m 4096 -smp 2"
+    "-m ${if graphical then "6144" else "4096"} -smp 2 -vga ${if graphical then "virtio" else "std"}"
     "-netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22"
     "-device virtio-net-pci,netdev=net0"
     "-drive if=pflash,format=raw,unit=0,readonly=on,file=${pkgs.OVMF.firmware}"
@@ -46,7 +66,7 @@ let
 in
 assert passwordless;
 pkgs.testers.runNixOSTest {
-  name = "rescue-iso";
+  name = rescue.config.isoImage.edition;
   nodes = { };
   globalTimeout = 900;
   testScript = ''
@@ -120,10 +140,41 @@ pkgs.testers.runNixOSTest {
             for tool in ["apfs-fuse", "apfsck", "smbclient", "mount.cifs", "ddrescue", "b3sum", "mdadm", "vgchange"]:
                 machine.succeed(f"sudo which {tool}")
 
+    # In the desktop session, start each tool the way its menu entry would and
+    # wait for its window.
+    def check_desktop():
+        machine.wait_until_succeeds("ls /run/user/1000/sway-ipc.*.sock")
+        swaymsg = (
+            "sudo -u deepwatrcreatur env XDG_RUNTIME_DIR=/run/user/1000 "
+            "swaymsg -s $(ls /run/user/1000/sway-ipc.*.sock) "
+        )
+        machine.wait_until_succeeds("pgrep -u deepwatrcreatur waybar")
+        for command, app_id in [
+            ("thunar", "thunar"),
+            ("gnome-disks", "gnome-disks"),
+            ("firefox", "firefox"),
+        ]:
+            with subtest(f"{command} opens a window"):
+                machine.succeed(f"{swaymsg} exec {command}")
+                machine.wait_until_succeeds(
+                    f"{swaymsg} -t get_tree | jq -e '[.. | .app_id? // empty | ascii_downcase | select(contains(\"{app_id}\"))] | length > 0'",
+                    timeout=120,
+                )
+        machine.screenshot("desktop")
+        with subtest("network shares are available, disks are still not mounted"):
+            # A guest share served from the VM itself, opened the way Thunar does.
+            machine.succeed("mkdir -p /srv/share /tmp/smb && echo hello > /srv/share/file && cp /etc/test-smb.conf /tmp/smb.conf")
+            machine.succeed("smbd -D -s /tmp/smb.conf")
+            machine.wait_for_open_port(445)
+            session = "sudo -u deepwatrcreatur env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus bash -lc "
+            machine.succeed(session + "'gio mount -a smb://127.0.0.1/share && gio cat smb://127.0.0.1/share/file' | grep hello")
+            assert machine.succeed("lsblk -nro MOUNTPOINTS /dev/vda").strip() == ""
+
     # GOTCHA: the driver does not stop machines made with create_machine, so a
     # failure would leave QEMU running and the build hanging.
     try:
         check()
+        ${lib.optionalString graphical "check_desktop()"}
     except BaseException:
         machine.crash()
         raise

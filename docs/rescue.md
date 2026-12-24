@@ -4,13 +4,16 @@ A live system for repairing homelab machines: it boots into RAM, gets an
 address over DHCP and lets the operator in over SSH. Epic `nch-sny.72`; booting
 it from the LAN's PXE menu is `nch-sny.72.4`.
 
-```sh
-nix build .#rescue-iso          # result/iso/nixos-rescue-<release>-x86_64-linux.iso
-```
+| Edition | Build | ISO | RAM |
+| --- | --- | --- | --- |
+| Console | `nix build .#rescue-iso` | 1.5 GB | 4 GB |
+| Graphical | `nix build .#rescue-graphical-iso` | 2.8 GB | 6 GB, better 8 |
+
+The ISO is in `result/iso/`. The RAM figures are what the VM checks use. Take
+the console edition on machines with less memory; both have the same tools.
 
 Write it to a USB stick with `dd` and boot it under UEFI. The image is
-copied to RAM, so the stick can be removed once it is up. Allow about 4 GB of
-RAM.
+copied to RAM, so the stick can be removed once it is up.
 
 ## Access
 
@@ -42,9 +45,22 @@ sudo mount -t cifs //synology/<share> /mnt -o user=<user>
 Imaging and checks: `ddrescue`, `partclone`, `b3sum`, `smartctl`, `nvme`,
 `efibootmgr`, `sgdisk`, `testdisk`.
 
+## Graphical edition
+
+Logs in to Sway by itself. The top bar opens a terminal, Thunar (files), GNOME
+Disks and Firefox; Super+Enter and Super+d open a terminal and a program menu.
+In Thunar, type `smb://synology-dsm/<share>` into the location bar for a network
+share. Clicking a disk volume in Thunar or GNOME Disks mounts it **read-write**;
+to look without writing, mount it by hand as above.
+
+It shares `modules/_nixos/sway-session.nix` with the `desktop-sway` aspect.
+Sway was chosen over Plasma for size: 5.6 GiB unpacked against 8.9 GiB with the
+same browser and disk viewer (the console edition is 2.4 GiB).
+
 ## What is tested
 
-`nix build .#checks.x86_64-linux.rescue-iso` boots the ISO in a UEFI VM and
-logs in over SSH from outside it. It checks sudo, that the system runs from
+`nix build .#checks.x86_64-linux.rescue-iso` (and `rescue-graphical-iso`) boots
+the ISO in a UEFI VM and logs in over SSH from outside it. It checks sudo, that the system runs from
 RAM, and that the VM's disk (ESP, Linux home and swap partitions) is visible
-but byte-for-byte unchanged afterwards. Real hardware is `nch-sny.72.5`.
+but byte-for-byte unchanged afterwards. The graphical check also opens each
+program and an SMB share. Real hardware is `nch-sny.72.5`.
