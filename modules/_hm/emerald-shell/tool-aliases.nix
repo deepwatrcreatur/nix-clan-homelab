@@ -17,11 +17,6 @@ let
     bp = "bat --paging=never --plain";
     less = "bat --plain";
 
-    # Just (command runner)
-    j = "just-home";
-    update = "update-system";
-    nh-update = "nh-update-system";
-
     # SSH
     ssh-nocheck = "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ";
     sshb = "ssh-bash";

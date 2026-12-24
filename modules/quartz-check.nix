@@ -45,6 +45,8 @@
         assert quartz.home-manager.users.deepwatrcreatur.programs.nix-index-database.comma.enable;
         assert lib.any (p: lib.getName p == "fastfetch") quartz.home-manager.users.deepwatrcreatur.home.packages;
         assert !(lib.any (p: lib.elem (lib.getName p) [ "ansible-core" "meld" ]) quartz.home-manager.users.deepwatrcreatur.home.packages);
+        # WHY: these aliases call commands only workstations have.
+        assert !(quartz.home-manager.users.deepwatrcreatur.programs.fish.shellAliases ? update);
         assert quartz.programs.mtr.enable && lib.elem pkgs.perf quartz.environment.systemPackages;
         assert profile != null;
         assert profile.devices.lan.hwaddr == devices.lan.mac;
