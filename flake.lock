@@ -1397,7 +1397,6 @@
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-iodyne",
-        "rev": "26d7d9b86781b5f7186e2dba203725296e27ffa1",
         "type": "github"
       }
     },
@@ -1419,7 +1418,6 @@
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-lazyrsync",
-        "rev": "b863b09c3d3057afda1d54b13ea74db40bb92b6f",
         "type": "github"
       }
     },
@@ -1440,7 +1438,6 @@
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-lightpanda",
-        "rev": "e8f2208f5b5446c40db43b838d47307a1ba808e6",
         "type": "github"
       }
     },
@@ -1507,7 +1504,6 @@
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-omarchy-iphone-mirror",
-        "rev": "d0a99cfe9eae468ae1e574ac05b9b5d9b8187a98",
         "type": "github"
       }
     },
@@ -1531,7 +1527,6 @@
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-omarchy-screen-mirroring",
-        "rev": "f7f91701ebd382fb3e05d84598b8e09f8996bde7",
         "type": "github"
       }
     },
@@ -1668,7 +1663,6 @@
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-whitesur-config",
-        "rev": "a374aa647c56d7c7e9754dbadd014a7c4dd75cb0",
         "type": "github"
       }
     },
