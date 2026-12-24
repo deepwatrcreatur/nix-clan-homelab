@@ -218,6 +218,8 @@ in
     };
 
     # PXE: iVentoy in external mode behind Kea's boot options.
+    # GOTCHA: iVentoy's server IP is set only in its web UI; unset, its PXE
+    # service never starts while the unit looks healthy (docs/pxe-audit.md).
     services.iventoy = {
       enable = true;
       isoDir = "/srv/pxe/images";
