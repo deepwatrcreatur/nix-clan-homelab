@@ -1558,17 +1558,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798121936,
-        "narHash": "sha256-i+vUYKceKQiEcNT+9ojzomFzMUSm7wo+Tk+3FYEhIpk=",
+        "lastModified": 1798125501,
+        "narHash": "sha256-rn6v8RvndmwkH2E2mSrtGsnsRIVipA3ZUCE59EGoxCc=",
         "owner": "deepwatrcreatur",
         "repo": "nix-router-optimized",
-        "rev": "897bdf5f9eecd9ca931eefbf730e075daed3b326",
+        "rev": "779c78adcc39c93a7f7f503ae5cfafe604e59252",
         "type": "github"
       },
       "original": {
         "owner": "deepwatrcreatur",
         "repo": "nix-router-optimized",
-        "rev": "897bdf5f9eecd9ca931eefbf730e075daed3b326",
+        "rev": "779c78adcc39c93a7f7f503ae5cfafe604e59252",
         "type": "github"
       }
     },

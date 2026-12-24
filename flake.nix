@@ -25,7 +25,7 @@
     };
 
     nix-router-optimized = {
-      url = "github:deepwatrcreatur/nix-router-optimized/897bdf5f9eecd9ca931eefbf730e075daed3b326";
+      url = "github:deepwatrcreatur/nix-router-optimized/779c78adcc39c93a7f7f503ae5cfafe604e59252";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
