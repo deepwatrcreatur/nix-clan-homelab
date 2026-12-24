@@ -45,6 +45,9 @@
         Kind = "!*";
       };
       networkConfig.DHCP = "yes";
+      # WHY: the default ID derives from the machine ID, which is new at each
+      # boot, so every boot would take another lease. iPXE sends the MAC too.
+      dhcpV4Config.ClientIdentifier = "mac";
       # WHY: a board with unplugged ports must still count as online.
       linkConfig.RequiredForOnline = "routable";
     };

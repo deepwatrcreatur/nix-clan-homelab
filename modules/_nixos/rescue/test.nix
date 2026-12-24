@@ -4,14 +4,12 @@
   pkgs,
   nixpkgs,
   mkRescue,
-  # Modules of the edition to test; the console edition adds none.
-  edition ? [ ],
+  graphical,
 }:
 let
-  graphical = edition != [ ];
   sshKeys = import "${nixpkgs}/nixos/tests/ssh-keys.nix" pkgs;
   qemu = (import "${nixpkgs}/nixos/lib/qemu-common.nix" { inherit (pkgs) lib stdenv; }).qemuBinary pkgs.qemu_test;
-  rescue = mkRescue (edition ++ [
+  rescue = mkRescue [
     "${nixpkgs}/nixos/modules/testing/test-instrumentation.nix"
     {
       users.users.deepwatrcreatur.openssh.authorizedKeys.keys = [ sshKeys.snakeOilEd25519PublicKey ];
@@ -21,7 +19,7 @@ let
       # The VM reads it from its own store.
       environment.etc."test-smb.conf" = lib.mkIf graphical { source = smbConf; };
     }
-  ]);
+  ];
   # WHY: checked here because test-instrumentation.nix gives root an empty
   # password, so the VM cannot show that the published image has none.
   passwordless = lib.all (
@@ -33,7 +31,7 @@ let
       u.initialPassword
       u.initialHashedPassword
     ]
-  ) (lib.attrValues (mkRescue edition).config.users.users);
+  ) (lib.attrValues (mkRescue [ ]).config.users.users);
   smbConf = pkgs.writeText "smb.conf" ''
     [global]
     map to guest = Bad User
