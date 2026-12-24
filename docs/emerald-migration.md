@@ -126,6 +126,18 @@ definitions. WhiteSur is wired into Phoenix, and Iodyne is absent from
 Emerald's evaluated home inventory. Each of those choices follows the
 audited Emerald configuration at the reference revision.
 
+User-side profiles stack by what a host is for:
+
+| Aspect | Adds | Hosts |
+|---|---|---|
+| `user-server` | bash, fish, htop | every host, including containers |
+| `user-operator` | the terminal environment: prompt, history, multiplexers, Helix, Git, monitoring and file tools, comma | quartz, and workstations through the next row |
+| `user-workstation-shell` | language servers and formatters, Clan Just recipes, meld, ansible and other development packages | workstations |
+
+`host-diagnostics` is a system aspect for physical hosts: mtr, perf,
+iftop, sensors and similar, available to root without Home Manager.
+Routers do not include it.
+
 The `emerald-home-eval` fixture delivers the `user-workstation-shell`
 aspect to the operator through den. The inventory covers Starship, Jujutsu,
 bat, eza, fzf, rename, zoxide, Atuin, the enhanced fd and ripgrep
@@ -136,8 +148,8 @@ Clan build, and the shared shell environment sets `NH_FLAKE` to the Clan
 main worktree. Git uses `gh-fnox` in the developer aspect. Atuin key
 migration is tracked in `nch-sny.37.6`. The
 shell aspect also enables the Zellij theme and Yazelix layout, Yazi, and
-the existing `nh` cleanup schedule. It carries nix-index and comma too, so
-hosts without the developer aspect, such as quartz, have them.
+the existing `nh` cleanup schedule. nix-index and comma come
+from `user-operator`, so quartz has them too.
 
 The workstation SSH config generates aliases from Clan inventory and keeps
 the operator's dynamic known-hosts file. The managed file contains pinned

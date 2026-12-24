@@ -61,7 +61,6 @@
         lazygit
         difftastic # Add difftastic to the list of packages
       ]
-      ++ [ meld ]
       ++ [
         (pkgs.writeShellApplication {
           name = "git-ssh-doctor";
@@ -119,11 +118,9 @@
         diff.algorithm = "histogram";
         diff.colorMoved = "default";
         diff.tool = "vimdiff";
-        diff.guitool = "meld";
         diff.external = "${pkgs.difftastic}/bin/difft"; # Use difftastic as the external diff tool
         merge.conflictstyle = "diff3";
         merge.tool = "vimdiff";
-        merge.guitool = "meld";
         pull.rebase = true;
         push.autoSetupRemote = true;
         rebase.autoStash = true;

@@ -43,9 +43,14 @@
         assert quartz.systemd.network.networks."40-br-lan".dhcpV4Config.UseDomains == true;
         assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));
         # WHY: the operator works on quartz over SSH and expects the shared
-        # shell profile there, not the minimal user-server one.
+        # operator profile there, not the minimal user-server one, but without
+        # the workstations' development extras.
         assert quartz.home-manager.users.deepwatrcreatur.programs.nix-index-database.comma.enable;
         assert lib.any (p: lib.getName p == "fastfetch") quartz.home-manager.users.deepwatrcreatur.home.packages;
+        assert !(lib.any (p: lib.elem (lib.getName p) [ "ansible-core" "meld" ]) quartz.home-manager.users.deepwatrcreatur.home.packages);
+        # WHY: these aliases call commands only workstations have.
+        assert !(quartz.home-manager.users.deepwatrcreatur.programs.fish.shellAliases ? update);
+        assert quartz.programs.mtr.enable && lib.elem pkgs.perf quartz.environment.systemPackages;
         assert profile != null;
         assert profile.devices.lan.hwaddr == devices.lan.mac;
         assert profile.devices.management.hwaddr == devices.management.mac;

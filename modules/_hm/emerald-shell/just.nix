@@ -1,5 +1,12 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
+  # WHY: here rather than in tool-aliases.nix, so hosts without these commands
+  # do not get aliases to them.
+  aliases = {
+    j = "just-home";
+    update = "update-system";
+    nh-update = "nh-update-system";
+  };
   justHome = pkgs.writeShellScriptBin "just-home" ''
     exec ${pkgs.just}/bin/just --justfile "$HOME/.justfile" --working-directory . "$@"
   '';
@@ -21,6 +28,13 @@ let
     };
 in
 {
+  programs = {
+    bash.shellAliases = aliases;
+    zsh.shellAliases = aliases;
+    fish.shellAliases = aliases;
+    nushell.shellAliases = lib.mapAttrs (_: command: "^${command}") aliases;
+  };
+
   home.file.".justfile".source = ./Justfile;
   home.packages = [
     pkgs.just
