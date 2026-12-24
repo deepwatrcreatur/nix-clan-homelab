@@ -368,10 +368,9 @@
     # WHY: installed 2026-12-21 as an Incus VM on quartz (nch-sny.76.5).
     migrated = true;
     router = {
-      # WHY: standby keeps the WAN down and keepalived off after install;
-      # switch to "vrrp" in the pairing bead (nch-sny.76.6), which makes
-      # elitedesk's next deploy the pairing deploy.
-      mode = "standby";
+      # WHY: paired VRRP backup member alongside elitedesk (nch-sny.76.6);
+      # docs/router-vrrp.md.
+      mode = "vrrp";
       # INVARIANT: the LAN and management MACs are the Incus NICs' hwaddr in
       # quartz's router-backup profile (modules/hosts/quartz.nix reads them
       # from here). The WAN is the passed-through I226 port, its own MAC.
