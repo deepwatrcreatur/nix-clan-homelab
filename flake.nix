@@ -29,6 +29,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: roundtable-mcp, the multi-agent roundtable MCP server for the
+    # workstations' coding agents (_hm/workstation-developer/roundtable-mcp.nix).
+    agent-roundtable = {
+      url = "github:deepwatrcreatur/agent-roundtable";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-utils.follows = "flake-utils";
+    };
+
     # WHY: Native Authentik identity provider module for authentik-host (nch-sny.17).
     nix-authentik = {
       url = "github:deepwatrcreatur/nix-authentik";

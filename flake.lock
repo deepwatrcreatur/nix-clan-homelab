@@ -21,6 +21,29 @@
         "type": "github"
       }
     },
+    "agent-roundtable": {
+      "inputs": {
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798146099,
+        "narHash": "sha256-H6DnGxyCUup4oMl8NgYz0O4PHvyuWLKMQp7QXt/6PJQ=",
+        "owner": "deepwatrcreatur",
+        "repo": "agent-roundtable",
+        "rev": "8431b55d0b8d4326fad76128ef5c8f3a1fecb6f2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deepwatrcreatur",
+        "repo": "agent-roundtable",
+        "type": "github"
+      }
+    },
     "attic": {
       "inputs": {
         "crane": "crane",
@@ -1998,6 +2021,7 @@
     },
     "root": {
       "inputs": {
+        "agent-roundtable": "agent-roundtable",
         "buildbot-nix": "buildbot-nix",
         "clan-core": "clan-core",
         "declarative-runtime": "declarative-runtime",

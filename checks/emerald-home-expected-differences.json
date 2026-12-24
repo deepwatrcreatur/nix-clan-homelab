@@ -10,7 +10,8 @@
     "extra": [
       "beads-q",
       "git-credential-fnox",
-      "git-ssh-doctor"
+      "git-ssh-doctor",
+      "roundtable-mcp"
     ],
     "missing": [
       "gnupg",
@@ -19,7 +20,9 @@
     ]
   },
   "programs": {
-    "extra": [],
+    "extra": [
+      "roundtable-mcp"
+    ],
     "missing": [
       "ssh-known-hosts-manager"
     ]

@@ -25,6 +25,7 @@
       "htpc-switch",
       "plex-htpc",
       "rex",
+      "roundtable-mcp",
       "vivaldi",
       "youtube-tv",
       "youtube-tv.desktop"
@@ -39,6 +40,7 @@
       "htpc-switch",
       "plex-htpc",
       "rex",
+      "roundtable-mcp",
       "youtube-tv"
     ]
   }
