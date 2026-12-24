@@ -182,7 +182,16 @@ in
 
   launchd.daemons.mach-port-monitor = {
     serviceConfig = {
-      ProgramArguments = [ "${machPortMonitor}/bin/mach-port-monitor" ];
+      # WHY: /nix is a separate APFS volume that may not be mounted yet when
+      # launchd fires RunAtLoad at early boot; pointing ProgramArguments directly
+      # at /nix/store fails with EX_CONFIG (78) and stops StartInterval. Calling
+      # /bin/sh (on /) lets the daemon wait for /nix or exit 0 so the 5-minute
+      # interval survives reboots.
+      ProgramArguments = [
+        "/bin/sh"
+        "-c"
+        "i=0; while [ ! -x ${machPortMonitor}/bin/mach-port-monitor ] && [ $i -lt 30 ]; do /bin/sleep 1; i=$((i+1)); done; [ -x ${machPortMonitor}/bin/mach-port-monitor ] && exec ${machPortMonitor}/bin/mach-port-monitor; exit 0"
+      ];
       RunAtLoad = true;
       StartInterval = 300;
       # WHY: launchd requires StandardErrorPath's parent directory to exist
