@@ -239,7 +239,9 @@
     system = "x86_64-darwin";
     addresses.ip = "10.10.11.162";
     sshUser = "deepwatrcreatur";
-    dhcpReservation = { macAddress = "04:42:1a:ef:25:10"; scope = "LAN"; };
+    # WHY: Mellanox ConnectX-4 Lx port 0 (10GBASE-SR); onboard Intel I225-V
+    # (04:42:1a:ef:25:10) stays available as a 1G fallback.
+    dhcpReservation = { macAddress = "98:03:9b:ad:4e:60"; scope = "LAN"; };
     description = "Pyrite macOS workstation (ASUS PRIME Z590-A)";
     # WHY: a clan darwin machine (modules/darwin-hosts.nix); macOS keeps its
     # own SSH host key, pinned in keys/legacy-hosts/pyrite-host-ed25519.pub.

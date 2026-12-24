@@ -227,6 +227,12 @@ running system: on 2026-12-12 only `disk2s1` had
   `Kernel -> Block` stops the 31 s `bluetoothd`/`BlueTool` `/dev/cu.BLTH` crash
   loop; see [`docs/darwin-mach-ports.md`](darwin-mach-ports.md) for the block
   entry and `mach-ports-report`.
+- On `pyrite` (macOS 26.7.3 Tahoe), `DisableIoMapper = false` and
+  `DisableIoMapperMapping = true` with `AppleIGC.kext` disabled lets Apple's
+  native DriverKit extensions drive both the Mellanox ConnectX-4 Lx
+  (`AppleEthernetMLX5.dext`: 10G LAN on port 0, 25G direct fiber to `phoenix`
+  on port 1 at `192.168.80.2/24` ↔ `192.168.80.1/24`) and the onboard Intel
+  I225-V (`AppleEthernetE1000.dext`) without third-party kext panics.
 
 ## Secrets
 

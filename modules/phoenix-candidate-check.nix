@@ -183,6 +183,9 @@ in
         assert
           !(lib.elem "mac:${lib.toLower config.homelab.hosts.phoenix.dhcpReservation.macAddress}"
             clanCandidate.networking.networkmanager.unmanaged);
+        assert clanCandidate.networking.networkmanager.ensureProfiles.profiles.pyrite-25g.ethernet.mac-address == "24:8A:07:8D:66:87";
+        assert clanCandidate.networking.networkmanager.ensureProfiles.profiles.pyrite-25g.ipv4.address1 == "192.168.80.1/24";
+        assert clanCandidate.networking.networkmanager.ensureProfiles.profiles.pyrite-25g.ipv4.never-default == true;
         assert
           candidate.networking.firewall.allowedTCPPorts == [
             22
