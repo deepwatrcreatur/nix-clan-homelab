@@ -8,6 +8,7 @@
       console-password
       nix-cache-auth
       home-manager-users
+      host-diagnostics
       linuxbrew
       desktop-media-players
       desktop-network-shares

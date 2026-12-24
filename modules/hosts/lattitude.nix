@@ -9,6 +9,7 @@ in
       console-password
       nix-cache-auth
       remote-builder-client
+      host-diagnostics
       desktop-network-shares
       desktop-sway
       desktop-media-players

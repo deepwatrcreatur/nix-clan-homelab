@@ -26,6 +26,7 @@ in
       nix-cache-auth
       remote-builder-client
       home-manager-users
+      host-diagnostics
       homeserver-services
     ];
 
@@ -199,6 +200,6 @@ in
       users.users.deepwatrcreatur.extraGroups = [ "incus-admin" ];
     };
 
-    provides.deepwatrcreatur.includes = [ den.aspects.user-workstation-shell ];
+    provides.deepwatrcreatur.includes = [ den.aspects.user-operator ];
   };
 }
