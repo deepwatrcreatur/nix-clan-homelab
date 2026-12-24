@@ -28,6 +28,7 @@ in
         ../_hm/emerald-shell/tmux-enhanced.nix
         (import ../_hm/emerald-shell/yazelix.nix { inherit (inputs) zellij-vivid-rounded; })
         inputs.zellij-vivid-rounded.homeManagerModules.default
+        inputs.nix-index-database.homeModules.nix-index
       ];
 
       options.programs.jj.enable = lib.mkEnableOption "Jujutsu prompt integration and terminal tooling";
@@ -35,6 +36,8 @@ in
       config = {
         programs = {
           home-manager.enable = true;
+          nix-index.enable = true;
+          nix-index-database.comma.enable = true;
           zellij-vivid-rounded.enable = true;
           nh = {
             enable = true;

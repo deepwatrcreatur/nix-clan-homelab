@@ -136,7 +136,8 @@ Clan build, and the shared shell environment sets `NH_FLAKE` to the Clan
 main worktree. Git uses `gh-fnox` in the developer aspect. Atuin key
 migration is tracked in `nch-sny.37.6`. The
 shell aspect also enables the Zellij theme and Yazelix layout, Yazi, and
-the existing `nh` cleanup schedule.
+the existing `nh` cleanup schedule. It carries nix-index and comma too, so
+hosts without the developer aspect, such as quartz, have them.
 
 The workstation SSH config generates aliases from Clan inventory and keeps
 the operator's dynamic known-hosts file. The managed file contains pinned
@@ -156,7 +157,7 @@ The workstation Just recipes use the Clan checkout in `NH_FLAKE`.
 workflow in [secrets.md](./secrets.md).
 
 The fixture also includes the `user-workstation-developer` aspect. Its first
-group covers npm, Cargo, nix-index and comma, Worktrunk, TuiOS, Hunk, and QMD.
+group covers npm, Cargo, Worktrunk, TuiOS, Hunk, and QMD.
 It also includes the pinned dmux, cmux-tui, FrankenTerm, and Herdr packages
 and the local session search command. The fixture enables Herdr's desktop
 app and captures the resulting user unit. Remaining developer tools are
