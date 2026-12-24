@@ -104,7 +104,6 @@ let
         header_up X-Forwarded-Proto {scheme}
       }
     '';
-    "${fqdn "roundtable"}".extraConfig = "reverse_proxy ${hosts.vaglio.addresses.ip}:4000";
     "${fqdn "grafana"}".extraConfig = "reverse_proxy 127.0.0.1:3001";
     "${fqdn "technitium"}".extraConfig = restricted "reverse_proxy 127.0.0.1:5380";
     "${fqdn "netdata"}".extraConfig = restricted "reverse_proxy 127.0.0.1:19999";

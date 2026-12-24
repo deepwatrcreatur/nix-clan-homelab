@@ -19,7 +19,6 @@
         "nix-cache-auth"
         "nix-remote-builder"
         "root-ssh-identity"
-        "roundtable-secrets"
         "aruba-instant-on-credentials"
       ];
     in

@@ -9,7 +9,6 @@
     iperf3
     service-homebridge
     service-semaphore
-    service-roundtable
     service-rustdesk-server
     service-gatus
     service-aruba-instant-on

@@ -1,5 +1,5 @@
 # WHY: Standard systemd-networkd DHCP configuration for Proxmox LXC guests
-# (vaglio, podman, homeserver, authentik-host), ported from unified's
+# (podman, homeserver, authentik-host), ported from unified's
 # homeserver-networking aspect.
 { ... }:
 {

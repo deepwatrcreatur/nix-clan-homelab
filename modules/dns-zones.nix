@@ -100,7 +100,6 @@ in
         "paperless"
         "scrypted"
         "nightscout"
-        "roundtable"
         "netalertx"
         "graylog"
         "status"

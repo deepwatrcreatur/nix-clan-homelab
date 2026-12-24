@@ -74,7 +74,6 @@ let
     "homelab"
     "nightscout"
     "paperless"
-    "roundtable"
     "scrypted"
   ]
   ++ lib.optional config.homelab.pangolin.enable "pangolin");

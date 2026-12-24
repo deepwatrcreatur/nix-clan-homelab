@@ -23,7 +23,6 @@
         assert lib.versionAtLeast config.flake.nixosConfigurations.quartz.pkgs.homebridge.version "2.6.0";
         assert lib.versionAtLeast config.flake.nixosConfigurations.quartz.pkgs.homebridge-config-ui-x.version "5.31.0";
         assert host.services.semaphore.enable;
-        assert host.services.roundtable.enable;
         assert host.services.gatus.enable;
         assert !host.systemd.services.gatus.serviceConfig.DynamicUser;
         assert lib.all (n: lib.any (e: e.name == n) host.services.gatus.settings.endpoints) [
@@ -42,7 +41,6 @@
         assert host.systemd.services ? hbbr;
         assert host.systemd.services ? aruba-instant-on-exporter;
         assert generators ? aruba-instant-on-credentials;
-        assert generators ? roundtable-secrets;
         assert builtins.elem 9590 host.networking.firewall.allowedTCPPorts;
         assert builtins.elem 21115 host.networking.firewall.allowedTCPPorts;
         pkgs.runCommand "homeserver-services" { } "touch $out";

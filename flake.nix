@@ -29,12 +29,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # WHY: Roundtable discussion orchestrator service on vaglio (nch-sny.14) and homeserver (nch-sny.16).
-    agent-roundtable = {
-      url = "github:deepwatrcreatur/agent-roundtable";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # WHY: Native Authentik identity provider module for authentik-host (nch-sny.17).
     nix-authentik = {
       url = "github:deepwatrcreatur/nix-authentik";

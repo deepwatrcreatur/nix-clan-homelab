@@ -135,7 +135,7 @@
       vrrpPriority = 110;
       # INVARIANT: every VRRP member lists the same labels; whichever member
       # is MASTER runs inadyn for them.
-      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "roundtable" "status" ];
+      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "status" ];
     };
     roles = [
       "router"
@@ -399,7 +399,7 @@
       wanBandwidth = "2.5Gbit";
       vrrpPriority = 100;
       # INVARIANT: every VRRP member lists the same labels (see elitedesk).
-      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "roundtable" "status" ];
+      ddnsServices = [ "@" "homelab" "authentik" "paperless" "scrypted" "status" ];
     };
     roles = [ "router" ];
   };
@@ -545,20 +545,6 @@
     description = "Synology DSM virtual machine on pve-rog";
     roles = [ "vm" ];
     dhcpReservation = { macAddress = "BC:24:11:53:D5:D0"; scope = "LAN"; };
-  };
-
-  vaglio = {
-    kind = "nixos";
-    system = "x86_64-linux";
-    addresses.ip = "10.10.11.71";
-    sshUser = "deepwatrcreatur";
-    description = "Dedicated Vaglio (Roundtable) discussion orchestrator";
-    dhcpReservation = { macAddress = "BC:24:11:A4:02:7A"; scope = "LAN"; };
-    migrated = true;
-    roles = [
-      "remoteBuilderClient"
-      "lxc"
-    ];
   };
 
 }
