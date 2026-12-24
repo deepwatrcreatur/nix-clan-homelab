@@ -381,17 +381,17 @@ class HaRolloutTests(unittest.TestCase):
         self.assertIn("exactly one master and one backup", done.stderr)
         self.assertEqual([e for e in h.events() if e.startswith("deploy ")], [])
 
-    def test_fleet_deploy_wrapper_pair_rejects_lone_member(self):
-        # WHY: the wrapper injects the inventory's VRRP members over HA_ROLLOUT_HOSTS,
-        # and elitedesk is the only one since router retired (docs/router-vrrp.md#retiring-router).
-        # The synthetic-pair tests above drive ha-rollout directly. When a second
-        # member joins, flip this back to a dry run that expects the plan.
+    def test_fleet_deploy_wrapper_pair_dry_run(self):
+        # WHY: the wrapper injects the inventory's VRRP members (elitedesk +
+        # router-backup) over HA_ROLLOUT_HOSTS; verify --pair --dry-run plans
+        # BACKUP (router-backup) first and MASTER (elitedesk) second.
         h = FakePairHarness(make_state(master="elitedesk", backup="router"))
         done = h.run("--dry-run", use_wrapper=True)
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertIn("expected exactly 2 VRRP members, found 1: ['elitedesk']", done.stderr)
-        self.assertNotIn("Dry-run plan", done.stdout)
-        self.assertEqual(h.events(), [])
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("Dry-run plan", done.stdout)
+        self.assertIn("fleet-deploy router-backup", done.stdout)
+        self.assertIn("fleet-deploy elitedesk", done.stdout)
+        self.assertEqual([e for e in h.events() if e.startswith("deploy ")], [])
 
 if __name__ == "__main__":
     unittest.main()

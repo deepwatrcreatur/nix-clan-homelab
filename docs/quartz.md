@@ -35,14 +35,12 @@ no VRRP member, so elitedesk stays a lone member.
 - Incus turns on `br_netfilter`, so bridged frames pass quartz's
   reverse-path filter; `br-sync` is exempt from it, since quartz has no
   route to the sync subnet there and dropped everything router-backup sent.
-- As of 2026-12-24 both sync ports are in the LAN's VLAN: quartz on
-  `sw-cisco-sg300-52p` gi13, elitedesk's `eno1` on `sw-dell-n1124t-on`
-  Gi1/0/13. So the sync network shares the LAN's layer 2. Give it its own
-  switch or VLAN before pairing (nch-sny.76.6): conntrackd's sync is
-  unauthenticated.
+- `br-sync` is isolated from the LAN by a direct patch cable to `elitedesk`
+  `eno1` (1000BASE-T, `192.168.100.98` ↔ `192.168.100.100`) so unauthenticated
+  `conntrackd` sync never crosses the LAN.
 - The WAN I226 port is `Unmanaged` in networkd. Incus binds it to vfio-pci
-  when the VM starts. Do not cable it before the pairing bead: elitedesk
-  presents the same WAN MAC.
+  when the VM starts. Keepalived controls WAN activation (`ActivationPolicy=manual`)
+  so only the VRRP MASTER raises the shared WAN MAC (`02:76:c6:01:2a:b0`).
 
 ## Install (nch-sny.76.5)
 
