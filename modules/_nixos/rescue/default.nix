@@ -1,6 +1,7 @@
 # NixOS rescue image: boots into RAM, takes DHCP on every wired link, and lets
 # the operator in over SSH with sudo. It must never touch the disks of the
-# machine it runs on unless asked to. See docs/rescue.md.
+# machine it runs on unless asked to. See docs/rescue.md. This is the system;
+# ./iso.nix makes it bootable and ./graphical.nix adds a desktop.
 {
   config,
   lib,
@@ -12,22 +13,13 @@
   # WHY: not installation-cd-minimal.nix: its installation-device.nix adds a
   # `nixos` user and root with empty passwords, plus a copy of nixpkgs.
   imports = [
-    "${modulesPath}/installer/cd-dvd/iso-image.nix"
     "${modulesPath}/profiles/base.nix"
   ];
 
-  isoImage = {
-    makeEfiBootable = true;
-    makeUsbBootable = true;
-    edition = lib.mkDefault "rescue";
-  };
-  image.baseName = lib.mkForce "nixos-${config.isoImage.edition}-${config.system.nixos.release}-x86_64-linux";
   hardware.enableAllHardware = true;
   hardware.enableRedistributableFirmware = true;
 
   boot.kernelParams = [
-    # WHY: the USB stick can be pulled and the target's disks stay free.
-    "copytoram"
     # INVARIANT: no disk is mounted, assembled or written automatically. This
     # stops systemd from mounting ESP, home and swap partitions it discovers.
     "systemd.gpt_auto=0"
