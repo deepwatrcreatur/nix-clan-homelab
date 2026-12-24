@@ -74,4 +74,27 @@ OpenCore's `EFI/OC/config.plist` under `Kernel -> Block`:
 
 After rebooting, verify with `kextstat | grep IOBluetooth` (empty) and
 `launchctl print system/com.apple.bluetoothd | grep runs` (no longer climbing
-every 31 s).
+every 31 s). Verified on `amethyst`: `WirelessRadioManagerd` dropped from
+46,067 to 62 ports and `audioaccessoryd` from 23,171 to 123 ports (flat over
+10+ hours); `bluetoothd` stays at `runs = 1` with a smaller Wi-Fi-coex retry
+timer leak (~1,440 ports/h into `bluetoothd` and ~720/h into `airportd`), which
+self-resets harmlessly when `bluetoothd` reaches 305k.
+
+## Root cause of `pyrite`'s `WindowServer` leak: Sony OLED TV HDMI HPD loop
+
+On 2026-12-24 at 00:42:51, `mach-port-monitor` caught `WindowServer` climbing
+from `5,300` to `70,028` ports in 4.5 hours (~14,500 ports/h) and captured
+automatic `lsmp` snapshots at 20k and 50k. Every ~20 s while in standby, the
+Sony OLED TV (`SONY TV *30`, display ID `0x766e4141`) dropped and re-asserted
+HDMI HPD, causing `AppleGraphicsDevicePolicy` + `WindowServer` to reconfigure
+the BenQ RD280U and broadcast display-change notifications to every GUI app
+(`corebrightnessd`, `spindump`, `OpenBot`, `Rex`, `ChatGPT`, `Spotlight`,
+`Hammerspoon`, `WeatherMenu`, `Sill`, `Karabiner`, etc. each gained ~3–7k
+ports).
+
+To stop the standby HPD bounce:
+- On the Sony TV, disable **Bravia Sync / Control for HDMI** on that input and
+  **Remote Start** / network standby polling.
+- If the TV still pulses HPD in standby, put a 4K60 HDR **HDMI EDID emulator /
+  pass-through** inline between the RX 6600 and the TV so macOS sees a constant
+  HPD/EDID signal while the TV sleeps.
