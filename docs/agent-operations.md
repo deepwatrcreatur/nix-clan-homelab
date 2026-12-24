@@ -68,6 +68,15 @@ GUI apps come from Homebrew casks, CLI tools from Nix; the reasons and the
 host-specific failures (privacy permissions on `darwin-rebuild`, reaching
 amethyst) are in [`intel-macs.md`](intel-macs.md).
 
+## MCP servers
+
+`programs.roundtable-mcp` (on by default with the workstations' coding agents)
+installs [roundtable-mcp](https://github.com/deepwatrcreatur/agent-roundtable)
+and, at each activation, updates the `roundtable` entry in the configs of
+Claude Code, Codex, agy and OpenCode. It leaves the rest of each file alone and
+only warns about a file it cannot parse. t3code has no MCP settings of its own;
+it runs those CLIs. The Intel Macs do not have it.
+
 ## Reporting back
 
 Say what changed, what was built or tested and with what result, what was not
