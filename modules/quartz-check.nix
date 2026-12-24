@@ -39,6 +39,10 @@
         # WHY: the attic-cache substituter is a short name.
         assert quartz.systemd.network.networks."40-br-lan".dhcpV4Config.UseDomains == true;
         assert !(builtins.elem "router" (config.homelab.hosts.quartz.roles or [ ]));
+        # WHY: the operator works on quartz over SSH and expects the shared
+        # shell profile there, not the minimal user-server one.
+        assert quartz.home-manager.users.deepwatrcreatur.programs.nix-index-database.comma.enable;
+        assert lib.any (p: lib.getName p == "fastfetch") quartz.home-manager.users.deepwatrcreatur.home.packages;
         assert profile != null;
         assert profile.devices.lan.hwaddr == devices.lan.mac;
         assert profile.devices.management.hwaddr == devices.management.mac;

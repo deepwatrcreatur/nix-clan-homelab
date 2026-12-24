@@ -20,7 +20,6 @@
     in
     {
       imports = [
-        inputs.nix-index-database.homeModules.nix-index
         inputs.qmd.homeModules.default
         (import ../_hm/workstation-developer/hunk.nix { inherit (inputs) hunk; })
         (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) llm-agents; })
@@ -41,8 +40,6 @@
       };
 
       config = {
-        programs.nix-index.enable = true;
-        programs.nix-index-database.comma.enable = true;
         programs.worktrunk.enable = true;
         programs.hunk-custom.enable = true;
         programs.cass-session-search.enable = true;

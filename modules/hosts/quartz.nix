@@ -199,6 +199,6 @@ in
       users.users.deepwatrcreatur.extraGroups = [ "incus-admin" ];
     };
 
-    provides.deepwatrcreatur.includes = [ den.aspects.user-server ];
+    provides.deepwatrcreatur.includes = [ den.aspects.user-workstation-shell ];
   };
 }
