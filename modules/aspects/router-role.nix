@@ -991,7 +991,7 @@ in
           && cfg.services.kea.dhcp4.enable
           && cfg.services.kea.dhcp-ddns.enable
           && cfg.services.caddy.enable
-          && cfg.services.iventoy.enable
+          && cfg.services.iventoy.enable != cfg.services.rescue-pxe.enable
           && cfg.services.inadyn.enable
           && cfg.services.tailscale.enable
           && cfg.services.router.dnsZones != { }

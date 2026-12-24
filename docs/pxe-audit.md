@@ -127,7 +127,9 @@ offline anyway. Shape for that bead:
   `HTTPClient`) a URL such as `http://10.10.10.1/ipxe/ipxe.efi`, with option 60
   set to `HTTPClient`. Classic PXE clients get `ipxe.efi` over TFTP. That needs
   a TFTP server on 69 in place of iVentoy, for example
-  `services.atftpd` with root `/srv/pxe/ipxe`. Clients that are already running
+  `services.atftpd` with root `/srv/pxe/ipxe`. (Built with dnsmasq instead:
+  atftpd answers from the router's own address, not the VRRP one, and the
+  firmware drops that. See `modules/_nixos/rescue-pxe.nix`.) Clients that are already running
   iPXE (user class `iPXE`) get the menu script URL instead, so the chain stops.
   This needs client classes in nix-router-optimized's `router-kea` PXE options:
   today it emits one filename for everyone.

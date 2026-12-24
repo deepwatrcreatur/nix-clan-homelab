@@ -163,6 +163,7 @@ in
 {
   imports = [
     ./iventoy.nix
+    ./rescue-pxe.nix
   ];
 
   options.routerRole.full = lib.mkOption {
@@ -194,7 +195,7 @@ in
             ${vhost.extraConfig}
           '';
         }) virtualHosts
-        // {
+        // lib.optionalAttrs (!config.services.rescue-pxe.enable) {
           # PXE images over plain HTTP on the gateway address.
           "http://${gateway}".extraConfig = ''
             root * /srv/pxe
@@ -219,13 +220,16 @@ in
     # PXE: iVentoy in external mode behind Kea's boot options.
     # GOTCHA: iVentoy's server IP is set only in its web UI; unset, its PXE
     # service never starts while the unit looks healthy (docs/pxe-audit.md).
+    # services.rescue-pxe replaces it; enabling that is the operator's step
+    # (docs/rescue.md#network-boot).
+    services.rescue-pxe.address = gateway;
     services.iventoy = {
-      enable = true;
+      enable = !config.services.rescue-pxe.enable;
       isoDir = "/srv/pxe/images";
       openFirewall = false;
     };
     services.router-kea.dhcp4.pxe = {
-      enable = true;
+      enable = config.services.iventoy.enable;
       bootServerAddress = gateway;
       bootServerName = fqdn "router";
       # iVentoy external mode expects this loader name and serves the real
