@@ -51,6 +51,11 @@
         # WHY: these aliases call commands only workstations have.
         assert !(quartz.home-manager.users.deepwatrcreatur.programs.fish.shellAliases ? update);
         assert quartz.programs.mtr.enable && lib.elem pkgs.perf quartz.environment.systemPackages;
+        # WHY: first-boot HM activations race Nix's CA schema migration (nch-sny.101).
+        assert lib.all (h: h.systemd.services.home-manager-root.serviceConfig.Restart == "on-failure"
+          && h.systemd.services.home-manager-deepwatrcreatur.serviceConfig.Restart == "on-failure"
+          && h.systemd.services.home-manager-root.environment.NIX_REMOTE == "daemon"
+          && h.systemd.services.home-manager-deepwatrcreatur.environment.NIX_REMOTE == "daemon") [ quartz routerBackup ];
         assert profile != null;
         assert profile.devices.lan.hwaddr == devices.lan.mac;
         assert profile.devices.management.hwaddr == devices.management.mac;

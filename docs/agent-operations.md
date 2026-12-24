@@ -40,6 +40,11 @@ this page covers where to run things and what tends to go wrong.
   `NetworkManager-wait-online` while NetworkManager restarts; `fleet-deploy`
   retries it ("activation returned 4 — retrying"). Judge the result by
   `Health check: OK`.
+- On the first boot of a new install, a Home Manager unit can fail once
+  with "cannot open connection to remote store daemon: Connection reset by
+  peer": the parallel HM activations race Nix's one-time CA schema
+  migration. The units restart on failure and succeed on the retry
+  (nch-sny.101).
 - Limine prints "Reminder: Remember to copy the limine-bios.sys file … or
   boot will fail!" on every phoenix deploy. The NixOS module installs
   `/boot/limine/limine-bios.sys` itself; the line is upstream's stock text.
