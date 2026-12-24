@@ -141,11 +141,11 @@ in
 
       # GOTCHA: Karabiner rewrites karabiner.json from its own app, so the rule
       # is merged into the file rather than Home Manager owning it.
-      home.activation.htpcSwitchKarabiner = lib.mkIf cfg.karabinerRemoteHome (
-        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          run ${lib.getExe karabinerMergeRule} "$HOME/.config/karabiner/karabiner.json" ${karabinerRule}
-        ''
-      );
+      # Turning the option off must take out the rule an earlier switch added.
+      home.activation.htpcSwitchKarabiner = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${lib.getExe karabinerMergeRule} ${lib.optionalString (!cfg.karabinerRemoteHome) "--remove"} \
+          "$HOME/.config/karabiner/karabiner.json" ${karabinerRule}
+      '';
 
       # WHY: the hotkey only exists while Hammerspoon runs (the cask in
       # modules/_darwin/homebrew.nix); start it at login.

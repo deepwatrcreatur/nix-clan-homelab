@@ -52,10 +52,12 @@ keyboards, so arrows, OK (Enter) and Back already drive both apps. Its
   Home Manager activation merges the rule into
   `~/.config/karabiner/karabiner.json` with `karabiner-merge-rule`, leaving
   settings made in the Karabiner app alone; a symlinked `karabiner.json`
-  is skipped. Turn it off with `programs.htpc-switch.karabinerRemoteHome`.
+  is skipped. Setting `programs.htpc-switch.karabinerRemoteHome = false`
+  removes the rule at the next switch.
 
 If a remote's Home button sends plain `KEY_HOME` instead, it is not bound:
 that is the keyboard Home key, which apps need for themselves.
+
 ## YouTube TV
 
 `modules/_hm/workstation-desktop/youtube-tv.nix` opens
