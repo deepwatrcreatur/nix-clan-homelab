@@ -55,6 +55,12 @@ this page covers where to run things and what tends to go wrong.
   `nix flake update clan-core`. The Macs use `nixpkgs-darwin`. The weekly
   lock update (branch `update_flake_lock_action`) can conflict with a manual
   bump; whichever merges second re-locks.
+- To update floating coding-agent and developer TUI inputs together without
+  touching core framework, router, or SHA-pinned inputs, run
+  `nix run .#update-agents` (preview with `nix run .#update-agents -- --dry-run`,
+  or `nix develop -c flake-update --list`). Group membership and protection
+  guards live in `modules/flake-update-groups.nix` (`nch-sny.108`,
+  [discussion 03](discussions/03-flake-input-update-groups.md)).
 - Prefer an input's own Home Manager or NixOS module (decision 0003), and let
   that module set its package: importing it twice through den makes a second
   `package` definition conflict.

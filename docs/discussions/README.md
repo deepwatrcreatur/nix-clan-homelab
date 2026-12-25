@@ -15,3 +15,4 @@ including discussion 23 on integrating that flake with Clan's inventory.
 |----|-------|------|--------|
 | [01](./01-beads-rust-task-tracker.md) | Should the homelab keep beads-rust as its agent task tracker? | 2026-11-25 | Closed |
 | [02](./02-clan-migration-code-review.md) | Architecture & code review: `unified-nix-configuration` → `nix-clan-homelab` transition | 2026-12-01 | Closed |
+| [03](./03-flake-input-update-groups.md) | Scoped flake input updates vs. DNS-trie source registry | 2026-12-24 | Closed |
