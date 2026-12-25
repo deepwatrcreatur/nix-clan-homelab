@@ -109,7 +109,27 @@ access, before relying on rollback. See [the spike findings](docs/plan.md#spike-
 - Never commit secrets. Clan vars are encrypted; check `git diff --cached`
   before committing anything under `vars/` or `sops/`.
 - Changes land by PR so review bots comment; merge once every finding is
-  fixed or answered.
+  fixed or answered and Codex has reviewed the head commit. Codex does not
+  review later pushes by itself: comment `@codex review` after the last one.
+  If Codex is unavailable, have a model other than the author's review the
+  diff locally and post the result on the PR.
+
+## Code Review Rules
+
+Codex reads this section; local reviewers should too. Look first for:
+
+- **Lost reachability:** a router, firewall, VRRP, DHCP, DNS or SSH change that
+  can cut off a host, the LAN, or the way back in to fix it.
+- **Unannounced activation:** something that takes effect on a live host at the
+  next deploy or reboot, or on merge, when the PR does not say so.
+- **Secrets:** plaintext in the repo, the Nix store, logs or process arguments;
+  a new recipient or key with wider access than it needs.
+- **Data loss:** formatting, mounting, migrating or deleting state without a
+  guard or a way back.
+- **Checks that prove nothing:** a test that still passes with the change
+  reverted, or a PR that claims more than was tested.
+
+Leave out style and anything `nix flake check` already enforces.
 
 <!-- nix-agent-guides:core BEGIN (v4). Synced from deepwatrcreatur/nix-agent-guides templates/agents-core.md by scripts/sync-agents-core.sh. Edit it there, not here. -->
 ## Shared conventions
