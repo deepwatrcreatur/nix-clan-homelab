@@ -49,6 +49,48 @@ this page covers where to run things and what tends to go wrong.
   boot will fail!" on every phoenix deploy. The NixOS module installs
   `/boot/limine/limine-bios.sys` itself; the line is upstream's stock text.
 
+## Examining build problems
+
+- **Evaluation errors first (no build):** inspect one option or derivation
+  directly with `nix eval --show-trace .#nixosConfigurations.<host>.config.<option>`
+  (or `nix eval --raw --show-trace .#checks.x86_64-linux.<name>.drvPath`).
+  Avoid `nix flake check --no-build` here: `emerald`'s `buildbot-nix` module
+  realises a patched source during evaluation (IFD), so `--no-build` fails with
+  `path '...-source' is not valid`; run plain `nix flake check` on emerald for
+  the full check.
+- **Read the failing derivation's log before rebuilding:**
+  `nix log /nix/store/<hash>-<name>.drv` (or
+  `nix log .#checks.x86_64-linux.<name>`).
+- **Reproduce narrowly on emerald:**
+  - Stream live build logs for the single failing target:
+    `nix build --no-link -L .#checks.x86_64-linux.<name>`. Add `--keep-going`
+    only when you need to collect multiple failures in one run.
+  - Keep the failed build directory when logs are not enough:
+    `nix build --no-link -L --keep-failed .#<target>` on emerald, then inspect
+    `/tmp/nix-build-<name>.drv-0` (delete it afterwards).
+  - Use plain `nix build -L` / `nix log` in non-interactive agent runs.
+    Interactive output monitors (`nom`, and `rom` when installed under
+    `nch-sny.110`) are for humans watching build graphs in a TTY; do not wrap
+    `fleet-deploy`, `clan`, or agent scripts with them.
+- **Inspect Buildbot CI failures via its REST API** (no browser needed; works
+  on `http://127.0.0.1:8010/api/v2` on emerald and
+  `https://ci.deepwatercreature.com/api/v2` on the LAN/tailnet; `results`:
+  `0` success, `1` warnings, `2` failure, `3` skipped, `4` exception):
+  ```sh
+  curl -fsS 'http://127.0.0.1:8010/api/v2/builders' | jq -r '.builders[] | [.builderid, .name] | @tsv'
+  curl -fsS 'http://127.0.0.1:8010/api/v2/builders/<id>/builds?order=-number&limit=5' | jq -r '.builds[] | {buildid, number, results, state_string}'
+  curl -fsS 'http://127.0.0.1:8010/api/v2/builds/<buildid>/steps' | jq -r '.steps[] | [.stepid, .name, .results] | @tsv'
+  curl -fsS 'http://127.0.0.1:8010/api/v2/steps/<stepid>/logs' | jq -r '.logs[] | [.logid, .slug] | @tsv'
+  curl -fsS 'http://127.0.0.1:8010/api/v2/logs/<logid>/raw'
+  ```
+- **Check daemon, builder, and OOM limits on emerald:** if builds stall or exit
+  137, check remote-builder connectivity from clients
+  (`nix store ping --store ssh-ng://emerald`), disk space
+  (`df -h /nix/store /tmp`), and service logs on emerald
+  (`journalctl -u nix-daemon -u buildbot-master -u buildbot-worker --since '1 hour ago' --no-pager`;
+  `buildbot-worker` is capped at `MemoryMax=64G`, see
+  [`self-hosted-ci.md`](self-hosted-ci.md#protecting-the-desktop)).
+
 ## Flake inputs
 
 - Linux `nixpkgs` follows `clan-core/nixpkgs`, so moving it means
