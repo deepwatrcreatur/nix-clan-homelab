@@ -46,7 +46,9 @@ beads-q close <id> --reason "<what, PR link>" --actor <you>   # after the PR mer
   clear `builders` (for example `NIX_CONFIG="builders = "`) or tell a
   subagent to, even while Buildbot is busy, unless the user asks: phoenix is
   a desktop, and local builds saturate it. To check an option value, use
-  `nix eval` instead of building a system.
+  `nix eval` instead of building a system. For diagnosing Nix eval/build or
+  Buildbot CI failures, see
+  [`docs/agent-operations.md#examining-build-problems`](docs/agent-operations.md#examining-build-problems).
 
 - Secrets: see [`docs/secrets.md`](docs/secrets.md). Run clan through `clan-admin` (dev shell) for anything touching
   vars or secrets; it supplies the operator key to sops for that command.
