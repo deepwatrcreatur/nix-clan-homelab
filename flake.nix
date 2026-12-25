@@ -18,12 +18,15 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
 
-    # WHY: self-hosted Nix CI on emerald (ADR 0002, nch-ktp).
+    # WHY: self-hosted Nix CI on emerald (ADR 0002, nch-ktp). Pinned: a bad bump
+    # would take down the CI that has to test it.
     buildbot-nix = {
       url = "github:nix-community/buildbot-nix/12bdcf45ae7d0366dda54bf3eed6378edf8d919a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # WHY: pinned so that the weekly lock update cannot change the routers; bump
+    # it in its own PR.
     nix-router-optimized = {
       url = "github:deepwatrcreatur/nix-router-optimized/323c0fbe4a6e8c1b8ca1956c840567b564402709";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -57,7 +60,7 @@
     # Phoenix's existing desktop style and phone mirroring modules are
     # retained for the build-only candidate until those modules are ported.
     nix-whitesur-config = {
-      url = "github:deepwatrcreatur/nix-whitesur-config/a374aa647c56d7c7e9754dbadd014a7c4dd75cb0";
+      url = "github:deepwatrcreatur/nix-whitesur-config";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -69,29 +72,29 @@
     };
 
     nix-iodyne = {
-      url = "github:deepwatrcreatur/nix-iodyne/26d7d9b86781b5f7186e2dba203725296e27ffa1";
+      url = "github:deepwatrcreatur/nix-iodyne";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-utils.follows = "flake-utils";
     };
 
     nix-lazyrsync = {
-      url = "github:deepwatrcreatur/nix-lazyrsync/b863b09c3d3057afda1d54b13ea74db40bb92b6f";
+      url = "github:deepwatrcreatur/nix-lazyrsync";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     nix-lightpanda = {
-      url = "github:deepwatrcreatur/nix-lightpanda/e8f2208f5b5446c40db43b838d47307a1ba808e6";
+      url = "github:deepwatrcreatur/nix-lightpanda";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     nix-omarchy-screen-mirroring = {
-      url = "github:deepwatrcreatur/nix-omarchy-screen-mirroring/f7f91701ebd382fb3e05d84598b8e09f8996bde7";
+      url = "github:deepwatrcreatur/nix-omarchy-screen-mirroring";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-utils.follows = "flake-utils";
     };
 
     nix-omarchy-iphone-mirror = {
-      url = "github:deepwatrcreatur/nix-omarchy-iphone-mirror/d0a99cfe9eae468ae1e574ac05b9b5d9b8187a98";
+      url = "github:deepwatrcreatur/nix-omarchy-iphone-mirror";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-utils.follows = "flake-utils";
     };
@@ -134,6 +137,8 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
+    # WHY: pinned: third-party module on every workstation, still at the revision
+    # of Phoenix's migration; try a newer one there before bumping.
     openlogi = {
       url = "github:AprilNEA/OpenLogi/9ca7ef0cbd1f4577ffdc338f8288f8c3a410f013?dir=packaging";
       inputs.nixpkgs.follows = "nixpkgs";

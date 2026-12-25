@@ -61,6 +61,10 @@ this page covers where to run things and what tends to go wrong.
 - When an input needs a newer toolchain than 26.05 offers (Hex needs rustc
   1.97), drop its `inputs.nixpkgs.follows` instead of patching it, and say so
   in a `GOTCHA:` comment.
+- A revision in a `flake.nix` URL is a deliberate freeze and has a `# WHY:`
+  there. Everything else floats: the weekly update moves it, and `flake.lock`
+  holds the revision. The weekly job has no allowlist, so an input that must
+  not move by itself, like `nix-router-optimized`, needs the pin (nch-sny.109).
 
 ## Intel Macs
 
