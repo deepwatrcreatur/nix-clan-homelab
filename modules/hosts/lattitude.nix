@@ -87,7 +87,7 @@ in
       credentialsPath = candidate.clan.core.vars.generators.synology-shares.files.credentials.path;
       hasShare = share:
         let mount = shareMount share;
-        in mount.device == "//10.10.11.88/${share}"
+        in mount.device == "//${config.homelab.hosts.synology-dsm.addresses.ip}/${share}"
           && mount.fsType == "cifs"
           && lib.elem "x-systemd.automount" mount.options
           && lib.elem "credentials=${credentialsPath}" mount.options;

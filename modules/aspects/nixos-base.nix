@@ -1,6 +1,10 @@
 # Baseline NixOS configuration shared by all fleet hosts.
 # Ported from unified den/aspects/nixos-base.nix, folding in the initial base aspect.
-{ den, ... }:
+{ config, den, ... }:
+let
+  # The Attic cache runs on emerald.
+  cacheAddress = config.homelab.hosts.emerald.addresses.ip;
+in
 {
   den.aspects.nixos-base = {
     includes = [
@@ -89,7 +93,8 @@
 
           substituters = [
             "http://attic-cache:5001/cache-local"
-            "http://10.10.11.55:5001/cache-local"
+            # WHY: by address too, for when LAN DNS is down.
+            "http://${cacheAddress}:5001/cache-local"
             "https://cache.nixos.org"
             "https://cache.numtide.com"
             "https://nix-community.cachix.org/"

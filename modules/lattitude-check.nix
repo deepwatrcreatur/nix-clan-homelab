@@ -38,6 +38,7 @@ in
         ../checks/lattitude/hardware-configuration.nix
         ../checks/lattitude/networking.nix
         (import ./_nixos/synology-share-mounts.nix {
+          nasAddress = config.homelab.hosts.synology-dsm.addresses.ip;
           credentialsPath = "/run/secrets/synology-shares/credentials";
         })
       ];

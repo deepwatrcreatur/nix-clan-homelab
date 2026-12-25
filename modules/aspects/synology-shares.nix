@@ -1,10 +1,14 @@
-{ ... }:
+{ config, ... }:
+let
+  nasAddress = config.homelab.hosts.synology-dsm.addresses.ip;
+in
 {
   den.aspects.synology-shares.nixos =
     { config, pkgs, ... }:
     {
       imports = [
         (import ../_nixos/synology-share-mounts.nix {
+          inherit nasAddress;
           credentialsPath = config.clan.core.vars.generators.synology-shares.files.credentials.path;
         })
       ];

@@ -4,6 +4,7 @@
 let
   domain = config.homelab.domain;
   hosts = config.homelab.hosts;
+  gateway = config.homelab.gateway;
   # WHY: generated from the inventory, so a device appears here once it has a
   # managementUrl in inventory/hosts.nix (ported from unified; nch-uqn).
   networkingServices = lib.mapAttrsToList (name: host: {
@@ -93,7 +94,7 @@ in
                 icon = "router.png";
                 href = "https://dashboard.${domain}";
                 description = "nix-router-optimized hardware & firewall console";
-                ping = "10.10.10.1";
+                ping = gateway;
               };
             }
             {
@@ -101,7 +102,7 @@ in
                 icon = "technitium-dns-server.png";
                 href = "https://technitium.${domain}";
                 description = "Core network DNS server";
-                ping = "10.10.10.1";
+                ping = gateway;
               };
             }
             {
@@ -109,7 +110,7 @@ in
                 icon = "grafana.png";
                 href = "https://grafana.${domain}";
                 description = "Telemetry & time-series dashboards";
-                ping = "10.10.10.1";
+                ping = gateway;
               };
             }
             {
