@@ -2013,6 +2013,27 @@
         "url": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
       }
     },
+    "rom": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795896927,
+        "narHash": "sha256-NbXo/IRrHKsDzfx4LcuAknl8yE0bQgaKy6PurVjDd7M=",
+        "owner": "manic-systems",
+        "repo": "rom",
+        "rev": "398ad164053e493a45d0e8e20632e155d2ef7b28",
+        "type": "github"
+      },
+      "original": {
+        "owner": "manic-systems",
+        "ref": "v0.6.2",
+        "repo": "rom",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "agent-roundtable": "agent-roundtable",
@@ -2067,6 +2088,7 @@
         "plasma-manager": "plasma-manager",
         "qmd": "qmd",
         "rex": "rex",
+        "rom": "rom",
         "strata": "strata",
         "systems-x86_64-darwin": "systems-x86_64-darwin",
         "tesla-inference-flake": "tesla-inference-flake",

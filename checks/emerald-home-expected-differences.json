@@ -11,6 +11,7 @@
       "beads-q",
       "git-credential-fnox",
       "git-ssh-doctor",
+      "rom",
       "roundtable-mcp"
     ],
     "missing": [
