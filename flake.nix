@@ -209,6 +209,13 @@
     # unstable nixpkgs (the one it locks) and hit cache.numtide.com.
     llm-agents.url = "github:numtide/llm-agents.nix";
 
+    # WHY: Clan's 26.05 nixpkgs lacks rom. Pilot the released CLI on Linux
+    # workstations until the package is available in the shared package set.
+    rom = {
+      url = "github:manic-systems/rom/v0.6.2";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-cmux-tui = {
       url = "github:deepwatrcreatur/nix-cmux-tui";
       inputs.nixpkgs.follows = "nixpkgs";

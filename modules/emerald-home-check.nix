@@ -29,6 +29,7 @@ in
     provides.deepwatrcreatur.includes = with den.aspects; [
       user-workstation-shell
       user-workstation-developer
+      user-rom
       user-workstation-desktop
       user-workstation-plasma
     ];

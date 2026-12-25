@@ -49,6 +49,19 @@ this page covers where to run things and what tends to go wrong.
   boot will fail!" on every phoenix deploy. The NixOS module installs
   `/boot/limine/limine-bios.sys` itself; the line is upstream's stock text.
 
+## Watching an interactive Nix build
+
+On phoenix and emerald, the `user-rom` Home Manager aspect adds
+[rom](https://github.com/manic-systems/rom) alongside `nom`. To see the
+dependency tree and remote builder activity, run this from the clan root.
+
+```sh
+rom --format tree build .#checks.x86_64-linux.flake-update-groups -- --no-link
+```
+
+Arguments after `--` go to Nix. Use `rom flake check` for a full interactive
+check. The usual `nix`, CI and `fleet-deploy` commands are unchanged.
+
 ## Flake inputs
 
 - Linux `nixpkgs` follows `clan-core/nixpkgs`, so moving it means
