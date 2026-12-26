@@ -1,11 +1,12 @@
 # WHY: LAN-bound iperf3 server aspect for throughput and link diagnostics (docs/emerald-migration.md#part-2).
 { config, ... }:
+let
+  # Only picks the LAN interface to bind, so any LAN address does.
+  probeAddress = config.homelab.hosts.emerald.addresses.ip;
+in
 {
   den.aspects.iperf3.nixos =
     { lib, pkgs, config, ... }:
-    let
-      hostIp = config.homelab.hosts.${config.networking.hostName}.addresses.ip or "10.10.11.55";
-    in
     {
       options.host.services.iperf3 = {
         enable = lib.mkEnableOption "LAN-bound iperf3 server" // {
@@ -14,7 +15,7 @@
 
         bindProbeAddress = lib.mkOption {
           type = lib.types.str;
-          default = hostIp;
+          default = probeAddress;
           description = "Address used to discover the LAN source IP for iperf3 binding.";
         };
       };

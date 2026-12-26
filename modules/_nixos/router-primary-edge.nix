@@ -422,7 +422,8 @@ in
       }
       {
         job_name = "aruba-instant-on";
-        static_configs = [ { targets = [ "10.10.11.69:9590" ]; } ];
+        # quartz runs the exporter and answers on homeserver's address.
+        static_configs = [ { targets = [ "${hosts.homeserver.addresses.ip}:9590" ]; } ];
       }
       {
         job_name = "snmp-synology";

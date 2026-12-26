@@ -1,3 +1,4 @@
+{ printerAddress }:
 {
   config,
   lib,
@@ -30,7 +31,7 @@
   # automatic discovery.
   environment.etc."sane.d/airscan.conf".text = ''
     [devices]
-    "HP PageWide Pro 477dn MFP" = http://10.10.11.56:80/eSCL/, eSCL
+    "HP PageWide Pro 477dn MFP" = http://${printerAddress}:80/eSCL/, eSCL
   '';
 
   environment.systemPackages = with pkgs; [
@@ -47,8 +48,8 @@
 
         # Prefer a stable URI over dnssd:// so we don't depend on browsing state.
         # If you get a "Host is down" error from `ensure-printers.service`,
-        # check that the printer is online and reachable from this host, e.g., `ping 10.10.11.56`.
-        deviceUri = "ipp://10.10.11.56/ipp/print";
+        # check that the printer is online and reachable from this host, e.g., `ping phoenix-hp-m477`.
+        deviceUri = "ipp://${printerAddress}/ipp/print";
 
         # Driverless printing for IPP Everywhere/AirPrint devices.
         # `lpinfo -m | rg -n 'everywhere'` should show the exact available model.

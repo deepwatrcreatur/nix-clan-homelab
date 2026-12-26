@@ -1,6 +1,9 @@
 # WHY: Paperless-NGX document management container stack aspect with Clan vars
 # and host-side socat proxy on TCP 18000 (nch-sny.15).
-{ ... }:
+{ config, ... }:
+let
+  gateway = config.homelab.gateway;
+in
 {
   den.aspects.service-paperless.nixos =
     { config, pkgs, ... }:
@@ -67,7 +70,7 @@
               PAPERLESS_DBHOST = "paperless-db";
               PAPERLESS_DBNAME = "paperless_user";
               PAPERLESS_DBUSER = "paperless_user";
-              PAPERLESS_TRUSTED_PROXIES = "10.10.10.1";
+              PAPERLESS_TRUSTED_PROXIES = gateway;
               PAPERLESS_URL = "https://paperless.deepwatercreature.com";
             };
             dependsOn = [

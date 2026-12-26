@@ -1,4 +1,4 @@
-{ credentialsPath }:
+{ credentialsPath, nasAddress }:
 { lib, pkgs, ... }:
 let
   shares = [ "cloud" "storage" ];
@@ -8,7 +8,7 @@ in
   fileSystems = lib.listToAttrs (map (share: {
     name = "/${share}";
     value = {
-      device = "//10.10.11.88/${share}";
+      device = "//${nasAddress}/${share}";
       fsType = "cifs";
       options = [
         "x-systemd.automount"
