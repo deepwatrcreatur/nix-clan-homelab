@@ -82,6 +82,12 @@
               machine.wait_for_unit("podman-authentik-server.service")
               machine.wait_for_unit("podman-authentik-worker.service")
               wait_ready(900)
+              # Both containers stay up: "active" alone hides a crash loop.
+              machine.wait_until_succeeds("curl -sf http://127.0.0.1:9001/-/health/ready/", timeout=300)
+              machine.sleep(30)
+              for unit in ["podman-authentik-server", "podman-authentik-worker"]:
+                  restarts = machine.succeed(f"systemctl show -P NRestarts {unit}").strip()
+                  assert restarts == "0", f"{unit} restarted {restarts} times"
               # Every release line in turn: Authentik refuses to skip one.
               lines = sql("select distinct split_part(version, '.', 1) || '.' || split_part(version, '.', 2) from authentik_version_history").split()
               assert sorted(lines) == sorted(["2025.12", "2026.2", "2026.5", "2026.8", "2026.11"]), lines
