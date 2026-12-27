@@ -53,6 +53,22 @@
               provider: !KeyOf status_provider
               name: Fleet Status (Gatus)
               meta_launch_url: https://status.deepwatercreature.com/
+          - model: authentik_providers_proxy.proxyprovider
+            id: iventoy_provider
+            identifiers:
+              name: iventoy-proxy
+            attrs:
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              mode: forward_single
+              external_host: https://iventoy.deepwatercreature.com
+          - model: authentik_core.application
+            identifiers:
+              slug: iventoy
+            attrs:
+              provider: !KeyOf iventoy_provider
+              name: iVentoy PXE
+              meta_launch_url: https://iventoy.deepwatercreature.com/
           - model: authentik_outposts.outpost
             identifiers:
               name: authentik Embedded Outpost
@@ -60,6 +76,7 @@
               providers:
                 - !KeyOf homelab_provider
                 - !KeyOf status_provider
+                - !KeyOf iventoy_provider
       '';
     in
     {

@@ -6,11 +6,11 @@
 
 stdenv.mkDerivation rec {
   pname = "iventoy-free";
-  version = "1.0.26";
+  version = "1.0.53";
 
   src = fetchurl {
-    url = "https://github.com/ventoy/PXE/releases/download/v${version}/iventoy-${version}-linux-free.tar.gz";
-    hash = "sha256-B/8JyTDHmw5OSCTAm34qYhlJh3e2vih+9NusgG8ofa8=";
+    url = "https://github.com/ventoy/PXE/releases/download/v${version}/iventoy-${version}-linux-x86_64-free.tar.gz";
+    hash = "sha256-4bfI1xEWztLs4ydp0I4sERdMomYFbJnlwnRiK/T0f2g=";
   };
 
   dontFixup = true;

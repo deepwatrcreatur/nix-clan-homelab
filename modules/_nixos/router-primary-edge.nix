@@ -39,6 +39,11 @@ let
     '';
   };
   iventoyHttpPort = config.services.iventoy.httpPort;
+  # WHY: PXE runs on the node's own LAN address, not the VIP, so it does not
+  # depend on VRRP state and iVentoy never waits for an address it lacks. A
+  # non-VRRP primary holds only the gateway.
+  node = config.routerRole.node;
+  pxeAddress = if node.mode == "vrrp" then builtins.head (lib.splitString "/" node.lanAddress) else gateway;
 
   # WHY: names only the LAN, the tailnet and loopback may reach.
   trusted = "remote_ip ${lanCidr} 100.64.0.0/10 fd7a:115c:a1e0::/48 127.0.0.1 ::1";
@@ -105,6 +110,9 @@ let
       }
     '';
     "${fqdn "grafana"}".extraConfig = "reverse_proxy 127.0.0.1:3001";
+    # SECURITY: iVentoy's web UI has no login and its API controls PXE; the
+    # firewall keeps 26000 to loopback and Authentik guards this name.
+    "${fqdn "iventoy"}".extraConfig = authenticated "127.0.0.1:${toString config.services.iventoy.webUiPort}";
     "${fqdn "technitium"}".extraConfig = restricted "reverse_proxy 127.0.0.1:5380";
     "${fqdn "netdata"}".extraConfig = restricted "reverse_proxy 127.0.0.1:19999";
     "${fqdn "prometheus"}".extraConfig = restricted "reverse_proxy 127.0.0.1:9090";
@@ -217,9 +225,8 @@ in
       };
     };
 
-    # PXE: iVentoy in external mode behind Kea's boot options.
-    # GOTCHA: iVentoy's server IP is set only in its web UI; unset, its PXE
-    # service never starts while the unit looks healthy (docs/pxe-audit.md).
+    # PXE: iVentoy in external mode behind Kea's boot options. Its server IP
+    # and DHCP mode are set through its API at every start (docs/pxe-audit.md).
     # services.rescue-pxe replaces it; enabling that is the operator's step
     # (docs/rescue.md#network-boot).
     services.rescue-pxe.address = gateway;
@@ -227,11 +234,15 @@ in
       enable = !config.services.rescue-pxe.enable;
       isoDir = "/srv/pxe/images";
       openFirewall = false;
+      serverAddress = pxeAddress;
+      dhcpMode = "external";
     };
     services.router-kea.dhcp4.pxe = {
       enable = config.services.iventoy.enable;
-      bootServerAddress = gateway;
-      bootServerName = fqdn "router";
+      bootServerAddress = pxeAddress;
+      # GOTCHA: clients that prefer option 66 over next-server would resolve
+      # a name to the VIP; send the same address.
+      bootServerName = pxeAddress;
       # iVentoy external mode expects this loader name and serves the real
       # BIOS/UEFI path after inspecting the request.
       bootFilename = "iventoy_loader_${toString iventoyHttpPort}";
