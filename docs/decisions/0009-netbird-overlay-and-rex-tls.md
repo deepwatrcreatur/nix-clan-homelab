@@ -27,8 +27,9 @@ Meanwhile:
    - NetBird authenticates devices and users via `authentik.deepwatercreature.com` OIDC (MFA, session expiry, single revocation point).
    - NetBird **Network Routes** advertise `10.10.0.0/16` with HA across routing peers (`elitedesk`, and `router-backup` or `emerald`), replacing Tailscale subnet routing.
 
-2. **Factor overlay CIDRs into `homelab.networks` and allocate a non-overlapping NetBird IPv4 range** (`nch-sny.122.1`).
-   - Both Tailscale and NetBird default to `100.64.0.0/10`. Assign NetBird a non-overlapping slice (for example `100.120.0.0/14`) so hosts running both overlays never collide on IPs or routes.
+2. **Factor overlay CIDRs into `inventory/networks.nix` (`homelab.networks`) and allocate a strictly disjoint NetBird IPv4 range** (`nch-sny.122.1`).
+   - Both Tailscale and NetBird default to CGNAT `100.64.0.0/10` (`100.64.0.0`–`100.127.255.255`). Because Tailscale stays retained on standby, do **not** place NetBird anywhere inside `100.64.0.0/10` (a smaller slice inside CGNAT still overlaps Tailscale's allocation and risks duplicate peer IPs or conflicting routes).
+   - Instead, assign NetBird a dedicated RFC 1918 prefix outside Tailscale's range and disjoint from every other fleet network in `inventory/networks.nix` (`lan` `10.10.0.0/16`, `management` `192.168.100.0/24`) and host container bridges (`10.88.0.0/16`, `172.16.0.0/12`) — for example **`10.100.0.0/16`** — and assert disjointness in a flake check.
    - Drive Caddy's `trusted` matcher from `homelab.networks` instead of hardcoded Tailscale CIDRs.
    - Once NetBird advertises `10.10.0.0/16`, disable `--accept-routes` on Tailscale clients (or stop advertising `10.10.0.0/16` from Tailscale) so clients never carry competing subnet routes.
 
