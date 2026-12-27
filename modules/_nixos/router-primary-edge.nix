@@ -236,6 +236,12 @@ in
       openFirewall = false;
       serverAddress = pxeAddress;
       dhcpMode = "external";
+      # WHY: iVentoy refuses to start PXE with no image; netboot.xyz is a
+      # small menu that installs most distributions over the network.
+      images."netboot.xyz.iso" = pkgs.fetchurl {
+        url = "https://github.com/netbootxyz/netboot.xyz/releases/download/3.0.3/netboot.xyz.iso";
+        hash = "sha256-IgawXBx6jsenpDVt1fgR4ZyAgdfV4ryFbx8/QFnF/tE=";
+      };
     };
     services.router-kea.dhcp4.pxe = {
       enable = config.services.iventoy.enable;

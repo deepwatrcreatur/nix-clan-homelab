@@ -66,7 +66,11 @@ let
 
       entry=""
       for _ in $(seq 60); do
-        entry="$(call '{"method":"sys_ip_list"}' | jq -c --arg ip ${lib.escapeShellArg cfg.serverAddress} 'map(select(.ip == $ip)) | first // empty')"
+        list="$(call '{"method":"sys_ip_list"}')"
+        if ! entry="$(jq -c --arg ip ${lib.escapeShellArg cfg.serverAddress} '[.. | objects | select(.ip? == $ip)] | first // empty' <<<"$list")"; then
+          echo "iventoy-configure: unexpected sys_ip_list reply: $list" >&2
+          exit 1
+        fi
         [ -n "$entry" ] && break
         sleep 1
       done
@@ -153,6 +157,18 @@ in
       '';
     };
 
+    images = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      default = { };
+      example = lib.literalExpression ''{ "netboot.xyz.iso" = pkgs.fetchurl { ... }; }'';
+      description = ''
+        ISO images copied into `isoDir` at every start, by file name. Images
+        the module installed and no longer lists are removed; other files in
+        `isoDir` are left alone. iVentoy will not start PXE without at least
+        one image.
+      '';
+    };
+
     dhcpMode = lib.mkOption {
       type = lib.types.enum (lib.attrNames dhcpModes);
       default = "external";
@@ -165,6 +181,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = lib.all (name: builtins.match "[A-Za-z0-9._+-]+\\.iso" name != null) (lib.attrNames cfg.images);
+        message = "services.iventoy.images: names must be plain *.iso file names.";
+      }
+    ];
+
     systemd.tmpfiles.rules = [
       "d ${cfg.stateDir} 0755 root root -"
       "d ${cfg.isoDir} 0755 root root -"
@@ -180,6 +203,7 @@ in
       path = with pkgs; [
         bash
         coreutils
+        diffutils
         gnugrep
         procps
       ];
@@ -213,6 +237,23 @@ in
 
         rm -rf "${cfg.stateDir}/iso"
         ln -s "${cfg.isoDir}" "${cfg.stateDir}/iso"
+
+        install -d -m 0755 "${cfg.isoDir}"
+        managed="${cfg.stateDir}/managed-images"
+        touch "$managed"
+        while IFS= read -r name; do
+          case " ${lib.concatStringsSep " " (lib.attrNames cfg.images)} " in
+            *" $name "*) ;;
+            *) rm -f "${cfg.isoDir}/$name" ;;
+          esac
+        done < "$managed"
+        : > "$managed"
+        ${lib.concatStrings (lib.mapAttrsToList (name: path: ''
+          if ! cmp -s ${path} ${lib.escapeShellArg "${cfg.isoDir}/${name}"}; then
+            install -m 0644 ${path} ${lib.escapeShellArg "${cfg.isoDir}/${name}"}
+          fi
+          echo ${lib.escapeShellArg name} >> "$managed"
+        '') cfg.images)}
       '';
 
       serviceConfig = {

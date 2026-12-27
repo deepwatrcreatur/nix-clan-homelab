@@ -73,6 +73,10 @@
             services.iventoy = {
               enable = true;
               serverAddress = node;
+              images."netboot.xyz.iso" = pkgs.fetchurl {
+                url = "https://github.com/netbootxyz/netboot.xyz/releases/download/3.0.3/netboot.xyz.iso";
+                hash = "sha256-IgawXBx6jsenpDVt1fgR4ZyAgdfV4ryFbx8/QFnF/tE=";
+              };
               openFirewall = false;
             };
           };
