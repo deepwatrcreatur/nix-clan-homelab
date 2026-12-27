@@ -97,7 +97,7 @@ in
         "homelab"
         "home-assistant"
         "authentik"
-        "paperless"
+        fleet.webServices.paperless.label
         "scrypted"
         "nightscout"
         "netalertx"

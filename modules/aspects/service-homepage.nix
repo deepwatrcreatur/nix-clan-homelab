@@ -3,6 +3,7 @@
 { config, lib, ... }:
 let
   domain = config.homelab.domain;
+  paperless = config.homelab.webServices.paperless;
   hosts = config.homelab.hosts;
   gateway = config.homelab.gateway;
   # WHY: generated from the inventory, so a device appears here once it has a
@@ -152,9 +153,9 @@ in
             {
               "Paperless-ngx" = {
                 icon = "paperless-ngx.png";
-                href = "https://paperless.${domain}";
+                href = paperless.url;
                 description = "Document archiving system";
-                ping = hosts.podman.addresses.ip;
+                ping = paperless.address;
               };
             }
           ];

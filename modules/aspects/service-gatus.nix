@@ -73,7 +73,7 @@ let
     "home-assistant"
     "homelab"
     "nightscout"
-    "paperless"
+    config.homelab.webServices.paperless.label
     "scrypted"
   ]
   ++ lib.optional config.homelab.pangolin.enable "pangolin");

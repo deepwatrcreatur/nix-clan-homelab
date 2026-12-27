@@ -53,6 +53,27 @@ that, and they already worked in unified, so hosts kept their structure.
 An aspect can also add itself to a group (`router-hardening` joins
 `router-role`) so host files do not change when a feature is added.
 
+### Shared web endpoints
+
+[HSVSphere’s post on Self and Nix](https://x.com/hsvsphere/status/2136837907067404445)
+inspired the Paperless pilot (`nch-sny.112` through `nch-sny.114`). The idea
+we borrowed is that several machines can each consume part of one declaration.
+The post uses a DNS hierarchy and Self-style slots. Here a typed endpoint
+refers to a host by its existing inventory name. DNS is one output. The
+implementation is local to this repository.
+
+[`homelab.webServices.paperless`](../modules/web-services.nix) records the
+label, backend host and host-side port. The LAN alias follows the gateway
+even when VRRP changes owners. Both routers send HTTPS requests through
+Caddy to the backend LAN address. On quartz, Gatus checks the HTTPS URL
+and Homepage links to it but pings the backend. Paperless uses that same
+URL and its host proxy listens on the declared port.
+
+Den still selects which host runs Paperless. Editing the endpoint does
+not move containers, documents or credentials. Firewall rules, public
+DDNS and Authentik callbacks remain explicit decisions. See the
+[change checklist](agent-operations.md#changing-a-shared-web-endpoint).
+
 ### Why beads
 
 A queue in the repo (on its own branch) keeps the work, its dependencies and
@@ -72,13 +93,14 @@ it. Items marked *proposed* are open PRs, not on `main` yet.
 
 | Gap | Upstream status | Local fill | Exit condition |
 | --- | --- | --- | --- |
+| One Paperless endpoint is consumed by several hosts | Clan tracks machines and NixOS configures each service individually | [Shared web endpoints](#shared-web-endpoints) | Prefer an upstream endpoint option once it can supply these consumers, or remove the record if only one consumer remains |
 | `clan machines update` has no rollback; a lockout survives reboot | clan-core [#3078](https://git.clan.lol/clan/clan-core/issues/3078), open; NixOS boot counting [nixpkgs#447173](https://github.com/NixOS/nixpkgs/pull/447173) | `fleet-deploy` sends `router` hosts through deploy-rs (magic rollback), others through Clan (`modules/deploy.nix`) | Clan rollback lands: drop deploy-rs |
 | No check that a host is healthy after a deploy | same issue | `fleet-deploy` compares failed units before and after and prints the rollback (`scripts/deploy-health.py`); router probes (WAN, DNS, DHCP) not yet | Clan gains a post-activation check |
 | No preview of what a deploy changes | none filed | *proposed* `fleet-deploy --diff` (#59) | Offer upstream as a `clan machines` option once proven |
 | Clan's recommended defaults disable `systemd-networkd-wait-online` and `NetworkManager-wait-online`, so `network-online.target` is reached before the LAN is up and units ordered after it race the network | by design ("online" is a broken concept, per systemd NEWS) | `nixos-base` re-enables wait-online on non-router hosts: networkd waits up to 30 s for any link with a routable IPv4 address, or `NetworkManager-wait-online` (also 30 s) where NetworkManager manages the links; `router-role` keeps its own. Units that need more than a route (DNS, a remote service) still retry. Check `wait-online` | none planned; it is small |
 | Clan vars need the admin age key; we do not want a key file on disk | by design, Clan leaves key handling to the operator | `clan-admin` wrapper derives it from the operator SSH key per command (`modules/clan.nix`) | none planned; it is small |
 | Clan empties the global flake registry, so `nix run foo#` does not resolve | by design | *proposed* `flake-registry` aspect pins locked inputs on workstations (#60) | none planned |
-| Clan's inventory covers machines it manages, not appliances, cameras or APs | out of scope for Clan | `homelab.hosts` inventory feeds Clan machine tags, SSH targets, deploy dispatch, router pairing and checks. DHCP reservations and DDNS still come from unified's `lib/hosts.nix` (`router-role`) | `nch-a9a.6`: one source, no reads from unified, less overlap with Clan's inventory |
+| The LAN includes appliances, cameras and APs outside Clan | out of scope for Clan | `homelab.hosts` feeds Clan machine tags, SSH targets, deploy dispatch, router pairing, DHCP reservations and DDNS labels (`nch-a9a.6`) | Reuse upstream inventory if it covers unmanaged devices and these consumers |
 | Beads and comment ids from separate clones collide; fresh clones then fail to import | fixed in beads_rust v0.7.0 ([#486](https://github.com/Dicklesworthstone/beads_rust/issues/486), [#512](https://github.com/Dicklesworthstone/beads_rust/issues/512)); fleet packages and runs v0.7.6 | `checks/beads-integrity.py` on every push to `beads-queue` (GitHub Actions on that branch) | Kept permanently as a guard against writes that bypass `beads-q` ([discussion 01](discussions/01-beads-rust-task-tracker.md)); `nch-a9a.7` rolled 0.7.6 out across agent hosts |
 | A beads claim is only local until it is pushed | upstream design | `beads-q` pushes each write to `beads-queue` and retries on the new tip, so a taken claim fails with `CLAIM_CONFLICT` | none needed; race test `nch-a9a.9` confirms it |
 | Coding agents run expensive or unsafe commands | not a framework concern | `agent-guard` hook in the developer Home Manager profile | none |
