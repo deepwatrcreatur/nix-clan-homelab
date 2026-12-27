@@ -35,6 +35,9 @@
           # tab's polling, or its status checks hit the login redirect.
           yaml=$(cat ${proxyScript} | grep -o '/nix/store/[^ ]*proxy-forward-auth.yaml')
           test "$(grep -c 'access_token_validity: days=7' "$yaml")" -eq 2
+          # iVentoy's unauthenticated web UI is reachable only through this app.
+          grep -q 'slug: iventoy' "$yaml"
+          grep -q -- '- !KeyOf iventoy_provider' "$yaml"
           touch $out
         '';
     };

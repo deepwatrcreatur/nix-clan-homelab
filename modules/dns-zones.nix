@@ -95,6 +95,7 @@ in
         "dashboard"
         "grafana"
         "homelab"
+        "iventoy"
         "home-assistant"
         "authentik"
         "paperless"

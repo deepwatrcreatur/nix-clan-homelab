@@ -496,7 +496,9 @@ in
               3000
               3002
               16000
-              26000
+              # iVentoy NBD; its web UI (26000) stays loopback-only, behind
+              # Caddy and Authentik.
+              10809
             ];
             trustedUdpPorts = [
               69
