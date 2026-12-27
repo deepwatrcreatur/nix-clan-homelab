@@ -10,6 +10,7 @@
       nix-cache-auth
       remote-builder-client
       home-manager-users
+      podman-base
       service-authentik
     ];
 

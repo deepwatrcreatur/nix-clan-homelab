@@ -1200,11 +1200,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794836015,
-        "narHash": "sha256-yUA2LHvdV8qvjEr6k5jrBh1Aenx0eCuD6RBoYHH9GuY=",
+        "lastModified": 1798384575,
+        "narHash": "sha256-WmWm/iAnGMCU1I5ubWYRk/5/j6fIOTSWp75KUmqVNLk=",
         "owner": "deepwatrcreatur",
         "repo": "nix-authentik",
-        "rev": "be67ef5fa1b05319f74cddb575c67d85fb8c0935",
+        "rev": "6679c1f455326ce516eac230f858970c2b862a9e",
         "type": "github"
       },
       "original": {

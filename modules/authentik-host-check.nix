@@ -1,7 +1,7 @@
 # WHY: Validate the authentik-host Clan candidate (nch-sny.17) evaluates with LXC core,
-# systemd-networkd DHCP, native Authentik, forward-auth blueprints, and Paperless OIDC
+# systemd-networkd DHCP, Authentik in the official container, forward-auth blueprints, and Paperless OIDC
 # credentials wired directly through Clan vars.
-{ config, ... }:
+{ config, lib, ... }:
 {
   perSystem =
     { pkgs, ... }:
@@ -30,6 +30,11 @@
         assert buildbot.clientSecretFile == buildbotOidcVars.client-secret.path;
         assert host.services.authentik.blueprints.rendered ? proxy-forward-auth;
         assert host.services.authentik.blueprints.rendered ? users;
+        # WHY: docs/authentik.md; the tag, digest-pinned archive and uid move together.
+        assert host.services.authentik.container.enable;
+        assert lib.hasSuffix ":${host.services.authentik.container.imageFile.imageTag}" host.services.authentik.container.image;
+        assert host.users.users.authentik.uid == host.services.authentik.container.uid;
+        assert !(host.services.redis.servers.authentik.enable or false);
         pkgs.runCommand "authentik-host-candidate" { } ''
           # nch-k9hf: both dashboard proxies keep sessions longer than an open
           # tab's polling, or its status checks hit the login redirect.
