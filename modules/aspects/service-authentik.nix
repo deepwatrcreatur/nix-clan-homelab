@@ -164,12 +164,51 @@
         '';
       };
 
+      # INVARIANT: the uid and gid the authentik user already had natively;
+      # the containers run as them and own its state and PostgreSQL role.
+      users.users.authentik.uid = 995;
+      users.groups.authentik.gid = 994;
+
       services.authentik = {
         enable = true;
         domain = "authentik.deepwatercreature.com";
         bootstrap.passwordFile = userVars.akadmin-password.path;
-        settings = {
-          AUTHENTIK_LISTEN__HTTP = "0.0.0.0:9000";
+
+        # WHY: nixpkgs trails Authentik releases by months, which the identity
+        # provider cannot afford (docs/authentik.md). Bump all three together.
+        container = {
+          enable = true;
+          image = "ghcr.io/goauthentik/server:2026.11.1";
+          imageFile = pkgs.dockerTools.pullImage {
+            imageName = "ghcr.io/goauthentik/server";
+            imageDigest = "sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d";
+            hash = "sha256-b//81j2gFm3Qj2yY2E2RtttfQ4DEoa4oeSqycUJN1sg=";
+            finalImageName = "ghcr.io/goauthentik/server";
+            finalImageTag = "2026.11.1";
+          };
+          uid = 995;
+          gid = 994;
+          # UPSTREAM: Authentik refuses to skip a release line, and the
+          # database is on 2025.12; drop these once the host runs 2026.11.
+          # https://docs.goauthentik.io/install-config/upgrade/
+          upgradeSteps =
+            let
+              step = version: imageDigest: hash: {
+                inherit version;
+                image = "ghcr.io/goauthentik/server:${version}";
+                imageFile = pkgs.dockerTools.pullImage {
+                  imageName = "ghcr.io/goauthentik/server";
+                  inherit imageDigest hash;
+                  finalImageName = "ghcr.io/goauthentik/server";
+                  finalImageTag = version;
+                };
+              };
+            in
+            [
+              (step "2026.2.7" "sha256:da7024c4a7136b2f0fbbae3740c5ed54633edb393b10dc4fae2cdc056b8f70a8" "sha256-y0tic0iXQivGN06UZtsAykWEx9J4dUz5S01y75LV8mw=")
+              (step "2026.5.10" "sha256:546bf46065fb95bfdc1f0b2d0f649da063399683c7feb9847c19cb2dee0c388a" "sha256-RpMbAgshfNu8p2Yds2SKY1DdS5sMu89cdogw1mzWGCM=")
+              (step "2026.8.7" "sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7" "sha256-cKRX/Oq37IiagLVnB0QhzU/xrDc2QsBUXClu0PFfwrg=")
+            ];
         };
 
         applications.oidc = {
