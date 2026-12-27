@@ -19,15 +19,7 @@ in
       {
         programs.linuxbrew = {
           enable = lib.mkDefault true;
-          taps = lib.mkDefault [
-            "manaflow-ai/cmux"
-            "steveyegge/beads"
-            "xykong/tap"
-          ];
-          brews = lib.mkDefault [
-            "ccat"
-            "steveyegge/beads/bd"
-          ];
+          brews = lib.mkDefault [ "ccat" ];
         };
 
         home.packages = [
