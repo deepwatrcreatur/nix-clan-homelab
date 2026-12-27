@@ -8,7 +8,7 @@
     { pkgs, system, ... }:
     let
       live = config.flake.nixosConfigurations.authentik-host.config.services.authentik.container;
-      blueprint = ''
+      blueprint = appName: ''
         version: 1
         metadata:
           name: Upgrade test
@@ -17,7 +17,7 @@
             identifiers:
               slug: upgrade-test
             attrs:
-              name: Upgrade test
+              name: ${appName}
       '';
     in
     lib.mkIf (system == "x86_64-linux") {
@@ -38,14 +38,18 @@
           services.authentik = {
             enable = true;
             domain = "auth.example.test";
-            blueprints.files."upgrade-test.yaml" = blueprint;
+            blueprints.files."upgrade-test.yaml" = blueprint "Upgrade test";
             # WHY: the VM has no network; skip the failing version check.
             settings.AUTHENTIK_DISABLE_UPDATE_CHECK = true;
           };
-          specialisation.container.configuration.services.authentik.container = {
-            enable = true;
-            # The image authentik-host runs.
-            inherit (live) image imageFile uid gid upgradeSteps;
+          specialisation.container.configuration.services.authentik = {
+            container = {
+              enable = true;
+              # The image authentik-host runs.
+              inherit (live) image imageFile uid gid upgradeSteps;
+            };
+            # A changed blueprint, so only the container can have applied it.
+            blueprints.files."upgrade-test.yaml" = lib.mkForce (blueprint "Upgrade test (container)");
           };
         };
 
@@ -84,12 +88,15 @@
               assert int(sql("select count(*) from django_migrations")) > native_migrations
               assert sql("select count(*) from authentik_core_user where username = 'akadmin'") == "1"
               assert sql("select count(*) from authentik_core_application where slug = 'upgrade-test'") == "1"
-              # The blueprint keeps its native path and applies from the container.
+              # The blueprint keeps its native path (one instance, no duplicate),
+              # and the container's worker applies its changed content.
               machine.succeed("podman exec authentik-server test -r /blueprints/upgrade-test.yaml")
               machine.wait_until_succeeds(
-                  "sudo -u postgres psql -d authentik -Atc \"select status from authentik_blueprints_blueprintinstance where path = 'upgrade-test.yaml'\" | grep -qx successful",
+                  "sudo -u postgres psql -d authentik -Atc \"select name from authentik_core_application where slug = 'upgrade-test'\" | grep -qx 'Upgrade test (container)'",
                   timeout=600,
               )
+              assert sql("select count(*) from authentik_blueprints_blueprintinstance where path = 'upgrade-test.yaml'") == "1"
+              assert sql("select status from authentik_blueprints_blueprintinstance where path = 'upgrade-test.yaml'") == "successful"
               # Secrets stay off the command line.
               machine.fail("ps -eo args | grep -v grep | grep -q AUTHENTIK_SECRET_KEY=")
               assert machine.succeed("stat -c %a /var/lib/authentik/secrets/container.env").strip() == "600"
