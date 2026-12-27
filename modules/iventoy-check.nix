@@ -49,6 +49,7 @@
                   persist = true;
                   name = "/var/lib/kea/dhcp4.leases";
                 };
+                client-classes = config.services.iventoy.keaClientClasses;
                 subnet4 = [
                   {
                     id = 1;
@@ -59,10 +60,6 @@
                       {
                         name = "tftp-server-name";
                         data = node;
-                      }
-                      {
-                        name = "boot-file-name";
-                        data = "iventoy_loader_${toString config.services.iventoy.httpPort}";
                       }
                     ];
                   }
@@ -98,21 +95,22 @@
           router.wait_for_unit("kea-dhcp4-server.service")
           router.wait_for_unit("iventoy.service")
 
-          with subtest("the module sets External mode and the server IP"):
+          with subtest("the module sets ExternalNet mode and the server IP"):
               assert api("query_status")["status"] == "running", api("query_status")
-              assert api("get_dhcp_mode")["dhcp_mode"] == 1, api("get_dhcp_mode")
+              # ExternalNet: Kea keeps DHCP and names the loader.
+              assert api("get_dhcp_mode")["dhcp_mode"] == 2, api("get_dhcp_mode")
               assert "1.0.53" in api("sysinfo")["version"]
               router.wait_for_open_port(16000, "${node}")
               router.succeed("ss -lunp | grep -E ':69\\b' | grep -q ld-linux")
-              # External mode leaves DHCP to Kea.
+              # iVentoy leaves DHCP to Kea.
               router.fail("ss -lunp | grep -E '0.0.0.0:67\\b|${node}:67\\b' | grep -q ld-linux")
 
           with subtest("a restart comes back running"):
               router.succeed("systemctl restart iventoy.service")
               assert api("query_status")["status"] == "running"
-              assert api("get_dhcp_mode")["dhcp_mode"] == 1
+              assert api("get_dhcp_mode")["dhcp_mode"] == 2
 
-          with subtest("a diskless UEFI client fetches iVentoy's loader"):
+          with subtest("a diskless UEFI client reaches iVentoy's menu"):
               client = create_machine(" ".join([
                   "${qemu}",
                   "-m 1024",
@@ -126,11 +124,14 @@
               client.start()
               try:
                   router.wait_until_succeeds("grep -q ${clientMac} /var/lib/kea/dhcp4.leases", timeout=180)
-                  # The loader comes over TFTP, then iVentoy's menu over HTTP.
-                  router.wait_until_succeeds(
-                      "grep -iE 'tftp.*(send|finish|complete)|http.*(GET|request).*(boot|loader|menu)' /var/lib/iventoy/log/log.txt",
-                      timeout=180,
-                  )
+                  # Firmware: Kea's class, the loader over TFTP, iVentoy's
+                  # iPXE over HTTP; iPXE: its own class, then iVentoy's menu.
+                  client.wait_for_console_text(r"NBP filename is uefi/iventoy_loader\.efi", timeout=180)
+                  client.wait_for_console_text(r"16000/sboot/loader/ipxe\.x64\.snponly\.efi\.\.\. ok", timeout=120)
+                  # iVentoy's menu script for this client, then its graphical menu.
+                  client.wait_for_console_text(r"Filename: iventoy_loader_16000_uefi", timeout=120)
+                  client.wait_for_console_text(r"bytes \[script\]", timeout=60)
+                  client.wait_for_console_text(r"tarfs/loader/logo_1024x768\.png\.\.\. ok", timeout=60)
               finally:
                   router.succeed("tail -60 /var/lib/iventoy/log/log.txt >&2")
                   client.crash()

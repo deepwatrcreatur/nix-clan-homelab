@@ -171,16 +171,86 @@ in
 
     dhcpMode = lib.mkOption {
       type = lib.types.enum (lib.attrNames dhcpModes);
-      default = "external";
+      default = "externalNet";
       description = ''
-        iVentoy's DHCP mode. `external` leaves DHCP to another server on the
-        same LAN, which hands out next-server and `iventoy_loader_<httpPort>`;
-        `internal` makes iVentoy a DHCP server itself.
+        iVentoy's DHCP mode. `externalNet` leaves DHCP entirely to another
+        server, which names the loader per client architecture (see
+        `keaClientClasses`). `external` also needs UDP 67 to watch DHCP, so it
+        cannot share a host with Kea; `internal` makes iVentoy a DHCP server.
+      '';
+    };
+
+    keaClientClasses = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      readOnly = true;
+      description = ''
+        Kea DHCPv4 client classes that send each architecture iVentoy's loader
+        in `externalNet` mode: BIOS and UEFI PXE over TFTP, UEFI HTTP boot over
+        HTTP. Add them to `services.kea.dhcp4.settings.client-classes`; the
+        subnet must not set its own boot file, which Kea would prefer.
       '';
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkMerge [
+  {
+    # UPSTREAM: loader names for iVentoy 1.0.51+ in ExternalNet mode,
+    # https://www.iventoy.com/en/doc_ext_dhcp.html
+    services.iventoy.keaClientClasses =
+      let
+        # iVentoy's own iPXE, chained from the loader, asks again with user
+        # class iVentoy-<mac> (iVentoys- over HTTPS) and accepts only
+        # iventoy_loader_<httpPort>_<arch>, from which it reads the port.
+        ipxe = "substring(option[77].hex,0,7) == 'iVentoy'";
+        firmware = "not (${ipxe})";
+        pxe = "substring(option[60].hex,0,9) == 'PXEClient'";
+        bios = "option[93].hex == 0x0000";
+        uefi = "(option[93].hex == 0x0007 or option[93].hex == 0x0009)";
+        port = toString cfg.httpPort;
+      in
+      [
+        {
+          name = "iventoy-ipxe-bios";
+          test = "${ipxe} and ${bios}";
+          next-server = cfg.serverAddress;
+          boot-file-name = "iventoy_loader_${port}_bios";
+        }
+        {
+          name = "iventoy-ipxe-uefi";
+          test = "${ipxe} and ${uefi}";
+          next-server = cfg.serverAddress;
+          boot-file-name = "iventoy_loader_${port}_uefi";
+        }
+        # UPSTREAM: firmware loader names for iVentoy 1.0.51+ in ExternalNet
+        # mode, https://www.iventoy.com/en/doc_ext_dhcp.html
+        {
+          name = "iventoy-bios";
+          test = "${firmware} and ${pxe} and ${bios}";
+          next-server = cfg.serverAddress;
+          boot-file-name = "bios/iventoy_loader.bin";
+        }
+        {
+          name = "iventoy-uefi";
+          test = "${firmware} and ${pxe} and ${uefi}";
+          next-server = cfg.serverAddress;
+          boot-file-name = "uefi/iventoy_loader.efi";
+        }
+        {
+          name = "iventoy-uefi-http";
+          test = "${firmware} and substring(option[60].hex,0,10) == 'HTTPClient' and option[93].hex == 0x0010";
+          boot-file-name = "http://${cfg.serverAddress}:${port}/hboot/loader/uefi/iventoy_loader.efi";
+          # UEFI ignores the offer unless the server names itself HTTPClient too.
+          option-data = [
+            {
+              name = "vendor-class-identifier";
+              data = "HTTPClient";
+              always-send = true;
+            }
+          ];
+        }
+    ];
+  }
+  (lib.mkIf cfg.enable {
     assertions = [
       {
         assertion = lib.all (name: builtins.match "[A-Za-z0-9._+-]+\\.iso" name != null) (lib.attrNames cfg.images);
@@ -284,5 +354,6 @@ in
         cfg.proxyDhcpPort
       ];
     };
-  };
+  })
+  ];
 }

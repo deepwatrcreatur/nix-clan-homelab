@@ -149,3 +149,33 @@ offline anyway. Shape for that bead:
   (filed as its own bead).
 - If iVentoy is kept: move to 1.0.53 (Secure Boot), restrict 26000 to an
   admin source, and decide about NBD 10809.
+
+## Fixed in nch-sny.72.6
+
+Making iVentoy run turned up three more blockers beyond the server IP:
+
+- **The saved DHCP mode was Internal.** Had the PXE service ever started,
+  iVentoy would have served DHCP on the LAN next to Kea.
+- **iVentoy will not start PXE without an image** (`start_server` answers
+  `noimg`), and `/srv/pxe/images` was empty.
+- **External mode cannot share a host with Kea.** It binds UDP 67 to watch
+  DHCP (`dhcp_inuse`).
+
+What the module (`modules/_nixos/iventoy.nix`) does now:
+
+- Runs 1.0.53 and refreshes the packaged files at every start.
+- Drops auto-run. After each start, `iventoy-configure` sets ExternalNet
+  mode and starts PXE on `serverAddress` through the local API, then waits
+  for `running`. If any step fails, the unit fails.
+- Copies `services.iventoy.images` into the image directory. elitedesk
+  carries the netboot.xyz ISO.
+- Exports `keaClientClasses`. In ExternalNet mode Kea names the loader per
+  architecture: `bios/iventoy_loader.bin`, `uefi/iventoy_loader.efi`, or
+  the HTTP-boot URL. The subnet sends no boot file, since Kea would prefer
+  it over a class's.
+
+On elitedesk, PXE now runs from the node address (10.10.10.4). It no longer
+depends on holding the VIP, and next-server and option 66 match. The web UI
+(26000) is no longer a LAN port. It is served as `iventoy.<domain>` through
+Caddy with Authentik forward auth. NBD (10809) is open to the LAN.
+`checks.iventoy` PXE-boots a diskless UEFI VM through Kea and iVentoy.

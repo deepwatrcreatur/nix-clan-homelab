@@ -38,7 +38,6 @@ let
         > /run/prometheus-snmp-exporter/auth.yml
     '';
   };
-  iventoyHttpPort = config.services.iventoy.httpPort;
   # WHY: PXE runs on the node's own LAN address, not the VIP, so it does not
   # depend on VRRP state and iVentoy never waits for an address it lacks. A
   # non-VRRP primary holds only the gateway.
@@ -225,8 +224,9 @@ in
       };
     };
 
-    # PXE: iVentoy in external mode behind Kea's boot options. Its server IP
-    # and DHCP mode are set through its API at every start (docs/pxe-audit.md).
+    # PXE: iVentoy in ExternalNet mode behind Kea's per-architecture client
+    # classes. Its server IP and DHCP mode are set through its API at every
+    # start (docs/pxe-audit.md). External mode would need Kea's UDP 67.
     # services.rescue-pxe replaces it; enabling that is the operator's step
     # (docs/rescue.md#network-boot).
     services.rescue-pxe.address = gateway;
@@ -235,7 +235,7 @@ in
       isoDir = "/srv/pxe/images";
       openFirewall = false;
       serverAddress = pxeAddress;
-      dhcpMode = "external";
+      dhcpMode = "externalNet";
       # WHY: iVentoy refuses to start PXE with no image; netboot.xyz is a
       # small menu that installs most distributions over the network.
       images."netboot.xyz.iso" = pkgs.fetchurl {
@@ -249,10 +249,11 @@ in
       # GOTCHA: clients that prefer option 66 over next-server would resolve
       # a name to the VIP; send the same address.
       bootServerName = pxeAddress;
-      # iVentoy external mode expects this loader name and serves the real
-      # BIOS/UEFI path after inspecting the request.
-      bootFilename = "iventoy_loader_${toString iventoyHttpPort}";
+      # GOTCHA: Kea prefers a subnet's boot file to a class's; the client
+      # classes below name iVentoy's loader per architecture.
+      bootFilename = null;
     };
+    services.kea.dhcp4.settings.client-classes = lib.mkIf config.services.iventoy.enable config.services.iventoy.keaClientClasses;
     systemd.services.setup-router-pxe-storage = {
       description = "Prepare router PXE storage directories";
       after = [ "srv-pxe.mount" ];
