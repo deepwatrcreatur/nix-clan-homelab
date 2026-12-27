@@ -198,6 +198,13 @@ in
         assert candidate.services.printing.enable;
         assert candidate.programs.linuxbrew.enableSystemSetup;
         assert candidate.programs.linuxbrew.owner == "deepwatrcreatur";
+        # brew only searches /usr/bin and /bin (modules/aspects/linuxbrew.nix).
+        assert lib.all (t: lib.any (l: lib.last l == t) candidate.programs.linuxbrew.compatSymlinks) [
+          "/usr/bin/find"
+          "/usr/bin/ssh"
+          "/usr/bin/locale"
+          "/bin/mkdir"
+        ];
         assert candidate.programs.niri.enable;
         assert candidate.services.greetd.enable;
         assert candidate.services.omarchy-screen-mirroring.enable;
