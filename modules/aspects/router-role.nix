@@ -1085,7 +1085,7 @@ in
                 let
                   ciCfg = cfg.services.caddy.virtualHosts."ci.${fleet.domain}".extraConfig or "";
                   bbCfg = cfg.services.caddy.virtualHosts."buildbot.${fleet.domain}".extraConfig or "";
-                  trustedLine = "@trusted remote_ip ${fleet.networks.lan.cidr} 100.64.0.0/10";
+                  trustedLine = "@trusted remote_ip ${lib.concatStringsSep " " fleet.trustedRemoteIps}";
                 in
                 lib.hasInfix "reverse_proxy ${fleet.hosts.emerald.addresses.ip}:80" ciCfg
                 && lib.hasInfix trustedLine ciCfg
