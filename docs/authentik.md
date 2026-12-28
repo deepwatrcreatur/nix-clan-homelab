@@ -2,8 +2,8 @@
 
 Authentik is the homelab's identity provider: Authentik forward auth guards
 Caddy's `status`, `homelab` and `iventoy` names, and Paperless and Buildbot
-log in through OIDC. It runs on `authentik-host` (pve-rog CT 571, an
-unprivileged LXC).
+log in through OIDC. It runs on `authentik-host` (an unprivileged
+Incus container on quartz, [quartz.md](quartz.md#containers-from-pve-rog-nch-sny127)).
 
 ## Why the official container
 

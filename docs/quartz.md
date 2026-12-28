@@ -76,6 +76,34 @@ is archived, so fleet-status and fleet-deploy skip it; it stays to hold
 the address and names for quartz. The LXC was kept stopped for rollback and
 deleted on 2026-12-23, along with its machine key, vars and legacy host key.
 
+## Containers from pve-rog (nch-sny.127)
+
+On 2026-12-28, after pve-rog lost power, three of its LXCs moved to Incus
+system containers here with their root filesystems, MACs and addresses, so
+Kea, DNS, Caddy and `fleet-deploy` needed no change:
+
+| Container | Address | Limits | Was |
+|---|---|---|---|
+| `apt-cache` (Debian) | 10.10.11.42 | 2 CPUs, 2 GiB | CT 553142 |
+| `authentik-host` | 10.10.11.70 | 2 CPUs, 4 GiB | CT 571 |
+| `podman` | 10.10.11.84 | 4 CPUs, 16 GiB | CT 570 |
+
+- They are unprivileged, start with quartz (`boot.autostart`) and sit on
+  `br-lan`. The two that run Podman need `security.nesting=true`.
+- Incus's preseed cannot declare instances, so their settings live only in
+  Incus: `incus config show <name>`.
+- INVARIANT: the originals stay stopped on pve-rog with `onboot 0` until they
+  are deleted. They hold the same MAC and address: never run both. To go
+  back, `incus stop <name>` first, then `pct start <id>`; anything written on
+  quartz since the move is lost.
+- `synology-dsm` stays on pve-rog with its drives, and `scrypted-lxc` for
+  pve-rog's iGPU, which quartz has no equivalent of.
+- quartz is now a single point of failure for logins (Authentik) as well as
+  homeserver's services and the standby router.
+
+GOTCHA: `incus init` reads YAML from stdin and hangs over a non-interactive
+SSH; run it with `</dev/null`.
+
 ## Updating Homebridge
 
 Homebridge and its web UI come from the NixOS config, pinned newer than

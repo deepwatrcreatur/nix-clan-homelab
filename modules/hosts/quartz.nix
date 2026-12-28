@@ -1,6 +1,6 @@
 # quartz: pve-strix rebuilt bare metal (ASUS ROG Strix B450-F, Ryzen 5 3600).
-# Runs homeserver's services and Incus; its only guest so far is the standby
-# router VM router-backup. Not a router itself.
+# Runs homeserver's services and Incus: the standby router VM router-backup and
+# the containers from pve-rog (docs/quartz.md). Not a router itself.
 # WHY: docs/decisions/0008-quartz-router-vm.md
 { config, den, lib, ... }:
 let

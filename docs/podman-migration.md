@@ -2,7 +2,7 @@
 
 Status: **Migrated** (`migrated = true` in `inventory/hosts.nix`; cut over and verified 2026-12-01).
 
-`podman` (`10.10.11.84`, alias `plex`) is a Proxmox LXC guest running 8 declarative Podman container stacks via `modules/_nixos/container-stack.nix` and `modules/aspects/podman-base.nix`.
+`podman` (`10.10.11.84`, alias `plex`) was a Proxmox LXC guest (since 2026-12-28 an Incus container on quartz, [quartz.md](quartz.md#containers-from-pve-rog-nch-sny127)) running 8 declarative Podman container stacks via `modules/_nixos/container-stack.nix` and `modules/aspects/podman-base.nix`.
 
 ## Service aspects
 
