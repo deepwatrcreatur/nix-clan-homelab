@@ -44,8 +44,8 @@ let
   node = config.routerRole.node;
   pxeAddress = if node.mode == "vrrp" then builtins.head (lib.splitString "/" node.lanAddress) else gateway;
 
-  # WHY: names only the LAN, the tailnet and loopback may reach.
-  trusted = "remote_ip ${lanCidr} 100.64.0.0/10 fd7a:115c:a1e0::/48 127.0.0.1 ::1";
+  # WHY: LAN, active trusted overlay VPNs (inventory/networks.nix) and loopback.
+  trusted = "remote_ip ${lib.concatStringsSep " " fleet.trustedRemoteIps}";
   restricted = upstream: ''
     @trusted ${trusted}
     handle @trusted {

@@ -327,10 +327,21 @@ in
       options = {
         cidr = mkOption { type = types.str; description = "Network CIDR."; };
         prefixLength = mkOption { type = types.ints.between 0 128; description = "Network prefix length."; };
+        trusted = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Whether Caddy's @trusted matcher admits this network for internal homelab services.";
+        };
       };
     });
     default = import ../inventory/networks.nix;
-    description = "Homelab network prefixes used to compose router roles.";
+    description = "Homelab network and overlay VPN prefixes used to compose router roles and ingress trust.";
+  };
+
+  options.homelab.trustedRemoteIps = mkOption {
+    type = types.listOf types.str;
+    readOnly = true;
+    description = "Ordered CIDR/IP list for Caddy's @trusted remote_ip matcher, derived from trusted homelab.networks plus loopback.";
   };
 
   options.homelab.hosts = mkOption {
@@ -339,6 +350,20 @@ in
   };
 
   config = {
+    # WHY: keep LAN first followed by active trusted overlays (sorted) and loopback
+    # so generated Caddy @trusted matchers are deterministic across evaluations.
+    homelab.trustedRemoteIps =
+      let
+        nets = config.homelab.networks;
+        trustedOthers = lib.filterAttrs (name: net: name != "lan" && net.trusted) nets;
+      in
+      lib.optional (nets ? lan && nets.lan.trusted) nets.lan.cidr
+      ++ map (name: trustedOthers.${name}.cidr) (lib.sort builtins.lessThan (builtins.attrNames trustedOthers))
+      ++ [
+        "127.0.0.1"
+        "::1"
+      ];
+
     homelab.hosts = lib.mapAttrs (
       name: host:
       let

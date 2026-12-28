@@ -22,7 +22,7 @@ the legacy overlap while Unified remains authoritative for unmigrated systems.
 | `router` | `inventory/hosts.nix` | Router-role composition, topology, router validation checks |
 | `router.ddnsServices` | `inventory/hosts.nix` | Cloudflare DDNS labels in the router role; parity check against Unified |
 | `dhcpReservation` | `inventory/hosts.nix` | Kea reservation generation; parity check against Unified |
-| `homelab.networks` | `inventory/networks.nix` | Router LAN and management subnets |
+| `homelab.networks` | `inventory/networks.nix` | Router LAN, management, and overlay VPN subnets (`trusted` feeds `homelab.trustedRemoteIps` for Caddy's `@trusted` matcher; disjointness verified by `checks.inventory-networks`) |
 | `includeSsh` | `inventory/hosts.nix` | Managed user SSH config and known-host generation, parity check |
 | `sshOptions` | `inventory/hosts.nix` (default `{ }`) | Managed user SSH config: extra `ssh_config` options for that host; a non-empty set adds the host even with `includeSsh = false` ([SSH options](#ssh-options)) |
 | `managementUrl` | `inventory/hosts.nix` (default `null`) | Homepage Networking section |
