@@ -52,7 +52,7 @@
     kind = "other";
     addresses.ip = "10.10.11.42";
     aliases = [ "apt-proxy" ];
-    description = "APT caching proxy";
+    description = "APT caching proxy (Incus container on quartz)";
     includeSsh = false;
     roles = [ "lxc" ];
   };
@@ -70,7 +70,7 @@
     system = "x86_64-linux";
     addresses.ip = "10.10.11.70";
     sshUser = "deepwatrcreatur";
-    description = "Dedicated Authentik identity host";
+    description = "Dedicated Authentik identity host (Incus container on quartz)";
     migrated = true;
     dhcpReservation = { macAddress = "BC:24:11:A4:01:6F"; scope = "LAN"; };
     roles = [
@@ -263,7 +263,7 @@
     sshUser = "deepwatrcreatur";
     # WHY: plex.* is the DSM VM's Plex, through the router's Caddy
     # (modules/_nixos/router-primary-edge.nix); podman's Plex is reached by IP.
-    description = "Podman container host (Plex)";
+    description = "Podman container host (Incus container on quartz)";
     migrated = true;
     dhcpReservation = { macAddress = "BC:24:11:51:F9:5B"; scope = "LAN"; };
     roles = [
