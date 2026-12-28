@@ -52,11 +52,11 @@ class FlakeUpdateDiffTests(unittest.TestCase):
         self.assertIn("omitted", res.lines[-1])
 
     def test_failed_host_and_markdown(self):
-        fail = mod["failed_host"]("clan-spike", "HEAD", "line1\nerror: eval failed\n")
+        fail = mod["failed_host"]("podman", "HEAD", "line1\nerror: eval failed\n")
         self.assertEqual(fail.status, "build failed")
         self.assertEqual(fail.reboot, "—")
         md = mod["render_markdown"]([fail], "origin/main", "HEAD")
-        self.assertIn("| `clan-spike` | build failed | — | — |", md)
+        self.assertIn("| `podman` | build failed | — | — |", md)
         self.assertIn("error: eval failed", md)
         self.assertIn(mod["MARKER_START"], md)
         self.assertIn(mod["MARKER_END"], md)

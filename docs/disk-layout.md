@@ -111,4 +111,4 @@ hypervisors) can include the `esp-boot-redundancy` aspect
 ## Migration
 
 Existing hosts adopt this layout when reinstalled during migration (bead `nch-sny.24`).
-The disposable spike VM `clan-spike` serves as the initial testbed.
+The disposable spike VM `clan-spike` was the initial testbed (retired 2026-12-28).

@@ -185,14 +185,14 @@ exit $(cat {self.dir}/deploy.rc 2>/dev/null || echo 0)
 
     def test_healthy_deploy(self):
         self.queue(answer(), answer(NEW))
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(self.deployed(), "machines update clan-spike\n")
+        self.assertEqual(self.deployed(), "machines update podman\n")
         self.assertIn("Health check: OK", done.stdout)
 
     def test_new_failed_unit_fails_and_prints_rollback(self):
         self.queue(answer(), answer(NEW, "degraded", "nginx.service"))
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 1)
         self.assertIn("Failed since the deploy: nginx.service", done.stdout)
         self.assertIn(f"--set {OLD}", done.stdout)
@@ -201,7 +201,7 @@ exit $(cat {self.dir}/deploy.rc 2>/dev/null || echo 0)
 
     def test_probe_never_shares_a_connection(self):
         self.queue(answer(), answer(NEW))
-        self.deploy("clan-spike")
+        self.deploy("podman")
         log = slurp(os.path.join(self.dir, "ssh.log"))
         self.assertEqual(slurp(os.path.join(self.dir, "ssh.count")).strip(), "2")
         self.assertEqual(log.count("-o ControlMaster=no -o ControlPath=none"), 2)
@@ -209,37 +209,37 @@ exit $(cat {self.dir}/deploy.rc 2>/dev/null || echo 0)
     def test_rollback_offered_when_profile_rolled_back_but_new_system_runs(self):
         # deploy-rs case: the running system changed, whatever the profile says.
         self.queue(answer(), answer(NEW, "degraded", "nginx.service"))
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertIn(f"--set {OLD}", done.stdout)
 
     def test_waits_for_starting_to_settle(self):
         self.queue(answer(), answer(NEW, "starting"), answer(NEW))
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 0, done.stdout)
 
     def test_still_starting_after_settle_time_fails(self):
         self.queue(answer(), answer(NEW, "starting"))
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 1)
         self.assertIn("systemd state: starting", done.stdout)
 
     def test_unreachable_after_deploy(self):
         self.queue(answer(), None)
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 1)
         self.assertIn("Cannot read the host after the deploy", done.stdout)
         self.assertIn(f"--set {OLD}", done.stdout)
 
     def test_unreachable_before_does_not_deploy(self):
         self.queue(None)
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(self.deployed(), "")
         self.assertIn("--no-check", done.stderr)
 
     def test_missing_running_system_before_does_not_deploy(self):
         self.queue(answer(system=""))
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 1)
         self.assertEqual(self.deployed(), "")
         self.assertIn("could not read /run/current-system", done.stderr)
@@ -248,25 +248,25 @@ exit $(cat {self.dir}/deploy.rc 2>/dev/null || echo 0)
         with open(os.path.join(self.dir, "deploy.rc"), "w") as handle:
             handle.write("3")
         self.queue(answer(), answer())
-        done = self.deploy("clan-spike")
+        done = self.deploy("podman")
         self.assertEqual(done.returncode, 3)
         self.assertIn("Same system as before the deploy", done.stdout)
 
     def test_no_check_skips_ssh(self):
-        done = self.deploy("--no-check", "clan-spike")
+        done = self.deploy("--no-check", "podman")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(self.deployed(), "machines update clan-spike\n")
+        self.assertEqual(self.deployed(), "machines update podman\n")
         self.assertFalse(os.path.exists(os.path.join(self.dir, "ssh.log")))
 
     def test_flag_after_host_and_usage(self):
-        self.assertEqual(self.deploy("clan-spike", "--no-check").returncode, 0)
-        for args in ([], ["--bogus", "clan-spike"], ["a", "b"], ["--dry-run", "--diff", "clan-spike"]):
+        self.assertEqual(self.deploy("podman", "--no-check").returncode, 0)
+        for args in ([], ["--bogus", "podman"], ["a", "b"], ["--dry-run", "--diff", "podman"]):
             self.assertEqual(self.deploy(*args).returncode, 2, args)
 
     def test_dry_run_unchanged(self):
-        done = self.deploy("--dry-run", "clan-spike")
+        done = self.deploy("--dry-run", "podman")
         self.assertEqual(done.returncode, 0)
-        self.assertEqual(done.stdout, "clan-admin machines update clan-spike\n")
+        self.assertEqual(done.stdout, "clan-admin machines update podman\n")
         self.assertEqual(self.deployed(), "")
 
 

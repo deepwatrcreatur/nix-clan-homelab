@@ -79,16 +79,6 @@
     ];
   };
 
-  clan-spike = {
-    kind = "nixos";
-    system = "x86_64-linux";
-    addresses.sshHostname = "clan-spike.deepwatercreature.com";
-    sshUser = "root";
-    description = "Clan migration spike VM on pve-rog";
-    migrated = true;
-    roles = [ "vm" ];
-  };
-
   elitedesk = {
     kind = "nixos";
     system = "x86_64-linux";

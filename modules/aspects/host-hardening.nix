@@ -84,7 +84,9 @@ in
   perSystem =
     { pkgs, ... }:
     let
-      host = config.flake.nixosConfigurations.clan-spike.config;
+      # WHY: no host includes the aspect yet (rollout: nch-sny.115), so the
+      # options are checked on a real host's configuration with it added.
+      host = (config.flake.nixosConfigurations.quartz.extendModules { modules = [ hardening ]; }).config;
     in
     {
       checks.host-hardening-options =
