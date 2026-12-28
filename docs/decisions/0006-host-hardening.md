@@ -65,7 +65,7 @@ for non-router hosts (servers, Proxmox guests, and workstations):
 
 ## Rollout and future work
 
-- Applied first to `clan-spike` (non-router VM) with option and VM checks.
+- Applied first to `clan-spike` (non-router VM, retired 2026-12-28) with option and VM checks.
 - Roll out to additional non-router servers, Proxmox guests, and workstations
   by including `den.aspects.host-hardening` per host as they migrate.
 - Revisit a capability-based systemd sandbox baseline when LXC services migrate.

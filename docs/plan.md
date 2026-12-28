@@ -21,7 +21,7 @@ phases and the decisions the beads refer to.
 
 ## Spike
 
-One disposable VM, `clan-spike`, on pve-rog (a VM, not an LXC: nixos-anywhere
+One disposable VM, `clan-spike` (retired 2026-12-28), on pve-rog (a VM, not an LXC: nixos-anywhere
 needs kexec and a real disk). Beads `nch-sny.1` to `.6` each answer one
 question:
 
@@ -203,8 +203,7 @@ authoritative and the fleet deployment dispatcher refuses the host. Set
 `migrated` only when the host is ready for den, Clan, and dispatcher-based
 deployment. Clan currently imports x86_64 NixOS hosts and uses their roles as
 inventory tags. Clan and deploy-rs share the SSH user and endpoint from
-inventory. For `clan-spike`, that endpoint is its DHCP-registered name,
-`clan-spike.deepwatercreature.com`.
+inventory.
 
 The `inventory-matches-unified` flake check imports the pinned unified data
 files and compares active hosts and role memberships. Archived `ruby` and
@@ -371,9 +370,8 @@ Observations:
   (creates the machine's age key and all its vars), `clan-admin machines
   install`. No `secrets.nix` groups, no rekey of other machines' secrets.
 - Remove: `clan machines delete <m>` drops its inventory entry, sops key and
-  vars. Shared secrets stay encrypted to its key until a future
-  `clan vars prune`; re-generate shared vars after removing a machine that
-  had them.
+  vars, and re-encrypts the shared secrets it could read without its key
+  (seen with clan-spike, 2026-12-28).
 - agenix coexistence works with the clan-managed host key as agenix's
   identity, but only after a fix: agenix decrypts before sops-nix's
   `setupSecrets`, so on first boot it found no identity and failed silently
