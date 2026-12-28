@@ -122,6 +122,16 @@
           ${pkgs.attic-client}/bin/attic cache configure cache-local \
             --public \
             --upstream-cache-key-name cache.nixos.org-1 || true
+
+          # SECURITY: separate private cache with its own signing key for PR and
+          # feature-branch CI builds (nch-sny.125); fleet hosts never trust it.
+          if ! ${pkgs.attic-client}/bin/attic cache info cache-untrusted 2>/dev/null; then
+            ${pkgs.attic-client}/bin/attic cache create cache-untrusted
+          fi
+          ${pkgs.attic-client}/bin/attic cache configure cache-untrusted \
+            --private \
+            --retention-period "3 days" \
+            --upstream-cache-key-name cache.nixos.org-1 || true
         '';
       };
 

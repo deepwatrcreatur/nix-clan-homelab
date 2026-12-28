@@ -11,9 +11,9 @@
       ...
     }:
     let
-      # INVARIANT: Reference the runtime Clan var via token-file so the Attic CI token
-      # never appears in process argv (/proc/<pid>/cmdline) or a world-readable config file.
-      atticConfigDir = pkgs.writeTextDir "attic/config.toml" ''
+      # INVARIANT: Reference runtime tokens via token-file so Attic tokens never
+      # appear in process argv (/proc/<pid>/cmdline) or a world-readable config file.
+      atticTrustedConfigDir = pkgs.writeTextDir "attic/config.toml" ''
         default-server = "local"
 
         [servers.local]
@@ -21,25 +21,69 @@
         token-file = "${config.clan.core.vars.generators.ci-buildbot-nix.files.attic-ci-token.path}"
       '';
 
-      # Post-build step script that pushes successful build outputs to Attic cache-local
-      atticPushScript = pkgs.writeShellScript "buildbot-attic-push" ''
-        set -euo pipefail
-        TOKEN_PATH="${config.clan.core.vars.generators.ci-buildbot-nix.files.attic-ci-token.path}"
-        if [ ! -s "$TOKEN_PATH" ]; then
-          echo "Attic CI token not found or empty at $TOKEN_PATH" >&2
-          exit 1
-        fi
+      atticUntrustedTokenPath = "/run/attic-ci/untrusted-token";
 
-        export XDG_CONFIG_HOME="${atticConfigDir}"
+      atticUntrustedConfigDir = pkgs.writeTextDir "attic/config.toml" ''
+        default-server = "local"
 
-        ATTR_OUT="$1"
-        if [ -e "$ATTR_OUT" ]; then
-          echo "Pushing $ATTR_OUT to Attic cache-local..."
-          ${pkgs.attic-client}/bin/attic push cache-local "$ATTR_OUT"
-        else
-          echo "Output $ATTR_OUT does not exist, skipping push"
-        fi
+        [servers.local]
+        endpoint = "http://127.0.0.1:5001"
+        token-file = "${atticUntrustedTokenPath}"
       '';
+
+      atticTokenConfig = (pkgs.formats.toml { }).generate "attic-ci-token-server.toml" (
+        config.services.atticd.settings
+        // {
+          jwt = config.services.atticd.settings.jwt or { };
+        }
+      );
+
+      # SECURITY: fail-closed cache-tier routing (nch-sny.125). Only push events
+      # on the repository's default branch push to trusted cache-local; PRs,
+      # feature branches, and unknown events push to private cache-untrusted with
+      # a separate token that holds zero permissions on cache-local.
+      atticPushScript = pkgs.writeShellApplication {
+        name = "buildbot-attic-push";
+        runtimeInputs = [ pkgs.attic-client ];
+        text = ''
+          attr_out="''${1:-}"
+          event="''${2:-}"
+          branch="''${3:-}"
+          default_branch="''${4:-}"
+
+          if [ -z "$attr_out" ] || [ ! -e "$attr_out" ]; then
+            echo "Output ''${attr_out:-<empty>} does not exist, skipping push"
+            exit 0
+          fi
+
+          is_trusted=0
+          if [ "$event" = "push" ] && [ -n "$default_branch" ]; then
+            if [ "$branch" = "$default_branch" ] || [ "$branch" = "refs/heads/$default_branch" ]; then
+              is_trusted=1
+            fi
+          fi
+
+          if [ "$is_trusted" -eq 1 ]; then
+            target_cache="cache-local"
+            token_path="''${TRUSTED_TOKEN_PATH:-${config.clan.core.vars.generators.ci-buildbot-nix.files.attic-ci-token.path}}"
+            config_dir="''${TRUSTED_CONFIG_DIR:-${atticTrustedConfigDir}}"
+          else
+            target_cache="cache-untrusted"
+            token_path="''${UNTRUSTED_TOKEN_PATH:-${atticUntrustedTokenPath}}"
+            config_dir="''${UNTRUSTED_CONFIG_DIR:-${atticUntrustedConfigDir}}"
+          fi
+
+          if [ ! -s "$token_path" ]; then
+            echo "Attic CI token for $target_cache not found or empty at $token_path" >&2
+            exit 1
+          fi
+
+          export XDG_CONFIG_HOME="$config_dir"
+          attic_bin="''${ATTIC_BIN:-attic}"
+          echo "Pushing $attr_out to Attic $target_cache (event=''${event:-unknown}, branch=''${branch:-unknown}, default=''${default_branch:-unknown})..."
+          exec "$attic_bin" push "$target_cache" "$attr_out"
+        '';
+      };
     in
     {
       imports = [
@@ -173,10 +217,22 @@ EOF
           {
             name = "push-to-attic";
             command = [
-              "${atticPushScript}"
+              "${lib.getExe atticPushScript}"
               {
                 _type = "interpolate";
                 value = "result-%(prop:attr)s";
+              }
+              {
+                _type = "interpolate";
+                value = "%(prop:event)s";
+              }
+              {
+                _type = "interpolate";
+                value = "%(prop:branch)s";
+              }
+              {
+                _type = "interpolate";
+                value = "%(prop:default_branch)s";
               }
             ];
             warnOnly = true;
@@ -244,6 +300,56 @@ EOF
         IOWeight = lib.mkDefault 20;
         MemoryHigh = lib.mkDefault "48G";
         MemoryMax = lib.mkDefault "64G";
+      };
+
+      # SECURITY: mint a dedicated 30-day Attic token scoped solely to
+      # cache-untrusted (zero permission on cache-local) and refresh weekly so
+      # PR/branch builds never need the trusted cache-local push token (nch-sny.125).
+      systemd.tmpfiles.rules = [
+        "d /run/attic-ci 0750 root buildbot-worker -"
+      ];
+
+      systemd.services.attic-ci-untrusted-token = {
+        description = "Mint least-privilege Attic push token for cache-untrusted CI tier";
+        wantedBy = [ "multi-user.target" ];
+        after = [
+          "atticd-env.service"
+          "attic-init.service"
+        ];
+        requires = [ "atticd-env.service" ];
+        wants = [ "attic-init.service" ];
+        before = [ "buildbot-worker.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          EnvironmentFile = "/etc/atticd.env";
+          UMask = "0027";
+        };
+        script = ''
+          set -euo pipefail
+          install -d -o root -g buildbot-worker -m 0750 /run/attic-ci
+          tmp="$(mktemp /run/attic-ci/.untrusted-token.XXXXXX)"
+          trap 'rm -f "$tmp"' EXIT
+          ${config.services.atticd.package}/bin/atticadm \
+            -f ${atticTokenConfig} \
+            make-token \
+            --sub buildbot-untrusted \
+            --validity 30d \
+            --pull cache-untrusted \
+            --push cache-untrusted \
+            > "$tmp"
+          chown root:buildbot-worker "$tmp"
+          chmod 0440 "$tmp"
+          mv -f "$tmp" ${atticUntrustedTokenPath}
+        '';
+      };
+
+      systemd.timers.attic-ci-untrusted-token = {
+        description = "Refresh Attic cache-untrusted CI token weekly";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "weekly";
+          Persistent = true;
+        };
       };
 
       # WHY: Web UI is accessible on LAN and Tailscale (docs/self-hosted-ci.md#polling-no-inbound-access).

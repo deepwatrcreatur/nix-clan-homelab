@@ -107,10 +107,17 @@ so emerald now runs `buildbot-nix` only). The maintainer chose path 1 (ADR 0002)
   discovery. OAuth login to the web UI goes through the same app, or through
   Authentik over OIDC (buildbot-nix supports an OIDC auth backend; prefer it,
   since every other homelab UI already logs in through Authentik).
-- **Attic push**: after a successful build, push outputs to the existing
-  cache with a dedicated Attic token that can push to this cache only. The
-  repo already has the shared `nix-cache-auth/attic-token` var; create a
-  separate CI token rather than reusing the admin one.
+- **Attic push (split cache tiers, `nch-sny.125`)**: `attic-init` maintains two
+  caches with distinct signing keys:
+  - **`cache-local` (trusted, public on LAN):** receives Buildbot pushes **only**
+    for `event=push` on the repository's default branch (`main`), using the
+    dedicated Clan var `ci-buildbot-nix/attic-ci-token`. Fleet substituters
+    trust only `cache-local`.
+  - **`cache-untrusted` (private, 3-day retention):** receives all pull-request,
+    feature-branch, and unknown-event builds (fail-closed), using a separate
+    30-day token minted locally by `attic-ci-untrusted-token.service` (refreshed
+    weekly) with permissions scoped strictly to `cache-untrusted`. No fleet host
+    substitutes from or trusts `cache-untrusted`.
 
 ### Secrets (clan vars, generators on emerald only)
 
