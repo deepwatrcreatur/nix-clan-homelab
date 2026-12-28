@@ -6,7 +6,7 @@ let
   inherit (homelab) domain hosts;
   inherit (hosts.${name}) sshUser system;
 in
-{ pkgs, ... }: {
+{ lib, pkgs, ... }: {
   imports = [
     inputs.home-manager.darwinModules.home-manager
     (import ./homebrew.nix { inherit (inputs) nix-homebrew; })
@@ -32,6 +32,11 @@ in
     })
   ];
   services.tailscale.enable = true;
+  # UPSTREAM: nix-darwin's services.tailscale links /etc/resolver/ts.net into
+  # /etc/static -> /nix/store, which Go 1.24+ os.OpenRoot in tailscaled rejects
+  # ("openat ts.net: path escapes from parent"); tailscaled writes its own
+  # regular /etc/resolver/<tailnet>.ts.net file directly (nch-sny.126).
+  environment.etc."resolver/ts.net".enable = lib.mkForce false;
   networking.hostName = name;
   # WHY: macOS apps (including Rex and Time Machine) read ComputerName rather
   # than HostName/LocalHostName, otherwise defaulting to "<User>'s iMac".

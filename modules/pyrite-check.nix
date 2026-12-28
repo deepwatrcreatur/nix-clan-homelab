@@ -118,6 +118,13 @@
         assert lib.hasPrefix "/Users/" sampleAgent.StandardOutPath;
         assert lib.hasInfix "AutomaticallyInstallMacOSUpdates -bool false"
           darwin.system.activationScripts.postActivation.text;
+        # WHY: nix-darwin's /etc/resolver/ts.net symlink points into /nix/store
+        # via /etc/static, which tailscaled's os.OpenRoot rejects on macOS
+        # (nch-sny.126); tailscaled writes its own regular resolver file.
+        assert darwin.services.tailscale.enable;
+        assert !(darwin.environment.etc."resolver/ts.net".enable);
+        assert !(lib.hasInfix "resolver/ts.net" darwin.system.build.etc.buildCommand);
+        assert !(config.flake.darwinConfigurations.amethyst.config.environment.etc."resolver/ts.net".enable or false);
         # WHY: pyrite is a clan darwin machine (nch-sny.74): its vars decrypt with
         # the uploaded machine key, and fnox seeds from the user-owned files.
         assert config.flake.clan.inventory.machines.pyrite.machineClass == "darwin";

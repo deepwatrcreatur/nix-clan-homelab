@@ -83,6 +83,13 @@ Home Manager job whose last run exited non-zero counts as failed.
   root-owned. Tailscale's installer leaves
   `/usr/local/share/man/man8/tssentineld.8`; `sudo chown -R "$USER"
   /usr/local/share/man/man8` clears it, as Homebrew's message says.
+- **Tailscale MagicDNS `/etc/resolver/ts.net` symlink:** `nix-darwin`'s
+  `services.tailscale` links `/etc/resolver/ts.net` through `/etc/static` into
+  `/nix/store`, which Go 1.24+ `os.OpenRoot` in `tailscaled` rejects
+  (`openat ts.net: path escapes from parent`). `intel-hackintosh.nix` disables
+  `environment.etc."resolver/ts.net"` so `darwin-rebuild switch` removes the
+  stale symlink and `tailscaled` manages its own regular
+  `/etc/resolver/<tailnet>.ts.net` file cleanly.
 
 ## Why the Intel Macs have their own package pins
 
