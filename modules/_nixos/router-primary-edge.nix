@@ -13,6 +13,7 @@
 let
   enable = config.routerRole.full;
   domain = fleet.domain;
+  paperless = fleet.webServices.paperless;
   hosts = fleet.hosts;
   lanCidr = fleet.networks.lan.cidr;
   fqdn = label: "${label}.${domain}";
@@ -93,7 +94,7 @@ let
     "${fqdn "homelab"}".extraConfig = authenticated "${hosts.homeserver.addresses.ip}:8082";
     "${fqdn "home-assistant"}".extraConfig = "reverse_proxy ${hosts.homeassistant.addresses.ip}:8123";
     "${fqdn "authentik"}".extraConfig = "reverse_proxy ${hosts.authentik-host.addresses.ip}:9000";
-    "${fqdn "paperless"}".extraConfig = "reverse_proxy ${hosts.podman.addresses.ip}:18000";
+    ${paperless.fqdn}.extraConfig = "reverse_proxy ${paperless.address}:${toString paperless.port}";
     "${fqdn "nightscout"}".extraConfig = "reverse_proxy ${hosts.podman.addresses.ip}:11337";
     "${fqdn "netalertx"}".extraConfig = restricted "reverse_proxy ${hosts.podman.addresses.ip}:20211";
     "${fqdn "graylog"}".extraConfig = restricted "reverse_proxy ${hosts.podman.addresses.ip}:9000";

@@ -4,6 +4,37 @@ Practical notes for agents (and people) building, deploying and changing this
 repo across the fleet. The rules themselves are in [`AGENTS.md`](../AGENTS.md);
 this page covers where to run things and what tends to go wrong.
 
+## Changing a shared web endpoint
+
+Start with [the Paperless design and attribution](architecture.md#shared-web-endpoints).
+Use this checklist when working on `homelab.webServices`.
+
+1. Identify a fact repeated by at least two consumers. Check Clan, den and
+   NixOS for an existing owner. Reuse `homelab.hosts` for addresses. Keep
+   monitor conditions, card presentation and access rules in their consumers.
+2. Trace both sides of the proxy. A LAN alias targets the gateway. Caddy
+   targets the host listener, which forwards to a separate container port.
+   Check DDNS, firewall rules, redirect URIs and storage separately. Never
+   infer internet exposure, credentials or a data migration from a label.
+3. For a refactor, record the affected system paths on the clean base and
+   compare them with the same command on the branch. Investigate any change
+   before claiming parity. For Paperless run
+
+   ```sh
+   nix eval --json .#nixosConfigurations --apply 'hosts:
+     builtins.mapAttrs (_: h: h.config.system.build.toplevel.outPath)
+       { inherit (hosts) quartz podman elitedesk router-backup; }'
+   nix build --no-link .#checks.x86_64-linux.paperless-web-inventory \
+     .#checks.x86_64-linux.dns-zone-synthesis \
+     .#checks.x86_64-linux.homeserver-services \
+     .#checks.x86_64-linux.podman-candidate
+   ```
+
+4. Add one service at a time. Test the rendered records, links, probes and
+   listener, including missing or duplicate entries. Keep an independent
+   expected value so a wrong declaration cannot pass just because all
+   consumers agree. Document intentional changes and live impact in the PR.
+
 ## The checkout
 
 - Work in `~/Projects/worktrees/nix-clan-homelab/main` (same path on every

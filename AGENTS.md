@@ -33,6 +33,9 @@ beads-q close <id> --reason "<what, PR link>" --actor <you>   # after the PR mer
   [`docs/agent-operations.md`](docs/agent-operations.md).
 - `inventory/hosts.nix` holds host metadata and role assignments.
   `modules/inventory.nix` defines the typed `homelab.hosts` option.
+- For shared web endpoint facts, read [the Paperless pilot](docs/architecture.md#shared-web-endpoints)
+  and [the agent checklist](docs/agent-operations.md#changing-a-shared-web-endpoint).
+  An inventory entry alone must never grant access or publish a service.
 - `modules/` is imported wholesale (import-tree; paths with a component
   starting `_` are skipped): `den.nix` (migrated hosts, users), `clan.nix` (den host ->
   clan machine, `x86_64-linux` hosts only), `darwin-hosts.nix` (Intel Macs

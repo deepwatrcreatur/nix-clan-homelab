@@ -3,6 +3,7 @@
 { config, ... }:
 let
   gateway = config.homelab.gateway;
+  paperless = config.homelab.webServices.paperless;
 in
 {
   den.aspects.service-paperless.nixos =
@@ -109,7 +110,7 @@ in
               PAPERLESS_DBNAME = "paperless_user";
               PAPERLESS_DBUSER = "paperless_user";
               PAPERLESS_TRUSTED_PROXIES = gateway;
-              PAPERLESS_URL = "https://paperless.deepwatercreature.com";
+              PAPERLESS_URL = paperless.url;
             };
             dependsOn = [
               "paperless-db"
@@ -160,7 +161,7 @@ in
       systemd.services.paperless-host-proxy = hostProxy.mkService {
         description = "Host-side Paperless proxy";
         containerName = "paperless-ngx";
-        hostPort = 18000;
+        hostPort = paperless.port;
         containerPort = 8000;
       };
     };

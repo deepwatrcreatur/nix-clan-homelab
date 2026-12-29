@@ -98,7 +98,7 @@ in
         "iventoy"
         "home-assistant"
         "authentik"
-        "paperless"
+        fleet.webServices.paperless.label
         "scrypted"
         "nightscout"
         "netalertx"
