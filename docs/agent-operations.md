@@ -134,6 +134,33 @@ check. The usual `nix`, CI and `fleet-deploy` commands are unchanged.
   (`journalctl -u nix-daemon -u buildbot-master -u buildbot-worker --since '1 hour ago' --no-pager`;
   `buildbot-worker` is capped at `MemoryMax=64G`, see
   [`self-hosted-ci.md`](self-hosted-ci.md#protecting-the-desktop)).
+## Finding what sets an option
+
+From the flake root:
+
+```sh
+nix run .#explain -- elitedesk networking.firewall.allowedTCPPorts
+nix run .#explain -- phoenix home-manager.users.deepwatrcreatur.programs.git.enable
+nix run .#explain -- podman services.caddy          # lists what is in there
+```
+
+It prints the option's type, where it is declared, and every file that sets
+it, for NixOS, Mac and Home Manager options. It only evaluates: no builds, and
+no contact with the machine, so it describes this checkout, not what is
+deployed.
+
+- Definitions that lost to a stronger one (`mkForce`, or a normal value over
+  `mkDefault`) are not listed; Nix drops them.
+- `--values` adds the values. Anything whose name or text looks like a secret
+  is hidden, but that is a guess from words such as `password` and `token`, so
+  read the output before pasting it anywhere public.
+- An aspect defined in several files lists them all, joined by "or".
+
+The idea of a configuration that can explain itself comes from
+[HSVSphere's self.nix work](https://x.com/hsvsphere/status/2137936825217843354);
+[our comparison](https://deepwatrcreatur.github.io/nix-infrastructure-research/notes.html)
+is why this uses the ordinary module system.
+
 ## Flake inputs
 
 - Linux `nixpkgs` follows `clan-core/nixpkgs`, so moving it means
