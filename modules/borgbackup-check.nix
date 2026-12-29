@@ -58,10 +58,11 @@
         assert lib.assertMsg (hasBackupWiring elitedesk) "elitedesk: borgbackup job or clan.core.state wiring missing";
         assert elitedesk.services.borgbackup.jobs.emerald.repo == "borg@emerald.${config.homelab.domain}:.";
         assert emerald.services.borgbackup.repos.elitedesk.path == "/var/lib/borgbackup/elitedesk";
-        assert lib.assertMsg (
-          lib.sort lib.lessThan emerald.services.restic.backups.synology.paths
-          == map (name: "/var/lib/borgbackup-copy/${name}") (lib.attrNames emerald.services.borgbackup.repos)
-        ) "emerald: the Synology copy must hold every Borg repository.";
+        assert lib.assertMsg (lib.all (
+          job:
+          lib.sort lib.lessThan (map baseNameOf emerald.services.restic.backups.${job}.paths)
+          == lib.attrNames emerald.services.borgbackup.repos
+        ) [ "synology" "mega" ]) "emerald: both copies must hold every Borg repository.";
         assert emerald.services.borgbackup.repos ? podman && emerald.services.borgbackup.repos ? authentik-host;
         assert lib.assertMsg (uncovered == [ ]) "podman containers without a backup: ${toString uncovered}; add clan.core.state or list them as stateless.";
         assert lib.elem "/var/backup/postgres/authentik" (pathsOf authentik);
