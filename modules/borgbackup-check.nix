@@ -60,7 +60,7 @@
         assert emerald.services.borgbackup.repos.elitedesk.path == "/var/lib/borgbackup/elitedesk";
         assert lib.assertMsg (
           lib.sort lib.lessThan emerald.services.restic.backups.synology.paths
-          == map (name: "/var/lib/borgbackup/${name}") (lib.attrNames emerald.services.borgbackup.repos)
+          == map (name: "/var/lib/borgbackup-copy/${name}") (lib.attrNames emerald.services.borgbackup.repos)
         ) "emerald: the Synology copy must hold every Borg repository.";
         assert emerald.services.borgbackup.repos ? podman && emerald.services.borgbackup.repos ? authentik-host;
         assert lib.assertMsg (uncovered == [ ]) "podman containers without a backup: ${toString uncovered}; add clan.core.state or list them as stateless.";
@@ -71,6 +71,7 @@
             pkgs.borgbackup
             pkgs.jq
             pkgs.shellcheck
+            (pkgs.callPackage ./_packages/stage-borg-repos.nix { })
           ];
         } ''
           shellcheck -S warning ${lib.escapeShellArgs stateScripts}
@@ -100,6 +101,14 @@
           # 3. Verify archive listing matches clan-core's borgbackup-list format.
           archive="$(borg list --json "$TMPDIR/repo" | jq -r '.archives[0].archive')"
           test "$archive" = "drill-01"
+
+          # The second copy opens without a leftover lock, and replaces an old one.
+          mkdir "$TMPDIR/copies"
+          stage-borg-repos "$TMPDIR/copies" "$TMPDIR/repo"
+          stage-borg-repos "$TMPDIR/copies" "$TMPDIR/repo"
+          test ! -e "$TMPDIR/copies/repo/lock.exclusive"
+          BORG_BASE_DIR="$TMPDIR/other" borg check --verify-data "$TMPDIR/copies/repo"
+          BORG_BASE_DIR="$TMPDIR/other" borg list "$TMPDIR/copies/repo" | grep -q drill-01
 
           # 4. Delete source state and restore into scratch path.
           rm -rf "$TMPDIR/src"

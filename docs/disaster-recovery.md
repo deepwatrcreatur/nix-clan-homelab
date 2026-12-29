@@ -22,7 +22,8 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
 
 `modules/aspects/backup-copies.nix` copies emerald's Borg repositories to
 `/storage/backups/homelab-restic` on the Synology at 03:30, with nixpkgs'
-`services.restic`. It keeps 14 daily, 8 weekly and 6 monthly versions and
+`services.restic`. Each repository is first copied under its own lock to
+`/var/lib/borgbackup-copy`, so a copy is never half written. It keeps 14 daily, 8 weekly and 6 monthly versions and
 re-reads 5% of the stored data each night. A failed copy raises
 `SystemdUnitFailed`.
 
