@@ -4,12 +4,19 @@ let
   magic = import ./_lib/magic.nix { inherit lib; };
 in
 {
-  flake.lib = {
+  # Declared so that several modules can add functions.
+  options.flake.lib = lib.mkOption {
+    type = lib.types.lazyAttrsOf lib.types.raw;
+    default = { };
+    description = "Functions shared by this flake's modules and commands.";
+  };
+
+  config.flake.lib = {
     diskoLayout = import ./_lib/disko-layout.nix;
     inherit magic;
   };
 
-  perSystem =
+  config.perSystem =
     { pkgs, ... }:
     {
       checks.magic-network-derivation =
