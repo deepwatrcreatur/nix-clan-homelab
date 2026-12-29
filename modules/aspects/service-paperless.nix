@@ -58,14 +58,18 @@ in
         in
         containerBackup.mkState {
           name = "paperless";
-          # INVARIANT: database first, so every document it lists is in the files.
-          backup =
-            containerBackup.dump {
-              name = "paperless";
-              container = "paperless-db";
-              command = ''pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"'';
+          # INVARIANT: the dump and the copy share one pause; otherwise a document
+          # deleted in between is in the database without its file.
+          backup = containerBackup.copyPaused (
+            files
+            // {
+              whilePaused = containerBackup.dump {
+                name = "paperless";
+                container = "paperless-db";
+                command = ''pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"'';
+              };
             }
-            + containerBackup.copyPaused files;
+          );
           restore =
             containerBackup.restoreCopies files
             + containerBackup.loadDump {

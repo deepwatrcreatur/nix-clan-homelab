@@ -37,12 +37,17 @@ rec {
 
     `dirs`
     : Host directories below `/var/lib`.
+
+    `whilePaused`
+    : Extra shell run during the pause, such as a `dump` of the app's database
+      container, so that it matches the copied files.
   */
   copyPaused =
     {
       name,
       container,
       dirs,
+      whilePaused ? "",
     }:
     ''
       staging=${root}/${name}/files
@@ -54,6 +59,7 @@ rec {
         trap 'podman unpause ${container} >/dev/null' EXIT
         podman pause ${container} >/dev/null
       fi
+      ${whilePaused}
       ${lib.concatMapStringsSep "\n" (dir: ''cp -a --reflink=auto ${dir} "$staging.new/${copyName dir}"'') dirs}
       if [ "$(podman inspect -f '{{.State.Status}}' ${container} 2>/dev/null || true)" = paused ]; then
         podman unpause ${container} >/dev/null

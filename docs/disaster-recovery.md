@@ -30,7 +30,7 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
 | `authentik-host` | `authentik` | `/var/backup/postgres/authentik` | PostgreSQL dump by Clan's `postgresql` helper; stops both Authentik containers around restore | Configured |
 | `authentik-host` | `authentik-files` | `/var/lib/authentik/{secrets,media}` | The secret key exists only here; restore it together with the database | Configured |
 | `podman` | `nightscout`, `graylog` | `/var/backup/containers/<name>` | `mongodump`. Graylog's settings only, not its log messages | Configured |
-| `podman` | `paperless` | `/var/backup/containers/paperless` | `pg_dump`, then a copy of `data` and `media` | Configured |
+| `podman` | `paperless` | `/var/backup/containers/paperless` | `pg_dump` and a copy of `data` and `media` in one pause of `paperless-ngx` | Configured |
 | `podman` | `homeassistant`, `netalertx`, `plex`, `scrypted` | `/var/backup/containers/<name>` | Copy of the app's files | Configured |
 
 ### Container state
