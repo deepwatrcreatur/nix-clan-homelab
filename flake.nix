@@ -28,7 +28,7 @@
     # WHY: pinned so that the weekly lock update cannot change the routers; bump
     # it in its own PR.
     nix-router-optimized = {
-      url = "github:deepwatrcreatur/nix-router-optimized/323c0fbe4a6e8c1b8ca1956c840567b564402709";
+      url = "github:deepwatrcreatur/nix-router-optimized/ec10c76f929d8560ff7dfcf092ca16f32d129967";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
