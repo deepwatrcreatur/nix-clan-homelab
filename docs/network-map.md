@@ -23,17 +23,19 @@ docs. A port that shows many addresses leads to another switch.
 | YuanLey 1, 2, 5, 7 – quartz, phoenix, pve-rog, pyrite | address table |
 | sw-main 3, 6 – emerald, PowerConnect | address table |
 
-## Guesses, marked `?` on the map
+## Confirmed by hand
 
-- elitedesk and the AirPort Extreme are on the Dell N1124T-ON: the YuanLey
-  sees all three through port 3, and the Dell answers no SNMP.
-- lutron-bridge-2 and the Time Capsule are on the Linksys: the HP sees them
-  through port 43, and the Linksys answers no SNMP. An unmanaged switch in
-  between would look the same.
-- The WAN media converter still exists. `docs/router-hardware.md` has
-  elitedesk's optic going straight to the WAN switch.
+Some switches answer no SNMP, so the user confirmed these on 2026-12-29:
 
-Set `confirmed` (drop the `guess` wrapper) once someone has looked.
+- elitedesk and the AirPort Extreme are on the Dell N1124T-ON.
+- lutron-bridge-2 and the Time Capsule are on the Linksys.
+
+Two small unmanaged switches are left out of the picture on purpose: one
+between the Linksys and lutron-bridge-2, and the second box on elitedesk's WAN
+leg that `docs/router-election.md` calls a media converter.
+
+A new cable that nobody has checked gets `confirmed = false` and a `note`; the
+map then marks it `?`.
 
 ## Ports that are not read
 
