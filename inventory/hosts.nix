@@ -76,6 +76,7 @@
     roles = [
       "remoteBuilderClient"
       "lxc"
+      "backup"
     ];
   };
 
@@ -259,6 +260,7 @@
     roles = [
       "remoteBuilderClient"
       "lxc"
+      "backup"
     ];
   };
 

@@ -1,7 +1,13 @@
 # WHY: Home Assistant Core container stack aspect (nch-sny.15).
 { ... }:
 {
-  den.aspects.service-homeassistant.nixos = {
+  den.aspects.service-homeassistant.nixos = { config, lib, pkgs, ... }: {
+    clan.core.state.homeassistant = (import ../_nixos/container-backup.nix { inherit config lib pkgs; }).mkFileState {
+      name = "homeassistant";
+      container = "homeassistant";
+      dirs = [ "/var/lib/homeassistant" ];
+    };
+
     services.containerStacks.homeassistant = {
       # WHY: Host networking is required for mDNS, SSDP, and DHCP discovery.
       network = "host";

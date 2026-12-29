@@ -6,8 +6,9 @@ let
 in
 {
   den.aspects.service-paperless.nixos =
-    { config, pkgs, ... }:
+    { config, lib, pkgs, ... }:
     let
+      containerBackup = import ../_nixos/container-backup.nix { inherit config lib pkgs; };
       hostProxy = import ../_nixos/container-host-proxy.nix { inherit pkgs; };
       vars = config.clan.core.vars.generators.paperless-secrets.files;
     in
@@ -43,6 +44,39 @@ in
           cp "$prompts/authentik-oidc" "$out/authentik-oidc"
         '';
       };
+
+      clan.core.state.paperless =
+        let
+          files = {
+            name = "paperless";
+            container = "paperless-ngx";
+            dirs = [
+              "/var/lib/paperless/data"
+              "/var/lib/paperless/media"
+            ];
+          };
+        in
+        containerBackup.mkState {
+          name = "paperless";
+          # INVARIANT: database first, so every document it lists is in the files.
+          backup =
+            containerBackup.dump {
+              name = "paperless";
+              container = "paperless-db";
+              command = ''pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"'';
+            }
+            + containerBackup.copyPaused files;
+          restore =
+            containerBackup.restoreCopies files
+            + containerBackup.loadDump {
+              name = "paperless";
+              container = "paperless-db";
+              ready = ''pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'';
+              command = ''pg_restore --clean --if-exists --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"'';
+            };
+          stop = [ "paperless-ngx" ];
+          alsoStart = [ "paperless-host-proxy.service" ];
+        };
 
       services.containerStacks.paperless = {
         network = "paperless";

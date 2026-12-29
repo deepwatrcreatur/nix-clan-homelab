@@ -3,8 +3,9 @@
 { ... }:
 {
   den.aspects.service-nightscout.nixos =
-    { config, pkgs, ... }:
+    { config, lib, pkgs, ... }:
     let
+      containerBackup = import ../_nixos/container-backup.nix { inherit config lib pkgs; };
       hostProxy = import ../_nixos/container-host-proxy.nix { inherit pkgs; };
       vars = config.clan.core.vars.generators.nightscout-secrets.files;
     in
@@ -23,6 +24,26 @@
         script = ''
           cp "$prompts/api-secret" "$out/api-secret"
         '';
+      };
+
+      clan.core.state.nightscout = containerBackup.mkState {
+        name = "nightscout";
+        backup = containerBackup.dump {
+          name = "nightscout";
+          container = "nightscout-mongo";
+          command = "mongodump --quiet --archive --gzip --db nightscout";
+        };
+        restore = containerBackup.loadDump {
+          name = "nightscout";
+          container = "nightscout-mongo";
+          ready = "mongo --quiet --eval 'db.runCommand({ ping: 1 })'";
+          command = "mongorestore --quiet --archive --gzip --drop";
+        };
+        stop = [ "nightscout" ];
+        alsoStart = [
+          "nightscout-host-proxy.service"
+          "podman-librelinkup-bridge.service"
+        ];
       };
 
       services.containerStacks.nightscout = {
