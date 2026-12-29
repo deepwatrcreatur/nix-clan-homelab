@@ -160,6 +160,7 @@ in
           ++ [
             ../_nixos/router-snmp.nix
             (import ../_nixos/router-primary-edge.nix { inherit inputs fleet; inherit (fleet) gateway; })
+            (import ../_nixos/router-network-map.nix { inherit fleet; })
             {
               options.routerRole = {
                 promoted = lib.mkOption {
