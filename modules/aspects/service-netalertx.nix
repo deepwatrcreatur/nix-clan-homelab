@@ -1,7 +1,13 @@
 # WHY: NetAlertX network scanner and device tracker container stack aspect (nch-sny.15).
 { ... }:
 {
-  den.aspects.service-netalertx.nixos = {
+  den.aspects.service-netalertx.nixos = { config, lib, pkgs, ... }: {
+    clan.core.state.netalertx = (import ../_nixos/container-backup.nix { inherit config lib pkgs; }).mkFileState {
+      name = "netalertx";
+      container = "netalertx";
+      dirs = [ "/var/lib/netalertx/config" "/var/lib/netalertx/db" ];
+    };
+
     services.containerStacks.netalertx = {
       # WHY: Host networking is required for layer-2 ARP discovery.
       network = "host";

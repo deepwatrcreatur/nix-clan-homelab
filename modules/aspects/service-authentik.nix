@@ -283,6 +283,31 @@
         };
       };
 
+      # Dumped nightly for the borgbackup service (docs/disaster-recovery.md).
+      clan.core.postgresql = {
+        enable = true;
+        databases.authentik = {
+          # The Authentik module creates it.
+          create.enable = false;
+          restore.stopOnRestore = [
+            "podman-authentik-worker.service"
+            "podman-authentik-server.service"
+          ];
+        };
+      };
+      # SECURITY: the dump holds password hashes; Clan writes it world-readable.
+      # GOTCHA: pg_restore opens it as postgres, after dropping the database.
+      systemd.tmpfiles.rules = [ "d /var/backup 0750 root postgres -" ];
+      # INVARIANT: the module generates secrets/secret-key on this host only; a
+      # database restored without it loses its sessions and signed tokens.
+      clan.core.state.authentik-files = {
+        folders = [
+          "/var/lib/authentik/secrets"
+          "/var/lib/authentik/media"
+        ];
+        postRestoreScript = "${config.systemd.package}/bin/systemctl restart podman-authentik-server.service podman-authentik-worker.service";
+      };
+
       networking.firewall.allowedTCPPorts = [ 9000 ];
     };
 }

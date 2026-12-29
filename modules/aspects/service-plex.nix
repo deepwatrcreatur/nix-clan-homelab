@@ -1,7 +1,13 @@
 # WHY: Plex Media Server container stack aspect (nch-sny.15).
 { ... }:
 {
-  den.aspects.service-plex.nixos = {
+  den.aspects.service-plex.nixos = { config, lib, pkgs, ... }: {
+    clan.core.state.plex = (import ../_nixos/container-backup.nix { inherit config lib pkgs; }).mkFileState {
+      name = "plex";
+      container = "plex";
+      dirs = [ "/var/lib/plex/config" ];
+    };
+
     services.containerStacks.plex = {
       network = "host";
 

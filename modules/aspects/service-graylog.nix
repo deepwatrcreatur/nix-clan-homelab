@@ -2,8 +2,9 @@
 { ... }:
 {
   den.aspects.service-graylog.nixos =
-    { config, pkgs, ... }:
+    { config, lib, pkgs, ... }:
     let
+      containerBackup = import ../_nixos/container-backup.nix { inherit config lib pkgs; };
       vars = config.clan.core.vars.generators.graylog-secrets.files;
     in
     {
@@ -21,6 +22,24 @@
         script = ''
           cp "$prompts/env" "$out/env"
         '';
+      };
+
+      clan.core.state.graylog = containerBackup.mkState {
+        name = "graylog";
+        # Settings only (inputs, streams, users); log messages in OpenSearch expire
+        # anyway and are not backed up.
+        backup = containerBackup.dump {
+          name = "graylog";
+          container = "mongodb";
+          command = "mongodump --quiet --archive --gzip --db graylog";
+        };
+        restore = containerBackup.loadDump {
+          name = "graylog";
+          container = "mongodb";
+          ready = "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'";
+          command = "mongorestore --quiet --archive --gzip --drop";
+        };
+        stop = [ "graylog" ];
       };
 
       services.containerStacks.graylog = {

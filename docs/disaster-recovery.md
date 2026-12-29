@@ -27,8 +27,34 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
 | `router-role` (`elitedesk`, `router`) | `technitium` | `/var/lib/technitium-dns-server` | Stops/starts `technitium-dns-server.service` around restore | Configured |
 | `router-role` (`elitedesk`, `router`) | `kea` | `/var/lib/kea` | Stops/starts `kea-dhcp4-server.service` around restore | Configured |
 | `router-role` (`elitedesk`, `router`) | `router-grafana` | `/var/log/router/grafana` | Stops/starts `grafana.service` around restore | Configured |
-| `authentik-host` | `authentik-db` | PostgreSQL dump via Clan's `postgresql` state helper | Wire when `authentik-host` migrates | Planned |
-| `homeserver` / `podman` | Service volumes | Persistent container & app volumes | Wire when `homeserver` / `podman` migrate | Planned |
+| `authentik-host` | `authentik` | `/var/backup/postgres/authentik` | PostgreSQL dump by Clan's `postgresql` helper; stops both Authentik containers around restore | Configured |
+| `authentik-host` | `authentik-files` | `/var/lib/authentik/{secrets,media}` | The secret key exists only here; restore it together with the database | Configured |
+| `podman` | `nightscout`, `graylog` | `/var/backup/containers/<name>` | `mongodump`. Graylog's settings only, not its log messages | Configured |
+| `podman` | `paperless` | `/var/backup/containers/paperless` | `pg_dump` and a copy of `data` and `media` in one pause of `paperless-ngx` | Configured |
+| `podman` | `homeassistant`, `netalertx`, `plex`, `scrypted` | `/var/backup/containers/<name>` | Copy of the app's files | Configured |
+
+### Container state
+
+`modules/_nixos/container-backup.nix` builds the entries for `podman`. Borg
+never reads the live directories: a database copied while it is being written
+may not open again, and Borg fails the job when a file changes under it. Each
+app's state goes to `/var/backup/containers/<name>` first:
+
+- **Databases with a dump tool** are dumped by the tool in their own container.
+- **Everything else** (SQLite, LevelDB, plain files) is copied while the
+  container is paused. The copy is a btrfs reflink, so the pause lasts well
+  under a second.
+
+If one step fails, nothing is uploaded that night, the job fails and
+`SystemdUnitFailed` alerts. `checks.borgbackup-restore` fails when a new
+container on `podman` has neither a state entry nor a place on its list of
+stateless containers.
+
+Restore one app with `--service`, for example Home Assistant:
+
+```sh
+nix develop -c clan-admin backups restore podman borgbackup "<archive-name>" --service homeassistant
+```
 
 ### Router log disk
 

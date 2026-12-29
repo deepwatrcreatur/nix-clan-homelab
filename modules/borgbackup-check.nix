@@ -11,6 +11,32 @@
     let
       elitedesk = config.flake.nixosConfigurations.elitedesk.config;
       emerald = config.flake.nixosConfigurations.emerald.config;
+      podman = config.flake.nixosConfigurations.podman.config;
+      authentik = config.flake.nixosConfigurations.authentik-host.config;
+      pathsOf = cfg: cfg.services.borgbackup.jobs.emerald.paths;
+      # Containers without state worth keeping, and where the others' state is.
+      stateless = [ "librelinkup-bridge" "opensearch" "paperless-redis" ];
+      stateOf = {
+        paperless-ngx = "paperless";
+        paperless-db = "paperless";
+        nightscout-mongo = "nightscout";
+        mongodb = "graylog";
+      };
+      uncovered = lib.filter (
+        name:
+        !(lib.elem name stateless) && !(lib.elem "/var/backup/containers/${stateOf.${name} or name}" (pathsOf podman))
+      ) (lib.attrNames podman.virtualisation.oci-containers.containers);
+      stateScripts = lib.concatMap (
+        cfg:
+        lib.concatLists (
+          lib.mapAttrsToList (
+            name: state:
+            lib.mapAttrsToList (kind: text: pkgs.writeText "${kind}-${name}" "#!/bin/bash\nset -eu -o pipefail\n${text}\n") (
+              lib.filterAttrs (_: text: text != null) { inherit (state) preBackupScript postRestoreScript; }
+            )
+          ) (lib.filterAttrs (name: _: name != "authentik") cfg.clan.core.state)
+        )
+      ) [ podman authentik ];
       hasBackupWiring =
         cfg:
         cfg.clan.core.state ? technitium
@@ -32,12 +58,19 @@
         assert lib.assertMsg (hasBackupWiring elitedesk) "elitedesk: borgbackup job or clan.core.state wiring missing";
         assert elitedesk.services.borgbackup.jobs.emerald.repo == "borg@emerald.${config.homelab.domain}:.";
         assert emerald.services.borgbackup.repos.elitedesk.path == "/var/lib/borgbackup/elitedesk";
+        assert emerald.services.borgbackup.repos ? podman && emerald.services.borgbackup.repos ? authentik-host;
+        assert lib.assertMsg (uncovered == [ ]) "podman containers without a backup: ${toString uncovered}; add clan.core.state or list them as stateless.";
+        assert lib.elem "/var/backup/postgres/authentik" (pathsOf authentik);
+        assert lib.elem "/var/lib/authentik/secrets" (pathsOf authentik);
         pkgs.runCommand "borgbackup-restore-drill" {
           nativeBuildInputs = [
             pkgs.borgbackup
             pkgs.jq
+            pkgs.shellcheck
           ];
         } ''
+          shellcheck -S warning ${lib.escapeShellArgs stateScripts}
+
           export HOME="$TMPDIR/home"
           printf '%s' "drill" > "$TMPDIR/repo-key"
           export BORG_PASSCOMMAND="cat $TMPDIR/repo-key"
