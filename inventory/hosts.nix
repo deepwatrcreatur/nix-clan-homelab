@@ -24,6 +24,14 @@
     description = "Amethyst macOS workstation (ASRock Z170 Gaming-ITX/ac, formerly router)";
   };
 
+  anwers-time-capsule = {
+    kind = "appliance";
+    addresses.ip = "10.10.18.24";
+    description = "Anwer's AirPort Time Capsule";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "00:26:bb:6d:fb:4e"; scope = "LAN"; };
+  };
+
   ap-nosheen-bedroom = {
     kind = "appliance";
     addresses.ip = "10.10.18.22";
@@ -198,6 +206,25 @@
       "remoteBuilderClient"
       "desktop"
     ];
+  };
+
+  lutron-bridge-1 = {
+    # WHY: smart-home hubs start at 10.10.18.30, after the switches and APs.
+    # On a pool address the bridge moved after a power cut on 2026-12-28 while an
+    # iPhone took its old one.
+    kind = "appliance";
+    addresses.ip = "10.10.18.30";
+    description = "Lutron Smart Bridge 067f7e1f, paired with Home Assistant";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "cc:33:31:1a:fe:c9"; scope = "LAN"; };
+  };
+
+  lutron-bridge-2 = {
+    kind = "appliance";
+    addresses.ip = "10.10.18.31";
+    description = "Lutron Smart Bridge 067d1617";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "e0:92:8f:4e:c7:ae"; scope = "LAN"; };
   };
 
   macminim4 = {
@@ -522,6 +549,22 @@
     description = "Linksys SRW224P v1.1 (24x 10/100 PoE + 2x 1G, managed)";
     includeSsh = false;
     dhcpReservation = { macAddress = "00:1c:10:5f:91:a0"; scope = "LAN"; };
+  };
+
+  switchbot-hub-mini = {
+    kind = "appliance";
+    addresses.ip = "10.10.18.32";
+    description = "SwitchBot Hub Mini";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "08:3a:8d:cf:5a:42"; scope = "LAN"; };
+  };
+
+  switchbot-hub-mini-matter = {
+    kind = "appliance";
+    addresses.ip = "10.10.18.33";
+    description = "SwitchBot Hub Mini (Matter)";
+    includeSsh = false;
+    dhcpReservation = { macAddress = "24:58:7c:06:fc:ec"; scope = "LAN"; };
   };
 
   synology-dsm = {
