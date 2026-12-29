@@ -26,6 +26,7 @@
       iperf3
       attic-server
       attic-observatory
+      backup-copies
       inference-ollama
       inference-strata
       btrfs-snapper

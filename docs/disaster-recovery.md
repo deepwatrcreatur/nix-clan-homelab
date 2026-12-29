@@ -16,9 +16,30 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
 - **Destinations:**
   - **LAN server (`emerald`):** `borg@emerald.deepwatercreature.com:/var/lib/borgbackup/<machine>`,
     configured via `roles.server.machines.emerald` in `modules/clan.nix`.
-  - **Offsite destination:** add a second entry under
-    `roles.client.machines.<host>.settings.destinations` (e.g. Hetzner Storage
-    Box or equivalent Borg-capable remote) once provisioned.
+  - **Second copy (Synology):** see below.
+
+### Second copies
+
+`modules/aspects/backup-copies.nix` copies emerald's Borg repositories to
+`/storage/backups/homelab-restic` on the Synology at 03:30, with nixpkgs'
+`services.restic`. Each repository is first copied under its own lock to
+`/var/lib/borgbackup-copy`, so a copy is never half written. It keeps 14 daily, 8 weekly and 6 monthly versions and
+re-reads 5% of the stored data each night. A failed copy raises
+`SystemdUnitFailed`.
+
+If emerald's disk is lost, get the Borg repositories back first, then restore a
+machine as usual:
+
+```sh
+# On emerald, or any machine with restic and the share mounted:
+sudo restic-synology snapshots
+sudo restic-synology restore latest --target /var/tmp/restored
+```
+
+`restic-synology` exists only on emerald. Elsewhere, use `restic -r <path>`; the
+password comes from
+`nix develop -c clan-admin vars get emerald backup-copies/password`, which needs
+an operator key from Bitwarden and this repository.
 
 ## State coverage (`clan.core.state`)
 
