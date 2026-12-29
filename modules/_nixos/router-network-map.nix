@@ -16,7 +16,6 @@ let
     address = hosts.${name}.addresses.ip;
     macAddress = if hosts.${name}.dhcpReservation == null then null else hosts.${name}.dhcpReservation.macAddress;
   };
-  guess = note: node: node // { confirmed = false; inherit note; };
 in
 {
   services.router-dashboard.topology = {
@@ -32,24 +31,15 @@ in
         uplink.node = "modem";
         note = "Unmanaged, carries WAN traffic only.";
       };
-      wan-converter = guess "docs/router-election.md calls it transitional; it may have been removed." {
-        label = "WAN media converter";
-        kind = "switch";
-        managed = false;
-        uplink.node = "wan-switch";
-      };
       elitedesk = {
         kind = "router";
         address = lanAddress "elitedesk";
-        uplink = { node = "wan-converter"; ownPort.name = elitedeskPorts.wan.name; };
+        uplink = { node = "wan-switch"; ownPort.name = elitedeskPorts.wan.name; };
       };
 
-      # The Dell answers no SNMP. The YuanLey sees it, elitedesk and the
-      # AirPort Extreme through one port, so those must meet at the Dell.
-      sw-dell-n1124t-on = guess "Its ports cannot be read; elitedesk's place on it is worked out from the YuanLey's address table."
-        (device "sw-dell-n1124t-on" "switch" (on "elitedesk" { inherit (elitedeskPorts.lan) name; }));
-      atiyas-airport-extreme = guess "Seen through the Dell's uplink; its own port is unknown."
-        (device "atiyas-airport-extreme" "ap" (on "sw-dell-n1124t-on" { }));
+      # The Dell answers no SNMP; its place was confirmed by the user.
+      sw-dell-n1124t-on = device "sw-dell-n1124t-on" "switch" (on "elitedesk" { inherit (elitedeskPorts.lan) name; });
+      atiyas-airport-extreme = device "atiyas-airport-extreme" "ap" (on "sw-dell-n1124t-on" { });
       sw-yuanley-ys100-0008ms = { label = "sw-yuanley (core)"; } // device "sw-yuanley-ys100-0008ms" "switch" {
         node = "sw-dell-n1124t-on";
         parentPort.name = "Te1/0/3";
@@ -98,10 +88,9 @@ in
       ap-nosheen-bedroom = device "ap-nosheen-bedroom" "ap" (on "sw-linksys-srw224p" { });
       ap-nosheen-living = device "ap-nosheen-living" "ap" (on "sw-linksys-srw224p" { });
       "418doorbell" = device "418doorbell" "device" (on "sw-linksys-srw224p" { });
-      lutron-bridge-2 = guess "Seen through the HP's port 43, so on the Linksys or something behind it."
-        (device "lutron-bridge-2" "device" (on "sw-linksys-srw224p" { }));
-      anwers-time-capsule = guess "Seen through the HP's port 43, so on the Linksys or something behind it."
-        (device "anwers-time-capsule" "storage" (on "sw-linksys-srw224p" { }));
+      lutron-bridge-2 = { note = "Through a small unmanaged switch."; }
+        // device "lutron-bridge-2" "device" (on "sw-linksys-srw224p" { });
+      anwers-time-capsule = device "anwers-time-capsule" "storage" (on "sw-linksys-srw224p" { });
     };
 
     extraLinks = [
