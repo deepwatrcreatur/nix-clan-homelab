@@ -280,6 +280,11 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    # WHY: unofficial native Linux client for Rex, which has no official Linux
+    # app yet. Follows a release tag; upstream's master runs ahead of it.
+    # GOTCHA: no nixpkgs follows: upstream needs a newer Rust than 26.05 ships.
+    rex-rune.url = "github:shuv1337/rex-rune/v0.24.0";
+
     zellij-vivid-rounded = {
       url = "github:deepwatrcreatur/nix-zellij-vivid-rounded";
       inputs.nixpkgs.follows = "nixpkgs";
