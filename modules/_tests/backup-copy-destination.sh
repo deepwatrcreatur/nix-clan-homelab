@@ -7,6 +7,7 @@ mkdir "$tmp/storage" "$tmp/bin"
 
 # Real mount-table test: a writable ordinary directory must not pass, and
 # no subsequent repository initialization may execute.
+command -v require-synology-mount >/dev/null
 findmnt --target "$tmp/storage" >/dev/null
 if require-synology-mount "$tmp/storage" //nas/storage && mkdir "$tmp/storage/repo"; then
   echo "Guard incorrectly accepted local storage" >&2
@@ -16,8 +17,10 @@ test ! -e "$tmp/storage/repo"
 
 # A controlled mount-table fixture tests the exact source/type/path and
 # lookup failure without requiring a real NAS or privileged test mounts.
-cat > "$tmp/bin/findmnt" <<'SCRIPT'
-#!/usr/bin/env bash
+# WHY: /usr/bin/env is not guaranteed inside the Nix build sandbox.
+# Use the same Bash interpreter which is executing this test.
+printf '#!%s\n' "$BASH" > "$tmp/bin/findmnt"
+cat >> "$tmp/bin/findmnt" <<'SCRIPT'
 [[ "$*" == "--kernel --first-only --direction backward --noheadings --raw --target /storage --output TARGET,SOURCE,FSTYPE" ]] || exit 2
 printf '%s\n' "$MOUNT_RESULT"
 exit "$MOUNT_STATUS"
