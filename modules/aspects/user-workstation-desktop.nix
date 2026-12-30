@@ -51,6 +51,7 @@
             vivaldi
             (callPackage ../_packages/omasnap.nix { })
             inputs.nix-linuxbrew.packages.${stdenv.hostPlatform.system}.brew-wrapper
+            inputs.rex-rune.packages.${stdenv.hostPlatform.system}.rex-rune
           ]
           ++ lib.optional (
             config.programs.bitwarden-cli.enable && !(config.programs.fnox.enable or false)
