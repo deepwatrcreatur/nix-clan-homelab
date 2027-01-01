@@ -66,6 +66,12 @@ for non-router hosts (servers, Proxmox guests, and workstations):
 ## Rollout and future work
 
 - Applied first to `clan-spike` (non-router VM, retired 2026-12-28) with option and VM checks.
-- Roll out to additional non-router servers, Proxmox guests, and workstations
-  by including `den.aspects.host-hardening` per host as they migrate.
+- Since `nch-sny.115`, `emerald`, `phoenix`, `lattitude` and `quartz` include
+  `den.aspects.host-hardening`. `checks.host-hardening-options` fails when a
+  new non-router machine lacks it.
+- Containers (`podman`, `authentik-host`) do not: they share the kernel of
+  `quartz`, which sets these sysctls for them, and cannot set most of them
+  themselves. Their SSH already refuses passwords.
+- `kptr_restrict = 2` hides kernel addresses from root too, so `perf` shows no
+  kernel symbols. Lift it for a session with `sysctl kernel.kptr_restrict=0`.
 - Revisit a capability-based systemd sandbox baseline when LXC services migrate.

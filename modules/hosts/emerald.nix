@@ -9,6 +9,7 @@
       nix-cache-auth
       home-manager-users
       host-diagnostics
+      host-hardening
       linuxbrew
       desktop-media-players
       desktop-network-shares

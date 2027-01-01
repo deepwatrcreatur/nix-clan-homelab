@@ -7,6 +7,7 @@
       nix-cache-auth
       remote-builder-client
       host-diagnostics
+      host-hardening
       linuxbrew
       workstation-desktop
       desktop-niri-cosmic-fallback
