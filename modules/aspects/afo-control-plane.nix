@@ -16,26 +16,17 @@ in
   # role password and remote worker DSN. Imported by both the control plane
   # (quartz) and remote worker nodes (emerald).
   den.aspects.afo-fleet-pg-secret.nixos =
-    { lib, pkgs, ... }:
+    { pkgs, ... }:
     {
       clan.core.vars.generators.afo-fleet-pg = {
         share = true;
-        # WHY: keep generation shared across control-plane and remote-worker hosts,
-        # but default deploy = false so sops-install-secrets never tries to chown
-        # a file to a Unix user that only exists on the other role (e.g. emerald
-        # has no `postgres`, quartz has no `afo-worker`).
-        files.pg-password = {
-          deploy = lib.mkDefault false;
-          owner = "postgres";
-          group = "postgres";
-          mode = "0400";
-        };
-        files.remote-dsn = {
-          deploy = lib.mkDefault false;
-          owner = "afo-worker";
-          group = "afo-worker";
-          mode = "0400";
-        };
+        # WHY: clan-core requires every machine importing a `share = true`
+        # generator to declare identical `files` definitions. Keep both files
+        # root:root 0400 (present on every host) and deliver each secret to its
+        # unprivileged unit via systemd LoadCredential instead of chowning to a
+        # role-specific account that doesn't exist on the peer host.
+        files.pg-password.mode = "0400";
+        files.remote-dsn.mode = "0400";
         runtimeInputs = [ pkgs.coreutils ];
         script = ''
           # INVARIANT: strictly alphanumeric so the value is safe in both a
@@ -67,14 +58,15 @@ in
           ];
           text = ''
             set -euo pipefail
-            if [ ! -s ${lib.escapeShellArg passFile} ]; then
-              echo "afo-control-plane-role-pass: missing password file ${passFile}" >&2
+            cred="''${CREDENTIALS_DIRECTORY}/pg-password"
+            if [ ! -s "$cred" ]; then
+              echo "afo-control-plane-role-pass: missing credential $cred" >&2
               exit 1
             fi
             # SECURITY: pipe SQL over stdin so the password never appears in /proc/<pid>/cmdline.
             {
               printf "ALTER ROLE %s WITH LOGIN PASSWORD '" ${lib.escapeShellArg cfg.databaseUser}
-              tr -d '\r\n' < ${lib.escapeShellArg passFile}
+              tr -d '\r\n' < "$cred"
               printf "';\n"
             } | psql -X -v ON_ERROR_STOP=1 --dbname=${lib.escapeShellArg cfg.databaseName} >/dev/null
           '';
@@ -82,8 +74,6 @@ in
       in
       {
         imports = [ inputs.agent-fleet-ops.nixosModules.control-plane ];
-
-        clan.core.vars.generators.afo-fleet-pg.files.pg-password.deploy = true;
 
         services.afo-control-plane = {
           enable = lib.mkDefault true;
@@ -124,6 +114,7 @@ in
             RemainAfterExit = true;
             User = "postgres";
             Group = "postgres";
+            LoadCredential = [ "pg-password:${passFile}" ];
             ExecStart = lib.getExe setRolePass;
             NoNewPrivileges = true;
             PrivateTmp = true;
