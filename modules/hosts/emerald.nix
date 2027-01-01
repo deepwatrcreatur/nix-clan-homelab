@@ -127,50 +127,58 @@
         # WHY: Incus spawns CI guests under incus.service rather than inside
         # afo-worker-microvm.service's cgroup. On emerald Incus is CI-only, so
         # capping incus.service enforces the desktop CPU/memory budget across
-        # all active guests (not just the worker wrapper).
-        systemd.services.incus.serviceConfig = {
-          CPUWeight = 20;
-          MemoryHigh = "12G";
-          MemoryMax = "16G";
-        };
-
-        clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy = true;
-
-        services.afo-worker.instances =
+        # all active guests. Also pass root-owned afo-fleet-pg/remote-dsn via
+        # systemd LoadCredential so the shared Clan var stays identical on both
+        # quartz and emerald.
+        systemd.services =
           let
-            dsnFile = config.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.path;
+            remoteDsn = config.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.path;
+            withDsnCred = {
+              serviceConfig.LoadCredential = [ "remote-dsn:${remoteDsn}" ];
+            };
           in
           {
-            wasm = {
-              inherit dsnFile;
-              cpuWeight = 20;
-              ramMb = 1024;
-              maxSlots = 4;
+            incus.serviceConfig = {
+              CPUWeight = 20;
+              MemoryHigh = "12G";
+              MemoryMax = "16G";
             };
-            beam = {
-              inherit dsnFile;
-              cpuWeight = 20;
-              ramMb = 1024;
-              maxSlots = 2;
-            };
-            microvm = {
-              inherit dsnFile;
-              microvmDriver = "incus";
-              extraGroups = [ "incus-admin" ];
-              capabilities = [
-                "x86_64-linux"
-                "nixos-microvm"
-                "incus-kvm"
-                "cpu-fast"
-                "ubuntu-noble"
-              ];
-              ramMb = 16384;
-              maxSlots = 2;
-              cpuWeight = 20;
-              memoryHigh = "12G";
-              memoryMax = "16G";
-            };
+            afo-worker-wasm = withDsnCred;
+            afo-worker-beam = withDsnCred;
+            afo-worker-microvm = withDsnCred;
           };
+
+        services.afo-worker.instances = {
+          wasm = {
+            dsnFile = "/run/credentials/afo-worker-wasm.service/remote-dsn";
+            cpuWeight = 20;
+            ramMb = 1024;
+            maxSlots = 4;
+          };
+          beam = {
+            dsnFile = "/run/credentials/afo-worker-beam.service/remote-dsn";
+            cpuWeight = 20;
+            ramMb = 1024;
+            maxSlots = 2;
+          };
+          microvm = {
+            dsnFile = "/run/credentials/afo-worker-microvm.service/remote-dsn";
+            microvmDriver = "incus";
+            extraGroups = [ "incus-admin" ];
+            capabilities = [
+              "x86_64-linux"
+              "nixos-microvm"
+              "incus-kvm"
+              "cpu-fast"
+              "ubuntu-noble"
+            ];
+            ramMb = 16384;
+            maxSlots = 2;
+            cpuWeight = 20;
+            memoryHigh = "12G";
+            memoryMax = "16G";
+          };
+        };
       };
 
     provides.deepwatrcreatur.includes = with den.aspects; [

@@ -44,8 +44,11 @@
         assert quartz.systemd.services.afo-worker-microvm.environment.AFO_INCUS_HOST_PROFILE == "afo-host";
         assert quartz.systemd.services.afo-worker-microvm.environment.TMPDIR == "/var/cache/afo-worker-microvm";
         assert quartz.systemd.services.afo-worker-microvm.serviceConfig.CacheDirectory == "afo-worker-microvm";
-        assert quartz.clan.core.vars.generators.afo-fleet-pg.files.pg-password.deploy;
-        assert !quartz.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy;
+        assert quartz.clan.core.vars.generators.afo-fleet-pg.files.pg-password.owner == "root";
+        assert quartz.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.owner == "root";
+        assert lib.elem
+          "pg-password:${quartz.clan.core.vars.generators.afo-fleet-pg.files.pg-password.path}"
+          (quartz.systemd.services.afo-control-plane-role-pass.serviceConfig.LoadCredential or [ ]);
         assert qOffline != null && !(qOffline.devices ? eth0) && qOffline.config."security.nesting" == "false";
         assert qHost != null && qHost.devices.eth0.network == "afo-ci-br0" && qHost.config."security.nesting" == "false";
         assert qNet != null && qNet.config."ipv4.nat" == "true";
@@ -71,8 +74,12 @@
         assert emerald.systemd.services.afo-worker-microvm.environment.AFO_INCUS_HOST_PROFILE == "afo-host";
         assert emerald.systemd.services.afo-worker-microvm.environment.TMPDIR == "/var/cache/afo-worker-microvm";
         assert emerald.systemd.services.afo-worker-microvm.serviceConfig.CacheDirectory == "afo-worker-microvm";
-        assert !emerald.clan.core.vars.generators.afo-fleet-pg.files.pg-password.deploy;
-        assert emerald.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy;
+        assert emerald.clan.core.vars.generators.afo-fleet-pg.files.pg-password.owner == "root";
+        assert emerald.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.owner == "root";
+        assert lib.elem
+          "remote-dsn:${emerald.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.path}"
+          (emerald.systemd.services.afo-worker-microvm.serviceConfig.LoadCredential or [ ]);
+        assert emerald.services.afo-worker.instances.microvm.dsnFile == "/run/credentials/afo-worker-microvm.service/remote-dsn";
         assert eOffline != null && !(eOffline.devices ? eth0) && eOffline.config."security.nesting" == "false" && eOffline.config."limits.cpu.priority" == "2";
         assert eHost != null && eHost.devices.eth0.network == "afo-ci-br0" && eHost.config."security.nesting" == "false" && eHost.config."limits.cpu.priority" == "2";
         assert eNet != null && eNet.config."ipv4.nat" == "true";
