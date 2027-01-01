@@ -16,16 +16,22 @@ in
   # role password and remote worker DSN. Imported by both the control plane
   # (quartz) and remote worker nodes (emerald).
   den.aspects.afo-fleet-pg-secret.nixos =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     {
       clan.core.vars.generators.afo-fleet-pg = {
         share = true;
+        # WHY: keep generation shared across control-plane and remote-worker hosts,
+        # but default deploy = false so sops-install-secrets never tries to chown
+        # a file to a Unix user that only exists on the other role (e.g. emerald
+        # has no `postgres`, quartz has no `afo-worker`).
         files.pg-password = {
+          deploy = lib.mkDefault false;
           owner = "postgres";
           group = "postgres";
           mode = "0400";
         };
         files.remote-dsn = {
+          deploy = lib.mkDefault false;
           owner = "afo-worker";
           group = "afo-worker";
           mode = "0400";
@@ -76,6 +82,8 @@ in
       in
       {
         imports = [ inputs.agent-fleet-ops.nixosModules.control-plane ];
+
+        clan.core.vars.generators.afo-fleet-pg.files.pg-password.deploy = true;
 
         services.afo-control-plane = {
           enable = lib.mkDefault true;

@@ -42,6 +42,10 @@
         assert lib.elem quartz.virtualisation.incus.package quartz.systemd.services.afo-worker-microvm.path;
         assert quartz.systemd.services.afo-worker-microvm.environment.AFO_INCUS_NONE_PROFILE == "afo-offline";
         assert quartz.systemd.services.afo-worker-microvm.environment.AFO_INCUS_HOST_PROFILE == "afo-host";
+        assert quartz.systemd.services.afo-worker-microvm.environment.TMPDIR == "/var/cache/afo-worker-microvm";
+        assert quartz.systemd.services.afo-worker-microvm.serviceConfig.CacheDirectory == "afo-worker-microvm";
+        assert quartz.clan.core.vars.generators.afo-fleet-pg.files.pg-password.deploy;
+        assert !quartz.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy;
         assert qOffline != null && !(qOffline.devices ? eth0) && qOffline.config."security.nesting" == "false";
         assert qHost != null && qHost.devices.eth0.network == "afo-ci-br0" && qHost.config."security.nesting" == "false";
         assert qNet != null && qNet.config."ipv4.nat" == "true";
@@ -65,6 +69,10 @@
         assert lib.elem emerald.virtualisation.incus.package emerald.systemd.services.afo-worker-microvm.path;
         assert emerald.systemd.services.afo-worker-microvm.environment.AFO_INCUS_NONE_PROFILE == "afo-offline";
         assert emerald.systemd.services.afo-worker-microvm.environment.AFO_INCUS_HOST_PROFILE == "afo-host";
+        assert emerald.systemd.services.afo-worker-microvm.environment.TMPDIR == "/var/cache/afo-worker-microvm";
+        assert emerald.systemd.services.afo-worker-microvm.serviceConfig.CacheDirectory == "afo-worker-microvm";
+        assert !emerald.clan.core.vars.generators.afo-fleet-pg.files.pg-password.deploy;
+        assert emerald.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy;
         assert eOffline != null && !(eOffline.devices ? eth0) && eOffline.config."security.nesting" == "false" && eOffline.config."limits.cpu.priority" == "2";
         assert eHost != null && eHost.devices.eth0.network == "afo-ci-br0" && eHost.config."security.nesting" == "false" && eHost.config."limits.cpu.priority" == "2";
         assert eNet != null && eNet.config."ipv4.nat" == "true";

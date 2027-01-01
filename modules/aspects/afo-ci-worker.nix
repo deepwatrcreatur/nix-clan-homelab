@@ -138,13 +138,21 @@
 
       # WHY: pin operator network-policy Incus profile names explicitly so
       # afo-microvm-worker enforces the declared afo-offline / afo-host profiles,
-      # and put the host's matching incus client on PATH when Incus is enabled.
+      # put the host's matching incus client on PATH when Incus is enabled, and
+      # place ephemeral workspace copies in a host-visible CacheDirectory so
+      # incusd (outside this unit's PrivateTmp namespace) can mount them without
+      # consuming tmpfs RAM against MemoryMax.
       systemd.services.afo-worker-microvm = lib.mkIf (config.services.afo-worker.instances.microvm.enable or false) {
         environment = {
           AFO_INCUS_NONE_PROFILE = lib.mkDefault "afo-offline";
           AFO_INCUS_HOST_PROFILE = lib.mkDefault "afo-host";
+          TMPDIR = lib.mkDefault "/var/cache/afo-worker-microvm";
         };
         path = lib.optionals config.virtualisation.incus.enable [ config.virtualisation.incus.package ];
+        serviceConfig = {
+          CacheDirectory = "afo-worker-microvm";
+          CacheDirectoryMode = "0750";
+        };
       };
     };
 }

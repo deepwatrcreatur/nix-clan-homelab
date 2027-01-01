@@ -133,6 +133,8 @@
           MemoryMax = "16G";
         };
 
+        clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy = true;
+
         services.afo-worker.instances =
           let
             dsnFile = config.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.path;
