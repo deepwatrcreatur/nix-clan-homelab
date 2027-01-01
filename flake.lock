@@ -28,11 +28,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798827745,
-        "narHash": "sha256-EPjyRF8Ha8YoqfQi7YEXSa0hJtrHxjTSd/p6mAckfJQ=",
+        "lastModified": 1798831245,
+        "narHash": "sha256-l4Q9YhhE0n0PDPLgG/WZGSmT0K1f31rHeckugerBKsI=",
         "owner": "deepwatrcreatur",
         "repo": "agent-fleet-ops",
-        "rev": "395dfa6117cb3b781a657335f3fe4c9d13e83022",
+        "rev": "f564c9237cfa32775269d7e055a6d042094f2e81",
         "type": "github"
       },
       "original": {
