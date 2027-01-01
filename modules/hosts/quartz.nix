@@ -33,6 +33,10 @@ in
       host-diagnostics
       host-hardening
       homeserver-services
+      afo-fleet-pg-secret
+      afo-control-plane
+      afo-incus-ci-profile
+      afo-ci-worker
     ];
 
     nixos = {
@@ -189,6 +193,40 @@ in
       };
 
       users.users.deepwatrcreatur.extraGroups = [ "incus-admin" ];
+
+      # WHY: quartz is the always-on fleet control plane and primary Incus CI
+      # worker (~80 GiB free RAM, 2 TB btrfs pool; docs/afo-ci-fleet.md, nch-p1gl).
+      # Local workers run as `afo` so Unix-socket peer auth needs no password.
+      services.afo-worker.instances = {
+        wasm = {
+          user = "afo";
+          dsn = "postgresql:///afo?host=/run/postgresql";
+          ramMb = 2048;
+          maxSlots = 4;
+        };
+        beam = {
+          user = "afo";
+          dsn = "postgresql:///afo?host=/run/postgresql";
+          ramMb = 2048;
+          maxSlots = 2;
+        };
+        microvm = {
+          user = "afo";
+          dsn = "postgresql:///afo?host=/run/postgresql";
+          microvmDriver = "incus";
+          extraGroups = [ "incus-admin" ];
+          capabilities = [
+            "x86_64-linux"
+            "nixos-microvm"
+            "incus-kvm"
+            "ubuntu-noble"
+          ];
+          ramMb = 16384;
+          maxSlots = 4;
+          memoryHigh = "16G";
+          memoryMax = "24G";
+        };
+      };
     };
 
     provides.deepwatrcreatur.includes = [ den.aspects.user-operator ];

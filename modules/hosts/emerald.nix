@@ -34,10 +34,13 @@
       btrfs-snapper
       hardware-printer-phoenix-m477
       ci-buildbot-nix
+      afo-fleet-pg-secret
+      afo-incus-ci-profile
+      afo-ci-worker
     ];
 
     nixos =
-      { lib, pkgs, ... }:
+      { config, lib, pkgs, ... }:
       {
         system.stateVersion = "25.05";
 
@@ -104,6 +107,70 @@
         environment.etc."vivaldi/policies/managed/disable-gpu.json".text = builtins.toJSON {
           HardwareAccelerationModeEnabled = false;
         };
+
+        # WHY: opt emerald into the heterogeneous Work Unit pool as a capped
+        # 7950X3D burst Incus worker while keeping Buildbot for pure Nix CI
+        # (docs/afo-ci-fleet.md, nch-p1gl). Incus requires nftables on NixOS.
+        networking.nftables.enable = true;
+        virtualisation.incus = {
+          enable = true;
+          preseed.storage_pools = [
+            {
+              name = "default";
+              driver = "dir";
+              config.source = "/var/lib/incus/storage-pools/default";
+            }
+          ];
+        };
+        users.users.deepwatrcreatur.extraGroups = [ "incus-admin" ];
+
+        # WHY: Incus spawns CI guests under incus.service rather than inside
+        # afo-worker-microvm.service's cgroup. On emerald Incus is CI-only, so
+        # capping incus.service enforces the desktop CPU/memory budget across
+        # all active guests (not just the worker wrapper).
+        systemd.services.incus.serviceConfig = {
+          CPUWeight = 20;
+          MemoryHigh = "12G";
+          MemoryMax = "16G";
+        };
+
+        clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.deploy = true;
+
+        services.afo-worker.instances =
+          let
+            dsnFile = config.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.path;
+          in
+          {
+            wasm = {
+              inherit dsnFile;
+              cpuWeight = 20;
+              ramMb = 1024;
+              maxSlots = 4;
+            };
+            beam = {
+              inherit dsnFile;
+              cpuWeight = 20;
+              ramMb = 1024;
+              maxSlots = 2;
+            };
+            microvm = {
+              inherit dsnFile;
+              microvmDriver = "incus";
+              extraGroups = [ "incus-admin" ];
+              capabilities = [
+                "x86_64-linux"
+                "nixos-microvm"
+                "incus-kvm"
+                "cpu-fast"
+                "ubuntu-noble"
+              ];
+              ramMb = 16384;
+              maxSlots = 2;
+              cpuWeight = 20;
+              memoryHigh = "12G";
+              memoryMax = "16G";
+            };
+          };
       };
 
     provides.deepwatrcreatur.includes = with den.aspects; [
