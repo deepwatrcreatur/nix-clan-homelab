@@ -22,6 +22,7 @@
       orca-ide
       oxidezap
       rex
+      loopyard-server
       t3code
       iperf3
       attic-server
