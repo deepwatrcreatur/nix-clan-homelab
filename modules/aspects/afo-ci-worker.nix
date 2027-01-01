@@ -1,12 +1,14 @@
-# WHY: Portable Den aspects wrapping agent-fleet-ops.nixosModules.worker and an
-# isolated Incus CI sandbox profile so any NixOS host (quartz first, optionally
-# emerald later with desktop caps, or an external cloud node) can join the
-# heterogeneous Work Unit pool without duplicating host config (docs/afo-ci-fleet.md, nch-p1gl).
+# WHY: Portable Den aspects wrapping agent-fleet-ops.nixosModules.worker and
+# operator-enforced Incus CI sandbox profiles (`afo-offline` + `afo-host`) so
+# any NixOS host (quartz always-on, emerald burst, or an external cloud node)
+# can join the heterogeneous Work Unit pool cleanly (docs/afo-ci-fleet.md, nch-p1gl).
 { inputs, ... }:
 {
-  # Isolated NAT bridge + bounded Incus profile for disposable CI guests.
-  # SECURITY: never bridges untrusted CI guests onto br-lan; security.nesting
-  # stays false so unprivileged CI containers cannot escalate via nested pods.
+  # Operator-enforced Incus profiles matching afo/microvm_runner.py's network policy:
+  # - `afo-offline` (network="none", default): NO network interface device at all.
+  # - `afo-host` (network="host", explicit opt-in): isolated NAT bridge `afo-ci-br0`
+  #   only (never bridged onto br-lan).
+  # SECURITY: security.nesting=false and boot.autostart=false on both profiles.
   den.aspects.afo-incus-ci-profile.nixos =
     { lib, ... }:
     {
@@ -25,8 +27,27 @@
 
         profiles = lib.mkAfter [
           {
-            name = "afo-ci-sandbox";
-            description = "Isolated disposable CI sandbox profile (docs/afo-ci-fleet.md)";
+            name = "afo-offline";
+            description = "Offline disposable CI sandbox profile (no NIC; docs/afo-ci-fleet.md)";
+            config = {
+              "boot.autostart" = "false";
+              "limits.cpu" = "4";
+              "limits.memory" = "8GiB";
+              "security.nesting" = "false";
+              "security.secureboot" = "false";
+            };
+            devices = {
+              root = {
+                type = "disk";
+                path = "/";
+                pool = "default";
+                size = "20GiB";
+              };
+            };
+          }
+          {
+            name = "afo-host";
+            description = "NAT-isolated disposable CI sandbox profile (afo-ci-br0; docs/afo-ci-fleet.md)";
             config = {
               "boot.autostart" = "false";
               "limits.cpu" = "4";
@@ -54,9 +75,14 @@
 
   # Multi-runtime Work Unit worker aspect (Wasm pre-flight + BEAM + microVM CI).
   # Hosts override `dsn` / `dsnFile`, `capabilities`, `ramMb`, and `maxSlots`
-  # to match their actual role (e.g. quartz always-on vs. emerald capped burst).
+  # to match their role (e.g. quartz always-on vs. emerald desktop-capped burst).
   den.aspects.afo-ci-worker.nixos =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       system = pkgs.stdenv.hostPlatform.system;
     in
@@ -106,6 +132,17 @@
           memoryHigh = lib.mkDefault "8G";
           memoryMax = lib.mkDefault "12G";
         };
+      };
+
+      # WHY: pin operator network-policy Incus profile names explicitly so
+      # afo-microvm-worker enforces the declared afo-offline / afo-host profiles,
+      # and put the host's matching incus client on PATH when Incus is enabled.
+      systemd.services.afo-worker-microvm = lib.mkIf (config.services.afo-worker.instances.microvm.enable or false) {
+        environment = {
+          AFO_INCUS_NONE_PROFILE = lib.mkDefault "afo-offline";
+          AFO_INCUS_HOST_PROFILE = lib.mkDefault "afo-host";
+        };
+        path = lib.optionals config.virtualisation.incus.enable [ config.virtualisation.incus.package ];
       };
     };
 }
