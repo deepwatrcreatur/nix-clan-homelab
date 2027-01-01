@@ -190,7 +190,6 @@ in
           candidate.networking.firewall.allowedTCPPorts == [
             22
             631
-            3773
             5201
             24800
           ];
