@@ -64,9 +64,13 @@ All workstation API keys are provisioned as user-owned files under
 `WORKSTATION_CREDENTIALS_DIRECTORY` and seeded into the fnox store; the
 `claude-fnox` and `gemini-fnox` wrappers read `ANTHROPIC_API_KEY` and
 `GEMINI_API_KEY` from fnox rather than reading credential files directly.
-`claude-fnox` runs the self-updating npm copy in `~/.npm-global/bin/claude`
-when it exists, the same one plain `claude` finds on `PATH`, and otherwise
-the `llm-agents` build.
+`claude-fnox` runs the pinned, read-only `llm-agents` build, because it hands
+over an API key. Plain `claude` still runs the self-updating npm copy in
+`~/.npm-global/bin/claude`, so the two versions can differ. Any process running
+as the user can replace that copy; set `programs.fnox.claudeFromNpm = true` to
+accept this and use it for `claude-fnox` too. This closes one way for a
+tampered binary to persist. It does not protect the fnox store itself, whose
+key the same user can read.
 The generated fnox defaults use a separate file so an existing writable
 config stays in place.
 

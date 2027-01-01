@@ -15,13 +15,15 @@ let
   };
   fnoxPackage = config.programs.fnox.package;
   credentialsDirectory = config.home.sessionVariables.WORKSTATION_CREDENTIALS_DIRECTORY or null;
-  # WHY: Claude Code updates itself through npm into ~/.npm-global (the prefix
-  # user-workstation-developer.nix sets), and that copy is the plain `claude`
-  # on PATH. claude-fnox runs the same copy so both commands share a version;
-  # the llm-agents build stays as the fallback on a fresh home or after an
-  # npm uninstall.
+  # SECURITY: claude-fnox hands over ANTHROPIC_API_KEY, so by default it runs the
+  # read-only store build. Anything running as the user can replace the npm copy
+  # that plain `claude` updates in place (docs/secrets.md).
   npmClaude = "${config.home.homeDirectory}/.npm-global/bin/claude";
   claudeLauncher = pkgs.writeShellScriptBin "claude" ''
+    ${lib.optionalString config.programs.fnox.claudeFromNpm npmFirst}
+    exec ${lib.getExe' agentPackages.claude-code "claude"} "$@"
+  '';
+  npmFirst = ''
     if [ -x ${lib.escapeShellArg npmClaude} ]; then
     ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
       # WHY: Claude's Linux sandbox needs these; the llm-agents wrapper adds them.
@@ -29,7 +31,6 @@ let
     ''}
       exec ${lib.escapeShellArg npmClaude} "$@"
     fi
-    exec ${lib.getExe' agentPackages.claude-code "claude"} "$@"
   '';
   seedFiles = import ./fnox-seed-files.nix;
   seedSecretSources = lib.optionalAttrs (credentialsDirectory != null) (
@@ -38,7 +39,15 @@ let
 in
 {
   imports = [ fnox.homeManagerModules.default ];
-  programs.fnox = {
+  options.programs.fnox.claudeFromNpm = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Let claude-fnox prefer the self-updating npm Claude over the pinned
+      llm-agents build. Newer, but user-writable.
+    '';
+  };
+  config.programs.fnox = {
     enable = true;
     # WHY: the operator may have a writable fnox config with other credentials.
     configRelativePath = lib.mkIf (credentialsDirectory != null) "fnox/clan-defaults.toml";
@@ -65,11 +74,11 @@ in
       };
     };
   };
-  home.packages = lib.mkIf config.programs.fnox.enable [
+  config.home.packages = lib.mkIf config.programs.fnox.enable [
     (pkgs.callPackage ../../_packages/gh-fnox.nix { fnox = fnoxPackage; })
     (pkgs.callPackage ../../_packages/bw-fnox.nix { fnox = fnoxPackage; })
   ];
-  xdg.configFile."nix/nix.conf".text = ''
+  config.xdg.configFile."nix/nix.conf".text = ''
     extra-experimental-features = nix-command flakes
   '';
 }
