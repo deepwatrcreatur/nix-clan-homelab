@@ -166,3 +166,6 @@ nix develop -c clan-admin backups restore <machine> borgbackup "<archive-name>"
    ```
    Confirm no failed systemd units and verify service-specific health
    (e.g. DNS queries on routers, DHCP leases, Grafana dashboards).
+
+For the mount-failure and offsite restore acceptance tests, see
+[Backup destination and independent recovery drill](backup-recovery-drill.md).
