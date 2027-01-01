@@ -86,6 +86,10 @@ let
     }
   '';
 
+  # SECURITY: a name reaches the internet through this list, not through public
+  # DNS: Caddy answers any Host header on the WAN address. Each name without
+  # `restricted` or `authenticated` must be listed, with its reason, in
+  # modules/router-ingress-check.nix.
   virtualHosts = {
     "${domain}".extraConfig = "redir https://x.com/deepwatrcreatur permanent";
     "${fqdn "www"}".extraConfig = "redir https://x.com/deepwatrcreatur permanent";
@@ -109,7 +113,7 @@ let
         header_up X-Forwarded-Proto {scheme}
       }
     '';
-    "${fqdn "grafana"}".extraConfig = "reverse_proxy 127.0.0.1:3001";
+    "${fqdn "grafana"}".extraConfig = restricted "reverse_proxy 127.0.0.1:3001";
     # SECURITY: iVentoy's web UI has no login and its API controls PXE; the
     # firewall keeps 26000 to loopback and Authentik guards this name.
     "${fqdn "iventoy"}".extraConfig = authenticated "127.0.0.1:${toString config.services.iventoy.webUiPort}";
