@@ -29,7 +29,7 @@
             mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
             printf '@RTK.md\n' > "$HOME/.claude/CLAUDE.md"
             chmod 600 "$HOME/.claude/CLAUDE.md"
-            printf '@%s/.codex/RTK.md\n' "$HOME" > "$HOME/.codex/AGENTS.md"
+            printf '@%s/.codex/RTK.md\n@%s/.codex/AFO.md\n' "$HOME" "$HOME" > "$HOME/.codex/AGENTS.md"
             printf '# Command output\nkeep me\n' > "$HOME/.gemini/GEMINI.md"
 
             agent-fleet-ops-register ${cfg.package}
@@ -46,7 +46,9 @@
             grep -q 'afo-run' "$HOME/.claude/AFO.md"
 
             grep -qx "@$HOME/.codex/RTK.md" "$HOME/.codex/AGENTS.md"
-            grep -qx "@$HOME/.codex/AFO.md" "$HOME/.codex/AGENTS.md"
+            ! grep -qx "@$HOME/.codex/AFO.md" "$HOME/.codex/AGENTS.md"
+            grep -q 'afo-owned: BEGIN' "$HOME/.codex/AGENTS.md"
+            grep -q 'afo-exec-block' "$HOME/.codex/AGENTS.md"
             grep -q 'afo-exec-block' "$HOME/.codex/AFO.md"
 
             grep -qx 'keep me' "$HOME/.gemini/GEMINI.md"

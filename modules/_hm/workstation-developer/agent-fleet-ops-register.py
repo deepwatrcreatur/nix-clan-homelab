@@ -59,14 +59,17 @@ def ensure_include_line(path: Path, include_line: str) -> None:
     write_if_changed(path, new_text)
 
 
-def ensure_gemini_block(path: Path) -> None:
+def ensure_managed_block(path: Path, strip_lines: tuple[str, ...] = ()) -> None:
     block = f"{BEGIN_MARKER}\n{AFO_BODY.rstrip()}\n{END_MARKER}"
     existing = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if strip_lines:
+        kept = [line for line in existing.splitlines() if line not in strip_lines]
+        existing = ("\n".join(kept) + "\n") if kept else ""
     pattern = re.compile(rf"{re.escape(BEGIN_MARKER)}.*?{re.escape(END_MARKER)}", re.S)
     if pattern.search(existing):
         updated = pattern.sub(block, existing, count=1)
     elif "# Agent Fleet Ops (`afo`)" in existing:
-        # Already present from manual setup; wrap/leave untouched rather than duplicating.
+        # Already present from manual setup; leave untouched rather than duplicating.
         return
     else:
         updated = (existing.rstrip("\n") + "\n\n" + block + "\n") if existing.strip() else (block + "\n")
@@ -95,9 +98,12 @@ def main(argv: list[str]) -> int:
     codex_dir = home / ".codex"
     codex_afo = codex_dir / "AFO.md"
     write_if_changed(codex_afo, AFO_BODY)
-    ensure_include_line(codex_dir / "AGENTS.md", f"@{codex_afo}")
+    # WHY: Codex concatenates AGENTS.md directly and does not expand @file
+    # imports; embed AFO_BODY as an idempotent managed block (replacing any
+    # legacy @.../AFO.md pointer line).
+    ensure_managed_block(codex_dir / "AGENTS.md", strip_lines=(f"@{codex_afo}", "@AFO.md"))
 
-    ensure_gemini_block(home / ".gemini/GEMINI.md")
+    ensure_managed_block(home / ".gemini/GEMINI.md")
     return 0
 
 
