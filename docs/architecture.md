@@ -69,6 +69,14 @@ Caddy to the backend LAN address. On quartz, Gatus checks the HTTPS URL
 and Homepage links to it but pings the backend. Paperless uses that same
 URL and its host proxy listens on the declared port.
 
+The rules (a single DNS label, a migrated host with an address, a valid
+port) are the option types in that same file, so a bad value fails with an
+error naming the field. Their tests stay in
+[`web-services-check.nix`](../modules/web-services-check.nix). We tried
+putting those beside the options too (`nch-sny.134`): the declaration grew
+from 50 to 130 lines, most of it a test harness, and was harder to read.
+Keep rules with the declaration and tests in the check file.
+
 Den still selects which host runs Paperless. Editing the endpoint does
 not move containers, documents or credentials. Firewall rules, public
 DDNS and Authentik callbacks remain explicit decisions. See the
