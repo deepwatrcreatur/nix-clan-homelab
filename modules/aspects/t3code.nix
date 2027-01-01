@@ -9,7 +9,6 @@
 
       modules.desktop.apps.t3code = {
         enable = lib.mkDefault true;
-        openFirewall = lib.mkDefault true;
         user = lib.mkDefault "deepwatrcreatur";
         tailscaleServe = lib.mkDefault true;
       };

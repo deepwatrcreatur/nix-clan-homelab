@@ -71,7 +71,7 @@ in
           && cfg.services.snapper.configs.root.TIMELINE_LIMIT_HOURLY == 6
           && cfg.hardware.printers.ensureDefaultPrinter == "HP_PageWide_Pro_477dn_MFP_2658C2"
           && cfg.modules.desktop.apps.orca-ide.enable
-          && builtins.elem 3773 cfg.networking.firewall.allowedTCPPorts
+          && !(builtins.elem 3773 cfg.networking.firewall.allowedTCPPorts)
           && home.services.t3code.tailscale
           && lib.any (lib.hasInfix "--tailscale-serve") (lib.toList home.systemd.user.services.t3code.Service.ExecStart)
           # Review fixes: Ghostty is installed for its binds, and Noctalia's

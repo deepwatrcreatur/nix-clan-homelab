@@ -5,6 +5,9 @@
 # while Home Manager keeps the personal user server alive across deploys
 # (X-SwitchMethod = "keep-old") and installs terminfo plus the SSH TERM guard.
 { inputs, ... }:
+let
+  operator = "tailscale:deepwatrcreatur@gmail.com";
+in
 {
   den.aspects.rex = {
     nixos =
@@ -27,11 +30,11 @@
             # Rex clients automatically probe both 443 and 7297 by hostname.
             httpsPort = lib.mkDefault 7297;
           };
-          # SECURITY: admits authenticated members of this private tailnet to
-          # deepwatrcreatur's account; narrow to "tailscale:<login>" if the
-          # tailnet is ever shared with other people.
-          accounts.deepwatrcreatur.principals = lib.mkDefault [ "tailscale:*" ];
-          defaults."tailscale:*" = lib.mkDefault "deepwatrcreatur";
+          # SECURITY: a shell as deepwatrcreatur, so only the operator's own
+          # Tailscale login; tagged devices and anyone the tailnet is later
+          # shared with are refused.
+          accounts.deepwatrcreatur.principals = lib.mkDefault [ operator ];
+          defaults.${operator} = lib.mkDefault "deepwatrcreatur";
         };
       };
 

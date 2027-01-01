@@ -9,6 +9,7 @@
       checks.rex =
         let
           hosts = [ "phoenix" "emerald" ];
+          operator = "tailscale:deepwatrcreatur@gmail.com";
           checkHost =
             name:
             let
@@ -19,8 +20,10 @@
             && !cfg.services.rex.enable
             && cfg.services.rex.loginServer.tailscaleServe.enable
             && cfg.services.rex.loginServer.tailscaleServe.httpsPort == 7297
-            && cfg.services.rex.loginServer.accounts.deepwatrcreatur.principals == [ "tailscale:*" ]
-            && cfg.services.rex.loginServer.defaults."tailscale:*" == "deepwatrcreatur"
+            && cfg.services.rex.loginServer.accounts.deepwatrcreatur.principals == [ operator ]
+            && cfg.services.rex.loginServer.defaults == { ${operator} = "deepwatrcreatur"; }
+            # t3code is reached through Tailscale Serve, not the LAN.
+            && !(lib.elem 3773 cfg.networking.firewall.allowedTCPPorts)
             && cfg.users.users.deepwatrcreatur.linger
             && cfg.systemd.services ? rex-login-server
             && cfg.systemd.services ? rex-tailscale-serve
