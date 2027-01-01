@@ -18,6 +18,7 @@
       "goose-cli"
     ],
     "extra": [
+      "agent-fleet-ops",
       "fnox-check",
       "git-credential-fnox",
       "git-ssh-doctor",
@@ -38,6 +39,7 @@
       "ssh-known-hosts-manager"
     ],
     "extra": [
+      "agent-fleet-ops",
       "hex",
       "htpc-switch",
       "plex-htpc",

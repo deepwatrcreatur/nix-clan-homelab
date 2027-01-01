@@ -30,6 +30,7 @@ in
     (import ../_hm/workstation-developer/herdr.nix { inherit (inputs) llm-agents; })
     (import ../_hm/workstation-developer/hunk.nix { hunk = inputs.hunk-darwin; })
     (import ../_hm/workstation-developer/rtk-hooks.nix { inherit (agents) rtk; })
+    (import ../_hm/workstation-developer/agent-fleet-ops.nix { inherit inputs; })
     ../_hm/workstation-developer/agent-guards.nix
     ../_hm/workstation-desktop/htpc-switch.nix
     ../_hm/workstation-desktop/plex-htpc.nix
@@ -98,6 +99,7 @@ in
   programs.cass-session-search.enable = true;
   programs.rclone-scripts.enable = true;
   programs.agent-guards.enable = true;
+  programs.agent-fleet-ops.enable = true;
   # WHY: every Intel Mac is a candidate TV box (docs/htpc.md).
   programs.youtube-tv.enable = true;
   programs.plex-htpc.enable = true;
