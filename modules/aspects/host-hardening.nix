@@ -84,27 +84,49 @@ in
   perSystem =
     { pkgs, ... }:
     let
-      # WHY: no host includes the aspect yet (rollout: nch-sny.115), so the
-      # options are checked on a real host's configuration with it added.
-      host = (config.flake.nixosConfigurations.quartz.extendModules { modules = [ hardening ]; }).config;
+      # INVARIANT: every migrated bare-metal or VM host that is not a router.
+      # Containers share their host's kernel and cannot set these sysctls.
+      expected = builtins.filter (
+        name:
+        let
+          cfg = config.flake.nixosConfigurations.${name}.config;
+        in
+        !cfg.boot.isContainer && !(cfg ? routerRole) && name != "router-bootstrap"
+      ) (builtins.attrNames config.flake.nixosConfigurations);
+      # The settings a host gets wrong, by name.
+      wrong =
+        name:
+        let
+          host = config.flake.nixosConfigurations.${name}.config;
+          inherit (host.boot.kernel) sysctl;
+          ssh = host.services.openssh.settings;
+          blocked = module: lib.elem module host.boot.blacklistedKernelModules;
+        in
+        builtins.attrNames (
+          lib.filterAttrs (_: ok: !ok) {
+            kptr_restrict = (sysctl."kernel.kptr_restrict" or null) == 2;
+            dmesg_restrict = (sysctl."kernel.dmesg_restrict" or null) == 1;
+            unprivileged_bpf = (sysctl."kernel.unprivileged_bpf_disabled" or null) == 1;
+            bpf_jit_harden = (sysctl."net.core.bpf_jit_harden" or null) == 2;
+            suid_dumpable = (sysctl."fs.suid_dumpable" or null) == 0;
+            ssh-keyboard-interactive = !ssh.KbdInteractiveAuthentication;
+            ssh-password = !ssh.PasswordAuthentication;
+            ssh-x11 = !ssh.X11Forwarding;
+            tipc-blocked = blocked "tipc";
+            # Must NOT break debuggers, console recovery or workstation peripherals.
+            ptrace_scope-untouched = !(sysctl ? "kernel.yama.ptrace_scope");
+            sysrq-untouched = !(sysctl ? "kernel.sysrq");
+            peripherals-allowed = !(lib.any blocked [ "cifs" "bluetooth" "uvcvideo" ]);
+          }
+        );
+      problems = lib.filterAttrs (_: names: names != [ ]) (lib.genAttrs expected wrong);
     in
     {
       checks.host-hardening-options =
-        assert host.boot.kernel.sysctl."kernel.kptr_restrict" == 2;
-        assert host.boot.kernel.sysctl."kernel.dmesg_restrict" == 1;
-        assert host.boot.kernel.sysctl."kernel.unprivileged_bpf_disabled" == 1;
-        assert host.boot.kernel.sysctl."net.core.bpf_jit_harden" == 2;
-        assert host.boot.kernel.sysctl."fs.suid_dumpable" == 0;
-        assert !host.services.openssh.settings.KbdInteractiveAuthentication;
-        assert !host.services.openssh.settings.PasswordAuthentication;
-        assert !host.services.openssh.settings.X11Forwarding;
-        # Must NOT force settings that break debuggers, console recovery, or workstation peripherals.
-        assert !(host.boot.kernel.sysctl ? "kernel.yama.ptrace_scope");
-        assert !(host.boot.kernel.sysctl ? "kernel.sysrq");
-        assert lib.elem "tipc" host.boot.blacklistedKernelModules;
-        assert !(lib.elem "cifs" host.boot.blacklistedKernelModules);
-        assert !(lib.elem "bluetooth" host.boot.blacklistedKernelModules);
-        assert !(lib.elem "uvcvideo" host.boot.blacklistedKernelModules);
+        assert lib.assertMsg (
+          expected == [ "emerald" "lattitude" "phoenix" "quartz" ]
+        ) "host-hardening: the non-router hosts are now ${toString expected}; update the list";
+        assert lib.assertMsg (problems == { }) "host-hardening: ${builtins.toJSON problems}";
         pkgs.runCommand "host-hardening-options" { } "touch $out";
 
       checks.host-hardening = pkgs.testers.runNixOSTest {

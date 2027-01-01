@@ -31,6 +31,7 @@ in
       remote-builder-client
       home-manager-users
       host-diagnostics
+      host-hardening
       homeserver-services
     ];
 
