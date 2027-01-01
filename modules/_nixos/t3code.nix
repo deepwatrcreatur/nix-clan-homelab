@@ -16,8 +16,10 @@ in
     enable = lib.mkEnableOption "T3 Code - Agentic AI Coding GUI Harness by Theo Browne (@t3dotgg)";
     openFirewall = lib.mkOption {
       type = lib.types.bool;
-      default = true;
-      description = "Open port 3773 in the firewall for T3 Code server and T3 Connect / mobile pairing.";
+      # SECURITY: the daemon runs agents as `user`; Tailscale Serve is the way in.
+      default = !cfg.tailscaleServe;
+      defaultText = lib.literalExpression "!tailscaleServe";
+      description = "Open port 3773 in the firewall, for LAN clients without Tailscale.";
     };
     user = lib.mkOption {
       type = lib.types.str;
@@ -46,6 +48,8 @@ in
         networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ 3773 ];
       }
       (lib.mkIf cfg.tailscaleServe {
+        # SECURITY: any process running as `user` can change what this machine
+        # serves (docs/tailnet-boundaries.md#the-tailscale-operator).
         services.tailscale.extraSetFlags = [ "--operator=${cfg.user}" ];
         home-manager.users.${cfg.user}.services.t3code.tailscale = true;
       })
