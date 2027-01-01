@@ -1,0 +1,53 @@
+--- a/lib/loopyard/port_lock.ex
++++ b/lib/loopyard/port_lock.ex
+@@ -109,21 +109,37 @@
+   defp claim(port, {0, 0, 0, 0, 0, 0, 0, 0}), do: claim_file(port)
+ 
+   defp claim(port, ip) when tuple_size(ip) == 8 do
+-    case :gen_tcp.listen(port, [:inet, ip: {127, 0, 0, 1}, reuseaddr: false, backlog: 1]) do
+-      {:ok, socket} -> {:ok, {:tcp, socket}}
++    case bind(:inet, {127, 0, 0, 1}, port) do
++      {:ok, socket} -> {:ok, {:bound, socket}}
+       {:error, :eaddrinuse} -> {:error, :taken}
+       {:error, reason} -> {:error, reason}
+     end
+   end
+ 
+   defp claim(port, _ip) do
+-    case :gen_tcp.listen(port, [:inet6, ip: @ipv6_loopback, reuseaddr: false, backlog: 1]) do
+-      {:ok, socket} -> {:ok, {:tcp, socket}}
++    case bind(:inet6, @ipv6_loopback, port) do
++      {:ok, socket} -> {:ok, {:bound, socket}}
+       {:error, :eaddrinuse} -> {:error, :taken}
+       {:error, _no_ipv6} -> claim_file(port)
+     end
+   end
+ 
++  # Bound, not listening: the port is taken, and a caller is refused at once.
++  # Listening without answering left whoever tried this address first (a
++  # browser opening `localhost` tries `[::1]`) waiting for good.
++  defp bind(family, ip, port) do
++    with {:ok, socket} <- :socket.open(family, :stream, :tcp) do
++      case :socket.bind(socket, %{family: family, addr: ip, port: port}) do
++        :ok ->
++          {:ok, socket}
++
++        {:error, reason} ->
++          :socket.close(socket)
++          {:error, reason}
++      end
++    end
++  end
++
+   # A socket file at one path for the whole machine (`/tmp`, not this
+   # account's own temporary folder: a port is the machine's). Listened on
+   # under a name of its own first, then linked into place: a link is made
+@@ -177,7 +193,7 @@
+     :gen_tcp.close(socket)
+   end
+ 
+-  defp close({_, socket}), do: :gen_tcp.close(socket)
++  defp close({:bound, socket}), do: :socket.close(socket)
+ 
+   @doc false
+   # For tests: let the port go.
