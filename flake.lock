@@ -21,6 +21,26 @@
         "type": "github"
       }
     },
+    "agent-fleet-ops": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798814135,
+        "narHash": "sha256-6yLcGctvaQFyQb0H57htJNn9ecCUPkLuhhtHon6T+zY=",
+        "owner": "deepwatrcreatur",
+        "repo": "agent-fleet-ops",
+        "rev": "b4f2f42295bfbabff23bb83bcede736035c67e26",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deepwatrcreatur",
+        "repo": "agent-fleet-ops",
+        "type": "github"
+      }
+    },
     "agent-roundtable": {
       "inputs": {
         "flake-utils": [
@@ -2088,6 +2108,7 @@
     },
     "root": {
       "inputs": {
+        "agent-fleet-ops": "agent-fleet-ops",
         "agent-roundtable": "agent-roundtable",
         "buildbot-nix": "buildbot-nix",
         "clan-core": "clan-core",

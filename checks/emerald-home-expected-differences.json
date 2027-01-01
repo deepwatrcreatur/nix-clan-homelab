@@ -8,6 +8,7 @@
   },
   "packages": {
     "extra": [
+      "agent-fleet-ops",
       "beads-q",
       "git-credential-fnox",
       "git-ssh-doctor",
@@ -23,6 +24,7 @@
   },
   "programs": {
     "extra": [
+      "agent-fleet-ops",
       "roundtable-mcp"
     ],
     "missing": [

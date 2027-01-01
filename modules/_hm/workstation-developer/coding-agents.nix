@@ -25,6 +25,7 @@ in
     (import ./rtk-hooks.nix { rtk = agentPackages.rtk; })
     ./agent-guards.nix
     (import ./roundtable-mcp.nix { inherit inputs; })
+    (import ./agent-fleet-ops.nix { inherit inputs; })
   ];
 
   options.programs.coding-agents.enable = lib.mkEnableOption "AI coding agent packages and integrations" // {
@@ -34,6 +35,7 @@ in
   config = lib.mkIf cfg.enable {
     programs.agent-guards.enable = lib.mkDefault true;
     programs.roundtable-mcp.enable = lib.mkDefault true;
+    programs.agent-fleet-ops.enable = lib.mkDefault true;
 
     # Enable RTK hooks with Claude enabled by default
     programs.rtk-hooks = {

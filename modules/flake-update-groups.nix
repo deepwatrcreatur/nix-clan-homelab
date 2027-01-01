@@ -32,6 +32,7 @@ let
     agents = {
       description = "Floating coding-agent and developer TUI inputs";
       inputs = [
+        "agent-fleet-ops"
         "agent-roundtable"
         "dmux-flake"
         "fnox"

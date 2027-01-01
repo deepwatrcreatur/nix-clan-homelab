@@ -40,6 +40,14 @@
       inputs.flake-utils.follows = "flake-utils";
     };
 
+    # WHY: composable multi-agent fleet CLI (afo-run, afo-board, afo-exec-block,
+    # afo-wasm-worker, afo-beam-worker, afo-dst) and shared agent skill for all
+    # four coding workstations (_hm/workstation-developer/agent-fleet-ops.nix, nch-qmj8).
+    agent-fleet-ops = {
+      url = "github:deepwatrcreatur/agent-fleet-ops";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # WHY: Native Authentik identity provider module for authentik-host (nch-sny.17).
     nix-authentik = {
       url = "github:deepwatrcreatur/nix-authentik";
