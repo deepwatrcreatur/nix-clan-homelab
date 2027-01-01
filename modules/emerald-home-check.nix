@@ -90,14 +90,25 @@ in
           && lib.elem "git-ssh-doctor" actual.packages
         then pkgs.runCommand "emerald-github-ssh" { } "touch $out"
         else throw "Emerald GitHub SSH and Git signing must use the configured workstation key";
-      # WHY: claude-fnox must run the self-updating npm Claude when present,
-      # so it matches plain `claude`, and fall back to the Nix build.
+      # SECURITY: claude-fnox passes an API key, so it must run the store build
+      # unless the home opts in to the user-writable npm copy.
       checks.emerald-claude-fnox-launcher =
         let
           launcher = home.programs.fnox.wrappedCommands.claude-fnox.command;
+          optedIn =
+            (host.extendModules {
+              modules = [
+                { home-manager.users.deepwatrcreatur.programs.fnox.claudeFromNpm = true; }
+              ];
+            }).config.home-manager.users.deepwatrcreatur.programs.fnox.wrappedCommands.claude-fnox.command;
         in
         pkgs.runCommand "emerald-claude-fnox-launcher" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
           script=${launcher}/bin/claude
+          shellcheck "$script"
+          if grep -q npm-global "$script"; then exit 1; fi
+          grep -qE '^exec /nix/store/[^ ]+-claude-code-[^ ]+/bin/claude "\$@"$' "$script"
+
+          script=${optedIn}/bin/claude
           shellcheck "$script"
           grep -qF '${home.home.homeDirectory}/.npm-global/bin/claude' "$script"
           grep -qE '^ *export PATH=/nix/store/[^ ]+-bubblewrap-[^ ]+/bin:/nix/store/[^ ]+-socat-[^ ]+/bin:"\$PATH"$' "$script"
