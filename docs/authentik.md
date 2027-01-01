@@ -40,20 +40,21 @@ migrations when it starts.
 
 Authentik refuses to skip a release line. Started on a 2025.12 database,
 2026.11 stops with "Major version skips are not allowed" before it migrates
-anything. The move from native 2025.12.6 therefore passes through 2026.2.7,
-2026.5.10 and 2026.8.7. Each is listed in `container.upgradeSteps`.
-`authentik-upgrade-steps.service` runs before the server: it reads the
-database's recorded version and, for every newer step, runs that image's
-`server` on loopback ports until it reports ready (which migrates the
-database to that release), then stops it. Steps the database has passed are
-skipped. Once authentik-host runs 2026.11, remove the steps.
+anything. To jump further than one line, list the lines in between in
+`container.upgradeSteps` (`version`, `image` and `imageFile` for each).
+`authentik-upgrade-steps.service` then runs before the server and takes the
+database through every step it has not passed yet. The move from native
+2025.12.6 to 2026.11 was done this way on 2026-12-27 (commit `03ca601`
+has the steps and their test). They were removed afterwards; remove any new
+ones once the host runs the target release.
 
-`checks.authentik-container-upgrade` replays the move on one VM. Native
-nixpkgs Authentik seeds a database and a blueprint, then the container
-configuration, with the same steps, takes over the same PostgreSQL. The
-check verifies that the database passed through every release line, that
-migrations ran, that users, applications and the blueprint survived, and
-that a restart skips the steps.
+A dump from before that date needs the same steps again. Borg backups of
+`authentik-host` started later, so all of them are on 2026.11 or newer.
+
+`checks.authentik-container` starts the image `authentik-host` runs on an empty
+database and verifies that it becomes ready, applies a blueprint, and survives
+a restart. It does not test a release upgrade: when `upgradeSteps` is needed
+again, bring back the test from that commit.
 
 ## Upgrading
 
@@ -71,7 +72,7 @@ that a restart skips the steps.
 
 3. Update `image`, `imageDigest`, `hash` and `finalImageTag` together in
    `modules/aspects/service-authentik.nix`, build
-   `checks.x86_64-linux.authentik-container-upgrade`, and open a PR.
+   `checks.x86_64-linux.authentik-container`, and open a PR.
 4. Before deploying, back up the database (next section).
 
 ## Backup before a deploy that changes the version
