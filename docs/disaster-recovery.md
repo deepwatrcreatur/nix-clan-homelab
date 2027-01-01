@@ -16,16 +16,19 @@ backup wrapper is maintained locally ([decision 0003](decisions/0003-upstream-fi
 - **Destinations:**
   - **LAN server (`emerald`):** `borg@emerald.deepwatercreature.com:/var/lib/borgbackup/<machine>`,
     configured via `roles.server.machines.emerald` in `modules/clan.nix`.
-  - **Second copy (Synology):** see below.
+  - **Second copies (Synology, and MEGA S4 offsite):** see below.
 
 ### Second copies
 
 `modules/aspects/backup-copies.nix` copies emerald's Borg repositories to
-`/storage/backups/homelab-restic` on the Synology at 03:30, with nixpkgs'
-`services.restic`. Each repository is first copied under its own lock to
+`/storage/backups/homelab-restic` on the Synology at 03:30 and to a MEGA S4
+bucket at 04:30, with nixpkgs' `services.restic`. Each repository is first copied under its own lock to
 `/var/lib/borgbackup-copy`, so a copy is never half written. It keeps 14 daily, 8 weekly and 6 monthly versions and
 re-reads 5% of the stored data each night. A failed copy raises
 `SystemdUnitFailed`.
+
+MEGA S4 keeps no old object versions, so anyone with root on emerald could
+delete both copies. MEGA sees only encrypted data.
 
 If emerald's disk is lost, get the Borg repositories back first, then restore a
 machine as usual:
@@ -35,6 +38,10 @@ machine as usual:
 sudo restic-synology snapshots
 sudo restic-synology restore latest --target /var/tmp/restored
 ```
+
+Use `restic-mega` for the offsite copy. Without emerald, its address and keys
+come from `clan-admin vars get emerald backup-mega/repository` and
+`backup-mega/env`.
 
 `restic-synology` exists only on emerald. Elsewhere, use `restic -r <path>`; the
 password comes from
