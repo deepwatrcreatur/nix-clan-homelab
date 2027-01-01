@@ -1,13 +1,12 @@
 {
   config,
-  options,
+  inputs,
   lib,
   ...
 }:
 let
   fleet = config.homelab;
   endpoint = fleet.webServices.paperless;
-  schema = options.homelab.webServices.paperless;
   machines = config.flake.nixosConfigurations;
   quartz = machines.quartz.config.services;
   backend = machines.${endpoint.host}.config;
@@ -29,10 +28,72 @@ let
 in
 {
   perSystem = { pkgs, ... }: {
+    # The rules are the option types in web-services.nix. Each bad value must
+    # be refused with an error that names its field.
+    checks.web-service-rules =
+      pkgs.runCommand "web-service-rules"
+        {
+          nativeBuildInputs = [ pkgs.nix ];
+          # WHY: tryEval drops the message, so a real evaluator reads this file.
+          fixture = pkgs.writeText "web-service-rules.nix" ''
+            override:
+            let
+              lib = import ${inputs.nixpkgs}/lib;
+              host = status: ip: { inherit status; addresses = { inherit ip; }; };
+              evaluated = lib.evalModules {
+                modules = [
+                  ${./web-services.nix}
+                  {
+                    options.homelab = lib.genAttrs [ "hosts" "domain" ] (_: lib.mkOption { });
+                    config.homelab = {
+                      domain = "example.test";
+                      hosts = {
+                        podman = host "migrated" "192.0.2.1";
+                        planned = host "planned" "192.0.2.2";
+                        addressless = host "migrated" null;
+                      };
+                      webServices.paperless = lib.mapAttrs (_: lib.mkForce) override;
+                    };
+                  }
+                ];
+              };
+            in
+            evaluated.config.homelab.webServices.paperless
+          '';
+        }
+        ''
+          export NIX_STATE_DIR=$TMPDIR/nix HOME=$TMPDIR
+          evaluate() {
+            nix-instantiate --store dummy:// --eval --strict --json -E "import $fixture { $1 }"
+          }
+          refuses() {
+            if evaluate "$1 = $2;" > out 2> err; then
+              echo "$1 = $2 was accepted" >&2
+              exit 1
+            fi
+            if ! grep -qF "homelab.webServices.paperless.$1' is not of type" err; then
+              echo "$1 = $2 failed without naming the field:" >&2
+              cat err >&2
+              exit 1
+            fi
+          }
+
+          # Without a bad value the same fixture works.
+          evaluate "" | grep -qF '"url":"https://paperless.example.test"'
+
+          refuses label '"two.labels"'
+          refuses label '"-dash"'
+          refuses label '""'
+          refuses host '"missing"'
+          refuses host '"planned"'
+          refuses host '"addressless"'
+          refuses port 0
+          refuses port 65536
+          refuses port '"18000"'
+          touch $out
+        '';
+
     checks.paperless-web-inventory =
-      assert !(schema.label.type.check "invalid.name");
-      assert !(schema.host.type.check "missing-host");
-      assert !(schema.port.type.check 0 || schema.port.type.check 65536);
       assert endpoint.url == "https://paperless.${fleet.domain}";
       assert endpoint.address == fleet.hosts.podman.addresses.ip;
       assert endpoint.port == 18000;

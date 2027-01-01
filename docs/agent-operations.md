@@ -24,7 +24,8 @@ Use this checklist when working on `homelab.webServices`.
    nix eval --json .#nixosConfigurations --apply 'hosts:
      builtins.mapAttrs (_: h: h.config.system.build.toplevel.outPath)
        { inherit (hosts) quartz podman elitedesk router-backup; }'
-   nix build --no-link .#checks.x86_64-linux.paperless-web-inventory \
+   nix build --no-link .#checks.x86_64-linux.web-service-rules \
+     .#checks.x86_64-linux.paperless-web-inventory \
      .#checks.x86_64-linux.dns-zone-synthesis \
      .#checks.x86_64-linux.homeserver-services \
      .#checks.x86_64-linux.podman-candidate
