@@ -123,6 +123,16 @@
         };
         users.users.deepwatrcreatur.extraGroups = [ "incus-admin" ];
 
+        # WHY: Incus spawns CI guests under incus.service rather than inside
+        # afo-worker-microvm.service's cgroup. On emerald Incus is CI-only, so
+        # capping incus.service enforces the desktop CPU/memory budget across
+        # all active guests (not just the worker wrapper).
+        systemd.services.incus.serviceConfig = {
+          CPUWeight = 20;
+          MemoryHigh = "12G";
+          MemoryMax = "16G";
+        };
+
         services.afo-worker.instances =
           let
             dsnFile = config.clan.core.vars.generators.afo-fleet-pg.files.remote-dsn.path;

@@ -32,6 +32,7 @@
             config = {
               "boot.autostart" = "false";
               "limits.cpu" = "4";
+              "limits.cpu.priority" = "2";
               "limits.memory" = "8GiB";
               "security.nesting" = "false";
               "security.secureboot" = "false";
@@ -51,6 +52,7 @@
             config = {
               "boot.autostart" = "false";
               "limits.cpu" = "4";
+              "limits.cpu.priority" = "2";
               "limits.memory" = "8GiB";
               "security.nesting" = "false";
               "security.secureboot" = "false";

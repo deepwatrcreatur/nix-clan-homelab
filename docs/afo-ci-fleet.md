@@ -19,7 +19,7 @@ Tracked by bead `nch-p1gl`. Thin, reusable Den aspects wrap the portable upstrea
 2. **`emerald` (capped 7950X3D Incus burst worker; Buildbot stays primary for pure Nix):**
    - Includes `afo-fleet-pg-secret`, `afo-incus-ci-profile`, and `afo-ci-worker`, enabling `virtualisation.incus` (`dir` pool) and `networking.nftables`.
    - Connects to `quartz`'s PostgreSQL via Clan vars `dsnFile` (`afo-fleet-pg/remote-dsn`, never in `/nix/store` or argv).
-   - Advertises `cpu-fast` with strict desktop protection (`maxSlots = 2`, `CPUWeight = 20`, `MemoryHigh = 12G`, `MemoryMax = 16G`).
+   - Advertises `cpu-fast` with strict desktop protection across both the worker and Incus guest cgroup (`maxSlots = 2`, `limits.cpu.priority = 2`, and `CPUWeight = 20`, `MemoryHigh = 12G`, `MemoryMax = 16G` on `incus.service` as well as `afo-worker-microvm.service`).
 
 ## First-deploy sequence (after PR merges)
 
